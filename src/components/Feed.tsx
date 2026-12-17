@@ -1,3 +1,4 @@
+import { mk, SIZES } from "../data/sizes"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Btn } from "../app/ui"
 import type { Sticker } from "../data/stickers"
@@ -27,11 +28,10 @@ function Post({ s, open }: { s: Sticker; open: (s: Sticker) => void }) {
   const like = (on: boolean) => { if (on === liked) return; setErr(""); setWant(on); react(s.id, "like", on).then(() => { if (on) learn(s, "like") }).catch((x) => setErr((x as Error).message)).finally(() => setWant(null)) }
   return (<li ref={ref}>
     <div className={`r-${s.tier} pcard !h-auto aspect-[3/4] select-none`} onDoubleClick={() => like(true)}><img src={s.src} alt={s.name} loading="lazy" /></div>
-    <p className="mt-2 font-semibold">{s.name}</p><p className="text-[13px] text-muted-foreground">{stockLabel(s)}{s.likes ? `, ${s.likes} ${s.likes === 1 ? "like" : "likes"}` : ""}</p>
+    <p className="mt-2 flex items-baseline justify-between gap-2 font-semibold">{s.name}<button className="hit text-[13px] font-normal text-muted-foreground underline" onClick={() => share(s)}>Share</button></p><p className="text-[13px] text-muted-foreground">From {mk(SIZES[0].price)} · {stockLabel(s)}{s.likes ? `, ${s.likes} ${s.likes === 1 ? "like" : "likes"}` : ""}</p>
     <div className="mt-2 flex flex-wrap gap-2">
       <Btn variant="secondary" className="react" aria-pressed={liked} onClick={() => like(!liked)}>{liked ? "♥ Liked" : "♡ Like"}</Btn>
       <Btn variant="secondary" className="react" aria-pressed={wished} onClick={() => { saveTaste({ ...taste, wish: wished ? taste.wish.filter((x) => x !== s.id) : [...taste.wish, s.id] }); if (!wished) learn(s, "wish") }}>{wished ? "Saved" : "Save"}</Btn>
-      <Btn variant="flame" onClick={() => open(s)}>Add to cart</Btn>
-      <Btn variant="secondary" onClick={() => share(s)}>Share</Btn></div>
+      <Btn variant="flame" onClick={() => open(s)}>Choose size</Btn></div>
     {err && <p role="alert" className="text-destructive">{err}</p>}</li>)
 }

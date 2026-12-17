@@ -27,7 +27,7 @@ export default function Login({ mode }: { mode: Mode }) {
         <button className={link + " h-11 w-full"} onClick={guest}>Continue as guest</button>{msg && <p role="alert" className="text-[#B3261E]">{msg}</p>}</> : <form onSubmit={submit} className="space-y-4">
         {mode !== "reset" && <Btn type="button" variant="secondary" className="w-full" disabled={busy} onClick={() => run(google)}>Continue with Google</Btn>}
         {mode === "signup" && <label className="block">Your name<input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>}
-        {mode !== "reset" && <label className="block">Email<input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={field} /></label>}
+        {mode !== "reset" && <label className="block">Email<input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value.trim())} className={field} /></label>}
         <label className="block">{mode === "reset" ? "New password" : "Password"}<input required type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={pw} onChange={(e) => setPw(e.target.value)} className={field} /></label>
         {msg && (/^(Check your email|If that email)/.test(msg)
           ? <p role="status" className="flex gap-2 border border-[#1E6B45] bg-[#E7F4EC] p-3 text-[#1E6B45]"><b aria-hidden="true">✓</b>{msg}</p>

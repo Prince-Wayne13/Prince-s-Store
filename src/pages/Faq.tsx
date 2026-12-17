@@ -19,5 +19,5 @@ const QA = [
   ["Is this the final shop?", "This is a demo. Results are saved on your phone only."],
 ]
 export default function Faq() {
-  return (<Page title="FAQ" lead="Straight answers about spins, chances, paying, delivery, streaks and prizes."><div className="max-w-[720px] border-t border-border">{QA.map(([q, a]) => <details key={q} className="border-b border-border py-4"><summary className="t-card cursor-pointer">{q}</summary><p className="mt-2 text-muted-foreground">{a}</p></details>)}</div></Page>)
+  return (<Page title="FAQ" lead="Spins, paying, delivery, streaks and prizes."><div className="max-w-[720px] border-t border-border">{QA.map(([q, a]) => <details key={q} className="border-b border-border py-4"><summary className="t-card cursor-pointer">{q}</summary><p className="mt-2 text-muted-foreground">{a}</p></details>)}</div></Page>)
 }

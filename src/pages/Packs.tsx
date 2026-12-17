@@ -38,10 +38,10 @@ export default function Packs() {
   useEffect(() => { if (ok) heldDraw().then((r) => { if (r) { setSize(r.size as 5 | 10); show(r, true) } }) }, [ok])
   const legend = cards?.some((c) => c.tier === "legendary"), worth = cards ? listValue(cards) : 0
   const why = !ok ? "Log in to spin" : paused ? `Paused until ${dateOf(paused)}` : left <= 0 ? (rest > 0 ? `Next spins ${dateOf(rest)}` : "No spins left") : cards ? "Spin again" : "Open pack"
-  return (<Page title="Packs" lead={`A surprise set of 5 or 10 stickers, always worth at least what you pay. You get ${MAX_SPINS} spins a day; keep the one you like.`} steps={["Choose a size, a type and enter your number.", "Spin and watch the cards flip. Spin once more if you like.", "Add the pack to your cart and order on WhatsApp."]}>
+  return (<Page title="Packs" lead={`A surprise set of 5 or 10 stickers, worth at least what you pay. ${MAX_SPINS} spins a day.`} steps={["Choose a size, a type and enter your number.", "Spin and watch the cards flip. Spin once more if you like.", "Add the pack to your cart and order on WhatsApp."]}>
     {flash && <div className="legend-flash" aria-hidden="true" />}
-    <div className="grid gap-8 md:grid-cols-[320px_1fr]">
-      <div className="space-y-5">
+    <div className="grid gap-6 md:grid-cols-[320px_1fr]">
+      <div className="space-y-4">
         <fieldset><legend className="eyebrow">Pack size</legend><div className="mt-2 flex gap-2">{([5, 10] as const).map((n) => <Btn key={n} variant={size === n ? "primary" : "secondary"} onClick={() => { if (!busy) { setSize(n); setCards(null); setDone(false) } }} aria-pressed={size === n}>{n} for {mk(PACK_PRICE[n])}</Btn>)}</div></fieldset>
         <fieldset><legend className="eyebrow">Pack type</legend><div className="mt-2 flex flex-wrap gap-2">
           <Btn variant={mode === "random" || !fav ? "primary" : "secondary"} aria-pressed={mode === "random" || !fav} onClick={() => !busy && setMode("random")}>Pure random</Btn>
@@ -50,7 +50,7 @@ export default function Packs() {
         {!ok && <p className="border border-border p-3">{live ? <>Spins are saved to your account. <a href="#/login" className="font-semibold underline">Log in</a> or <a href="#/signup" className="font-semibold underline">create an account</a> to spin.</> : "Spins need the database. See SETUP.md."}</p>}
         <div><span className="eyebrow">Spins left</span><div className="mt-2 flex items-center gap-2" aria-label={`${left} spins left`}>{Array.from({ length: Math.max(MAX_SPINS, left) }, (_, i) => <span key={i} className={`size-4 rounded-full border-2 border-foreground ${i < left ? "bg-[var(--flame)]" : ""}`} />)}
           {bonusSpins() > 0 && <span className="text-[12px] font-semibold">{bonusSpins()} bonus</span>}</div>
-          <p className="mt-1 text-[12px] text-muted-foreground">{MAX_SPINS} spins a day, then a 2-day rest.{rest > 0 && left === 0 ? ` Next spins on ${dateOf(rest)}.` : ""}{paused ? ` Spinning is paused until ${dateOf(paused)}: three spin days without an order.` : ""}</p></div>
+          {((rest > 0 && left === 0) || paused) && <p className="mt-1 text-[12px] text-muted-foreground">{rest > 0 && left === 0 ? `Next spins on ${dateOf(rest)}.` : ""}{paused ? ` Spinning is paused until ${dateOf(paused)}: three spin days without an order.` : ""}</p>}</div>
         <div><span className="eyebrow">Guaranteed Legendary</span><div className="mt-2 h-2 bg-muted"><div className="h-2 bg-[var(--flame)] transition-all" style={{ width: `${Math.min(100, (pity() / PITY_AT) * 100)}%` }} /></div><a href="#/faq" className="mt-1 inline-block text-[12px] underline">{pity()} of {PITY_AT} packs</a></div>
         <Btn variant="flame" className="w-full" disabled={!ok || left <= 0 || busy || !!paused} onClick={open}>{wait ? "Drawing..." : why}</Btn>
         {err && <p role="alert" className="text-destructive">{err}</p>}
