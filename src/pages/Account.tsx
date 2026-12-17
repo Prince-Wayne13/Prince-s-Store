@@ -7,7 +7,8 @@ import { getTaste, saveTaste } from "../lib/taste"
 import { findSticker } from "../lib/catalog"
 import { mk } from "../data/sizes"
 import { STATUS_STYLE } from "./Orders"
-import { currentUser, logOut } from "../lib/auth"
+import { currentUser, logOut, refreshUser } from "../lib/auth"
+import { setPhone } from "../lib/orders"
 import { waLink } from "../lib/wa"
 import { live } from "../lib/supabase"
 const TABS = ["Overview", "Orders", "Wishlist", "Settings"] as const
@@ -45,7 +46,13 @@ export default function Account() {
         <Card title="Your details"><label className="block">Name<input readOnly={live && !!currentUser()} value={name} onChange={(e) => saveName(e.target.value)} className={field} /></label>
           <label className="mt-3 block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => saveNumber(e.target.value)} className={field} /></label>
           {ok ? <p className="mt-3 font-semibold">Verified. Your suggestions post straight away.</p> : waiting ? <p className="mt-3">Send code <b className="mono">{v.code}</b> to us on WhatsApp. We then confirm your number.</p> :
-            <Btn className="mt-3" disabled={!hasNum} onClick={() => { startVerify(num); window.open(waLink(`Verify my number: ${getVerify().code}`), "_blank") }}>Verify on WhatsApp</Btn>}</Card>
+            <Btn className="mt-3" disabled={!hasNum} onClick={async () => {
+              if (!currentUser()) { startVerify(num); window.open(waLink(`Verify my number: ${getVerify().code}`), "_blank"); return }
+              // The code comes from the account, so it matches what Admin sees.
+              const chat = window.open("", "_blank")
+              try { await setPhone(num); await refreshUser(); startVerify(num); const code = getVerify().code; if (chat) chat.location.href = waLink(`Verify my number: ${code}`) }
+              catch (x) { chat?.close(); alert((x as Error).message) }
+            }}>Verify on WhatsApp</Btn>}</Card>
         <Card title="Preferences"><Btn variant="secondary" onClick={toggleTheme}>Switch to {isDark() ? "light" : "dark"} theme</Btn>
           <p className="mt-3"><a href="#/interests" className="font-semibold text-accent underline">Change what you are into</a></p>
           <label className="mt-3 flex gap-2"><input type="checkbox" checked={consent()} onChange={(e) => setConsent(e.target.checked)} />If I win, my first name may appear on the Winners page.</label></Card>

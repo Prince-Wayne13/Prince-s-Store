@@ -19,7 +19,7 @@ const say = (e: { code?: string; status?: number }) => new Error(
 export const currentUser = (): Me | null => (db ? read<Me | null>("liveUser", null) : null)
 export async function logOut() {
   await db?.auth.signOut({ scope: "local" })
-  write("liveUser", null); write("guest", false); write("verify", { code: "", status: "none", number: "" }); saveName(""); saveNumber("")
+  write("liveUser", null); write("guest", false); write("orders", []); write("pending", null); write("verify", { code: "", status: "none", number: "" }); saveName(""); saveNumber("")
   location.hash = "/start"
 }
 export async function refreshUser() {

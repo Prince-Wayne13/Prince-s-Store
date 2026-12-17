@@ -3,23 +3,32 @@ import { Btn, Page } from "../app/ui"
 import { mk, sizeOf } from "../data/sizes"
 import { PACK_PRICE } from "../data/stickers"
 import { findSticker } from "../lib/catalog"
-import { addSingle, digits, getCart, getRewards, getSingles, MIN_DELIVERY, newOrderId, PLACES, removeFromCart, saveNumber, savedNumber, saveOrder, savedName, saveName, useTick } from "../lib/server"
-import { waLink } from "../lib/wa"
+import { addSingle, getCart, getRewards, getSingles, MIN_DELIVERY, PLACES, removeFromCart, saveNumber, savedNumber, savedName, saveName, useTick } from "../lib/server"
+import { orderMessage, waLink } from "../lib/wa"
+import { placeOrder } from "../lib/orders"
+import { normalise } from "../lib/auth"
 const field = "mt-1 block h-11 w-full border-0 border-b border-foreground/40 bg-transparent"
 export default function Cart() {
   useTick(); const packs = getCart(), singles = getSingles().filter((x) => sizeOf(x.size)), rewards = getRewards().filter((r) => !r.used)
   const total = singles.reduce((n, x) => n + x.qty * sizeOf(x.size)!.price, 0) + packs.reduce((n, p) => n + PACK_PRICE[p.size], 0)
-  const [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [agree, setAgree] = useState(false), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState("")
+  const [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [agree, setAgree] = useState(false), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("")
   const pl = PLACES.find((p) => p.id === place)!, short = pl.cts && total < MIN_DELIVERY
   const empty = !packs.length && !singles.length, hasCustom = packs.some((p) => p.ids.some((id) => !findSticker(id)))
-  const ok = !empty && agree && name.trim().length > 1 && digits(num).length >= 9 && !short && (!pl.cts || branch.trim().length > 1)
-  const send = () => {
-    const id = newOrderId()
-    const lines = [...singles.map((x) => `${x.qty} x ${findSticker(x.id)?.name ?? x.id}, ${x.size}`), ...packs.map((p) => `Pack of ${p.size}: ${p.ids.map((i) => findSticker(i)?.name ?? "Custom sticker (Legendary)").join(", ")}`), ...rewards.map((r) => r.text + " (reward)")]
-    const message = `Order ${id}\n${lines.join("\n")}\nTotal: ${mk(total)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", nearest CTS branch: " + branch : ""}`
-    window.open(waLink(message), "_blank")
-    saveNumber(num); saveName(name.trim()); saveOrder({ id, message, lines, total, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: hasCustom ? { size: "4 x 6", text: "", approval: "waiting" } : undefined })
-    location.hash = "/order/" + id
+  const ok = !empty && agree && name.trim().length > 1 && !!normalise(num) && !short && (!pl.cts || branch.trim().length > 1)
+  const send = async () => {
+    // Opened before the wait, or phones block it as a pop-up.
+    const chat = window.open("", "_blank")
+    setBusy(true); setErr("")
+    try {
+      saveNumber(num); saveName(name.trim())
+      const o = await placeOrder({ buyer_name: name.trim(), buyer_phone: num, place, branch: pl.cts ? branch.trim() : "", items: {
+        singles: singles.map((x) => ({ name: findSticker(x.id)?.name ?? x.id, size: x.size, qty: x.qty })),
+        packs: packs.map((p) => ({ size: p.size, names: p.ids.map((i) => findSticker(i)?.name ?? "Custom sticker (Legendary)") })),
+        rewards: rewards.map((r) => r.text), custom: hasCustom ? { size: "4 x 6", text: "", in_pack: true } : undefined } })
+      if (chat) chat.location.href = waLink(orderMessage(o))
+      location.hash = "/order/" + o.id
+    } catch (x) { chat?.close(); setErr((x as Error).message) }
+    setBusy(false)
   }
   return (<Page title="Cart" lead="Check your stickers, say where they go, then send the order to us on WhatsApp. You pay after that.">{empty ? <p>Your cart is empty. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> : <div className="grid gap-8 md:grid-cols-[1fr_340px]">
     <ul className="space-y-3">
@@ -37,5 +46,5 @@ export default function Cart() {
       {hasCustom && <p className="text-[13px]">Your Legendary is a custom sticker. You send the picture on the order page after you order.</p>}
       <p className="t-section">Total {mk(total)}</p>
       <label className="flex gap-2"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />I agree to pay {mk(total)}, plus any delivery fee.</label>
-      <Btn className="w-full" disabled={!ok} onClick={send}>Send order on WhatsApp</Btn></div></div>}</Page>)
+      {err && <p role="alert" className="text-destructive">{err}</p>}<Btn className="w-full" disabled={!ok || busy} onClick={send}>{busy ? "Saving your order..." : "Send order on WhatsApp"}</Btn></div></div>}</Page>)
 }

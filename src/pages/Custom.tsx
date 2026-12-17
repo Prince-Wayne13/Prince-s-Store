@@ -2,22 +2,35 @@ import { useState } from "react"
 import { Page } from "../app/ui"
 import { VoiceNote } from "../components/VoiceNote"
 import { mk, SIZES } from "../data/sizes"
-import { digits, MIN_DELIVERY, newOrderId, PLACES, savedName, saveName, saveNumber, savedNumber, saveOrder } from "../lib/server"
-import { waLink } from "../lib/wa"
+import { MIN_DELIVERY, PLACES, savedName, saveName, saveNumber, savedNumber } from "../lib/server"
+import { orderMessage, waLink } from "../lib/wa"
+import { MAX_UPLOAD, placeOrder, uploadFile } from "../lib/orders"
+import { normalise } from "../lib/auth"
+import { shrink } from "../lib/img"
 const field = "block w-full border border-border bg-card p-3"
 export default function Custom() {
-  const [size, setSize] = useState("4 x 6"), [text, setText] = useState(""), [pic, setPic] = useState(""), [voice, setVoice] = useState(false), [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState("")
-  const z = SIZES.find((x) => x.label === size)!, pl = PLACES.find((p) => p.id === place)!, short = pl.cts && z.custom! < MIN_DELIVERY, ok = !short && (!pl.cts || branch.trim().length > 1) && name.trim().length > 1 && digits(num).length >= 9 && (!!pic || voice || text.trim().length > 4)
-  const send = () => {
-    const id = newOrderId(), line = `Custom sticker, ${size} cm`
-    const message = `Order ${id}\n${line}. ${text}\n${pic ? "Picture attached below.\n" : ""}${voice ? "Voice note attached below.\n" : ""}Total: ${mk(z.custom!)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", " + branch : ""}`
-    window.open(waLink(message), "_blank")
-    saveNumber(num); saveName(name.trim()); saveOrder({ id, message, lines: [line + (text ? `: ${text}` : "")], total: z.custom!, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: { size, text, approval: "waiting" } }, true)
-    location.hash = "/order/" + id
+  const [size, setSize] = useState("4 x 6"), [text, setText] = useState(""), [pic, setPic] = useState(""), [file, setFile] = useState<File | null>(null), [voice, setVoice] = useState<Blob | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState("")
+  const z = SIZES.find((x) => x.label === size)!, pl = PLACES.find((p) => p.id === place)!, short = pl.cts && z.custom! < MIN_DELIVERY, ok = !short && (!pl.cts || branch.trim().length > 1) && name.trim().length > 1 && !!normalise(num) && (!!file || !!voice || text.trim().length > 4)
+  const send = async () => {
+    const chat = window.open("", "_blank")
+    setBusy(true); setErr("")
+    try {
+      saveNumber(num); saveName(name.trim())
+      const o = await placeOrder({ buyer_name: name.trim(), buyer_phone: num, place, branch: pl.cts ? branch.trim() : "", items: { custom: { size, text: text.trim() } } }, true)
+      // The order is saved even if a file fails; the order page lets them try again.
+      let sent = 0
+      try {
+        if (file) { await uploadFile(o, file.size > MAX_UPLOAD ? await (await fetch(await shrink(file, 2400))).blob() : file); sent++ }
+        if (voice) { await uploadFile(o, voice); sent++ }
+      } catch (x) { alert((x as Error).message) }
+      if (chat) chat.location.href = waLink(orderMessage(o) + (sent ? "\nFiles uploaded on the website: " + sent : ""))
+      location.hash = "/order/" + o.id
+    } catch (x) { chat?.close(); setErr((x as Error).message) }
+    setBusy(false)
   }
   return (<Page title="Custom sticker" lead="Your own picture or idea, printed as a sticker. Nothing is printed until you have seen it and said yes." steps={["Send a picture, a description or a voice note.", "We show a preview on your order page.", "Approve it, pay, and we print it."]}><div className="max-w-[520px] space-y-4">
     <label className="block"><span className="eyebrow">Size</span><select value={size} onChange={(e) => setSize(e.target.value)} className={`${field} mt-1`}>{SIZES.filter((x) => x.custom).map((x) => <option key={x.label} value={x.label}>{x.label} cm, {mk(x.custom!)}</option>)}</select></label>
-    <label className="block"><span className="eyebrow">Picture</span><input type="file" accept="image/*" className="mt-1 block" onChange={(e) => { const f = e.target.files?.[0]; setPic(f ? URL.createObjectURL(f) : "") }} /></label>
+    <label className="block"><span className="eyebrow">Picture</span><input type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); setPic(f ? URL.createObjectURL(f) : "") }} /></label>
     {pic && <img src={pic} alt="Your picture" className="max-h-64 border border-border" />}
     <label className="block"><span className="eyebrow">Describe it</span><textarea rows={4} placeholder="Colours, text, style" value={text} onChange={(e) => setText(e.target.value)} className={`${field} mt-1`} /></label>
     <div><span className="eyebrow">Or say it</span><div className="mt-1"><VoiceNote onChange={setVoice} /></div></div>
@@ -27,6 +40,7 @@ export default function Custom() {
     {pl.cts && <label className="block"><span className="eyebrow">Nearest CTS branch</span><input value={branch} onChange={(e) => setBranch(e.target.value)} className={`${field} mt-1`} /></label>}
     {short && <p role="alert" className="text-destructive">CTS delivery starts at {mk(MIN_DELIVERY)}. Choose a hand over or a bigger size.</p>}
     <p className="t-section">{mk(z.custom!)}</p>
-    <button disabled={!ok} onClick={send} className="inline-flex h-11 items-center bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-40">Send on WhatsApp</button>
-    <p className="text-[12px] text-muted-foreground">WhatsApp opens with your order. Attach your picture and voice note in the chat; they cannot travel inside the link.</p></div></Page>)
+    {err && <p role="alert" className="text-destructive">{err}</p>}
+    <button disabled={!ok || busy} onClick={send} className="inline-flex h-11 items-center bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-40">{busy ? "Sending..." : "Send on WhatsApp"}</button>
+    <p className="text-[12px] text-muted-foreground">Your picture and voice note are uploaded privately to us. WhatsApp then opens with your order.</p></div></Page>)
 }

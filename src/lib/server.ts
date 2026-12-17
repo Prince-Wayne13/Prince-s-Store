@@ -71,23 +71,18 @@ export const addSingle = (id: string, size: string, by = 1) => {
   write("singles", all.filter((x) => x.qty > 0))
 }
 export const cartCount = () => getCart().length + getSingles().reduce((n, x) => n + x.qty, 0)
-export const newOrderId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 12).toUpperCase()
 export const packTotal = () => getCart().reduce((n, p) => n + PACK_PRICE[p.size], 0)
 
 // ---------- orders ----------
 export type Status = "Sent" | "Paid" | "Delivered" | "Cancelled"
 export type CustomJob = { size: string; text: string; preview?: string; approval: "waiting" | "ready" | "approved" | "changes"; note?: string }
 export type Review = { stars: number; text: string; hidden?: boolean }
-export type Order = { id: string; date: number; paidAt?: number; lines: string[]; status: Status; total: number; name: string; number: string; place: string; branch?: string; custom?: CustomJob; review?: Review; message?: string }
+export type Order = { id: string; date: number; paidAt?: number; lines: string[]; status: Status; total: number; name: string; number: string; place: string; branch?: string; custom?: CustomJob; review?: Review; message?: string; token: string; fee?: number }
 export const PLACES = [{ id: "mubas", label: "Hand over at MUBAS", cts: false }, { id: "kuhes", label: "Hand over at KUHES", cts: false }, { id: "cts-bt", label: "CTS, in Blantyre", cts: true }, { id: "cts-other", label: "CTS, another town", cts: true }]
-export const getOrders = (): Order[] => read<Order[]>("orders", []).map((o) => (o.status === "Sent" && Date.now() - o.date > 7 * 86400000 ? { ...o, status: "Cancelled" as const } : o))
+// The database holds the orders. This is the copy last loaded on this phone (see lib/orders.ts).
+export const getOrders = (): Order[] => read<Order[]>("orders", [])
 export const getOrder = (id: string) => getOrders().find((o) => o.id === id)
-const putOrders = (list: Order[]) => write("orders", list)
-export const patchOrder = (id: string, p: Partial<Order>) => putOrders(getOrders().map((o) => (o.id === id ? { ...o, ...p } : o)))
-export const setStatus = (id: string, status: Status) => patchOrder(id, { status, ...(status === "Paid" ? { paidAt: Date.now() } : {}) })
-export const patchCustom = (id: string, p: Partial<CustomJob>) => { const o = getOrder(id); if (o?.custom) patchOrder(id, { custom: { ...o.custom, ...p } }) }
-export const saveOrder = (o: Omit<Order, "date" | "status">, keepCart = false) => {
-  putOrders([{ ...o, date: Date.now(), status: "Sent" }, ...getOrders()])
+export const afterOrder = (keepCart: boolean) => {
   write("rounds", { n: 0, last: 0 })
   // A custom-only order keeps the cart, so it must not use up cart rewards.
   if (!keepCart) { write("rewards", getRewards().map((r) => (r.used ? r : { ...r, used: true }))); write("cart", []); write("singles", []) }
@@ -145,9 +140,9 @@ export const markRequestAdded = (name: string) => write("animeReq", getAnimeRequ
 
 // ---------- monthly winners: top 2 by paid total, above the minimum, tie goes to whoever got there first ----------
 export type Candidate = { number: string; name: string; total: number; reachedAt: number }
-export const monthCandidates = (): Candidate[] => {
+export const monthCandidates = (list: Order[] = getOrders()): Candidate[] => {
   const now = new Date(), m = now.getFullYear() * 12 + now.getMonth(), by: Record<string, Candidate> = {}
-  const paid = getOrders().filter((o) => (o.status === "Paid" || o.status === "Delivered") && (() => { const d = new Date(o.paidAt ?? o.date); return d.getFullYear() * 12 + d.getMonth() === m })()).sort((a, b) => (a.paidAt ?? a.date) - (b.paidAt ?? b.date))
+  const paid = list.filter((o) => (o.status === "Paid" || o.status === "Delivered") && (() => { const d = new Date(o.paidAt ?? o.date); return d.getFullYear() * 12 + d.getMonth() === m })()).sort((a, b) => (a.paidAt ?? a.date) - (b.paidAt ?? b.date))
   for (const o of paid) { const k = digits(o.number), c = by[k] ?? { number: k, name: o.name, total: 0, reachedAt: 0 }; c.total += o.total; c.reachedAt = o.paidAt ?? o.date; by[k] = c }
   return Object.values(by).filter((c) => c.total > WINNER_MIN).sort((a, b) => b.total - a.total || a.reachedAt - b.reachedAt).slice(0, 2)
 }

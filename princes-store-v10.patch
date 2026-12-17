@@ -1,0 +1,796 @@
+diff --git a/SETUP.md b/SETUP.md
+index 55d2a85..89620b0 100644
+--- a/SETUP.md
++++ b/SETUP.md
+@@ -5,6 +5,7 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+ 1. **Make the project.** Go to supabase.com, sign up, press *New project*.
+ 2. **Make the tables.** In Supabase open *SQL Editor*, paste everything from `supabase/migrations/0001_foundation.sql`, press *Run*.
+ 3. **Sign-in.** Run `supabase/migrations/0002_email_google.sql` too. Under *Authentication → URL Configuration* set the Site URL to your site and add it (and `http://localhost:5173/**`) to Redirect URLs. Under *Providers* enable **Google** with a client ID and secret from Google Cloud. For reset emails to reach customers, set up *SMTP*.
++   Then run `supabase/migrations/0003_orders.sql` the same way. It adds orders, payments and the private upload folder.
+ 4. **Make yourself admin.** *Authentication → Users → Add user*: your real email, a strong password, auto-confirm on. Then in *SQL Editor* run this with your email:
+    ```sql
+    insert into public.admins select id from auth.users where email = 'you@example.com';
+@@ -19,4 +20,10 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+ - [ ] In Supabase *Table Editor*, all three tables show RLS enabled.
+ 
+ ## Still to do
+-- Orders, stickers, streaks and taste still save on the phone.
++- Stickers, likes, streaks and taste still save on the phone.
++
++## Check orders (after 0003)
++- [ ] Order as a guest on your phone. It appears in Admin → Orders on another device.
++- [ ] Record a part payment, then the rest. The order turns Paid on the buyer's phone.
++- [ ] Send a custom order with a picture and voice note, and open both in Admin.
++- [ ] Log out and log in as someone else on the same phone. The first person's orders are gone.
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index b99b5b7..7a41bc7 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -23,10 +23,11 @@ import { currentUser } from "../lib/auth"
+ import { read, write, useTick } from "../lib/store"
+ import { refreshUser } from "../lib/auth"
+ import { loadPayMethods } from "../lib/payments"
++import { loadOrders } from "../lib/orders"
+ import { getTaste } from "../lib/taste"
+ import { Page } from "./ui"
+ export default function App() {
+-  const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }); loadPayMethods() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
++  const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }).then(loadOrders); loadPayMethods() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
+   useTick(); const me = currentUser(), guest = read("guest", false)
+   // First visit asks how to come in. Onboarding questions are only for new accounts.
+   useEffect(() => { if (r.path !== "/") return; if (!me && !guest) location.hash = "/start"; else if (me && !getTaste().done) location.hash = "/welcome" }, [r.path, !!me, guest])
+diff --git a/src/components/AdminOrders.tsx b/src/components/AdminOrders.tsx
+new file mode 100644
+index 0000000..f99a948
+--- /dev/null
++++ b/src/components/AdminOrders.tsx
+@@ -0,0 +1,57 @@
++import { useState, type FormEvent } from "react"
++import { Btn } from "../app/ui"
++import { mk } from "../data/sizes"
++import { fmtDate } from "../lib/cx"
++import { shrink } from "../lib/img"
++import { addPayment, deleteFiles, editOrder, orderFiles, type AdminOrder } from "../lib/orders"
++import type { Status } from "../lib/server"
++
++const box = "h-11 border border-border bg-card px-3"
++const SHOW = ["All", "Sent", "Paid", "Delivered", "Cancelled"] as const
++const paidIn = (o: AdminOrder) => o.payments.reduce((n, p) => n + p.amount, 0)
++
++export function AdminOrders({ orders, reload }: { orders: AdminOrder[]; reload: () => Promise<void> }) {
++  const [show, setShow] = useState<(typeof SHOW)[number]>("All"), [find, setFind] = useState("")
++  const q = find.trim().toLowerCase()
++  const list = orders.filter((o) => (show === "All" || o.status === show) && (!q || `${o.id} ${o.name} ${o.number}`.toLowerCase().includes(q)))
++  return (<div className="space-y-4">
++    <div className="flex flex-wrap gap-2"><input aria-label="Find an order" placeholder="Order, name or number" value={find} onChange={(e) => setFind(e.target.value)} className={box} />
++      <select aria-label="Status" value={show} onChange={(e) => setShow(e.target.value as typeof show)} className={box}>{SHOW.map((s) => <option key={s}>{s}</option>)}</select>
++      <Btn variant="secondary" onClick={reload}>Refresh</Btn></div>
++    {!list.length ? <p>No orders here.</p> : <ul className="space-y-4">{list.map((o) => <Row key={o.id} o={o} reload={reload} />)}</ul>}</div>)
++}
++
++function Row({ o, reload }: { o: AdminOrder; reload: () => Promise<void> }) {
++  const due = o.total + (o.fee ?? 0) - paidIn(o)
++  const [amount, setAmount] = useState(""), [method, setMethod] = useState("TNM Mpamba"), [ref, setRef] = useState(""), [fee, setFee] = useState(String(o.fee ?? 0)), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
++  const [files, setFiles] = useState<Awaited<ReturnType<typeof orderFiles>> | null>(null)
++  const run = async (f: () => Promise<unknown>) => { setMsg(""); setBusy(true); try { await f(); await reload() } catch (x) { setMsg((x as Error).message) } setBusy(false) }
++  const status = (s: Status) => run(() => editOrder(o.id, { status: s }))
++  const pay = (e: FormEvent) => {
++    e.preventDefault(); const n = Math.round(Number(amount))
++    if (!n) return setMsg("Enter the amount. Use a minus sign for a refund.")
++    run(async () => { await addPayment(o.id, n, method, ref.trim()); setAmount(""); setRef("") })
++  }
++  return (<li className="border border-border p-4">
++    <div className="flex flex-wrap items-center gap-3"><b className="mono">{o.id}</b><span>{o.name}{o.guest ? " (guest)" : ""}</span><a className="underline" target="_blank" rel="noreferrer" href={`https://wa.me/265${o.number.slice(1)}`}>{o.number}</a><span className="ml-auto font-semibold">{o.status}</span></div>
++    <p className="mt-1 text-muted-foreground">{fmtDate(o.date)}, {o.place}{o.branch ? `, ${o.branch}` : ""}</p>
++    <ul className="mt-1 list-disc pl-5">{o.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
++    <p className="mt-2 font-semibold">Items {mk(o.total)}, delivery {mk(o.fee ?? 0)}, paid {mk(paidIn(o))}{due > 0 ? `, owing ${mk(due)}` : ""}</p>
++    {o.payments.length > 0 && <ul className="text-[13px] text-muted-foreground">{o.payments.map((p) => <li key={p.id}>{new Date(p.created_at).toLocaleDateString("en-GB")}: {mk(p.amount)}, {p.method}{p.reference ? `, ref ${p.reference}` : ""}</li>)}</ul>}
++    <form onSubmit={pay} className="mt-3 flex flex-wrap gap-2"><input aria-label="Amount received" inputMode="numeric" placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${box} w-28`} />
++      <select aria-label="Method" value={method} onChange={(e) => setMethod(e.target.value)} className={box}>{["TNM Mpamba", "National Bank", "Airtel Money", "Cash"].map((m) => <option key={m}>{m}</option>)}</select>
++      <input aria-label="Transaction reference" placeholder="Reference" value={ref} onChange={(e) => setRef(e.target.value)} className={`${box} w-36`} /><Btn type="submit" disabled={busy}>Record payment</Btn></form>
++    <div className="mt-3 flex flex-wrap items-center gap-2">
++      {o.status === "Sent" && <><label className="flex items-center gap-2">Delivery fee<input inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} className={`${box} w-24`} /></label><Btn variant="secondary" disabled={busy} onClick={() => run(() => editOrder(o.id, { delivery_fee: Math.max(0, Math.round(Number(fee)) || 0) }))}>Save fee</Btn></>}
++      {o.status === "Paid" && <Btn disabled={busy} onClick={() => status("Delivered")}>Mark delivered</Btn>}
++      {(o.status === "Sent" || o.status === "Paid") && <Btn variant="secondary" disabled={busy} onClick={() => status("Cancelled")}>Cancel order</Btn>}
++      {o.status === "Cancelled" && <Btn variant="secondary" disabled={busy} onClick={() => status("Sent")}>Reopen</Btn>}
++    </div>
++    {o.custom && <div className="mt-3 border-t border-border pt-3"><p className="font-semibold">Custom, {o.custom.size} cm. Buyer approval: {o.custom.approval}</p>{o.custom.text && <p>{o.custom.text}</p>}{o.custom.note && o.custom.approval === "changes" && <p>Changes asked: "{o.custom.note}"</p>}
++      <Btn variant="secondary" className="mt-2" onClick={() => run(async () => setFiles(await orderFiles(o)))}>Show buyer's files</Btn>
++      {files && (!files.length ? <p className="mt-2">No files uploaded.</p> : <div className="mt-2 flex flex-wrap items-center gap-3">{files.map((f) => f.audio ? <audio key={f.path} controls src={f.url} /> : <a key={f.path} href={f.url} target="_blank" rel="noreferrer"><img src={f.url} alt="Buyer's upload" className="max-h-40 border border-border" /></a>)}
++        <Btn variant="secondary" onClick={() => run(async () => { await deleteFiles(files.map((f) => f.path)); setFiles([]) })}>Delete files</Btn></div>)}
++      <label className="mt-2 block">Upload preview<input type="file" accept="image/*" className="mt-1 block" onChange={(e) => { const f = e.target.files?.[0]; if (f) run(async () => editOrder(o.id, { custom: { ...o.custom, preview: await shrink(f, 900), approval: "ready", note: "" } })) }} /></label>
++      {o.custom.preview && <img src={o.custom.preview} alt="Preview" className="mt-2 max-h-40 border border-border" />}</div>}
++    {msg && <p role="alert" className="mt-2 text-destructive">{msg}</p>}</li>)
++}
+diff --git a/src/components/VoiceNote.tsx b/src/components/VoiceNote.tsx
+index 9e94cc1..30350b5 100644
+--- a/src/components/VoiceNote.tsx
++++ b/src/components/VoiceNote.tsx
+@@ -3,8 +3,8 @@ import { Btn } from "../app/ui"
+ import { clock } from "../lib/cx"
+ import { Icon } from "../ui/icons"
+ export const MAX_MS = 120000
+-// Record up to 2 minutes, play it back, delete it. The audio stays on this device; the buyer attaches it in the WhatsApp chat.
+-export function VoiceNote({ onChange }: { onChange?: (has: boolean) => void }) {
++// Record up to 2 minutes, play it back, delete it. It is uploaded only when the order is sent.
++export function VoiceNote({ onChange }: { onChange?: (audio: Blob | null) => void }) {
+   const [state, setState] = useState<"idle" | "rec" | "done">("idle"), [ms, setMs] = useState(0), [url, setUrl] = useState(""), [err, setErr] = useState("")
+   const rec = useRef<MediaRecorder | null>(null), chunks = useRef<Blob[]>([]), t0 = useRef(0), tick = useRef(0)
+   useEffect(() => () => { clearInterval(tick.current); rec.current?.state === "recording" && rec.current.stop() }, [])
+@@ -14,15 +14,15 @@ export function VoiceNote({ onChange }: { onChange?: (has: boolean) => void }) {
+     try {
+       const stream = await navigator.mediaDevices.getUserMedia({ audio: true }), r = new MediaRecorder(stream); chunks.current = []
+       r.ondataavailable = (e) => chunks.current.push(e.data)
+-      r.onstop = () => { stream.getTracks().forEach((x) => x.stop()); const u = URL.createObjectURL(new Blob(chunks.current, { type: r.mimeType || "audio/webm" })); setUrl(u); setState("done"); onChange?.(true) }
++      r.onstop = () => { stream.getTracks().forEach((x) => x.stop()); const audio = new Blob(chunks.current, { type: r.mimeType || "audio/webm" }); setUrl(URL.createObjectURL(audio)); setState("done"); onChange?.(audio) }
+       rec.current = r; r.start(); t0.current = Date.now(); setMs(0); setState("rec")
+       tick.current = window.setInterval(() => { const m = Date.now() - t0.current; setMs(Math.min(m, MAX_MS)); if (m >= MAX_MS) stop() }, 250)
+     } catch { setErr("The microphone is blocked. Allow it in your browser, or describe your sticker in writing.") }
+   }
+-  const del = () => { if (url) URL.revokeObjectURL(url); setUrl(""); setMs(0); setState("idle"); onChange?.(false) }
++  const del = () => { if (url) URL.revokeObjectURL(url); setUrl(""); setMs(0); setState("idle"); onChange?.(null) }
+   return (<div className="border border-border p-3"><div className="flex flex-wrap items-center gap-3">
+     {state === "idle" && <Btn variant="secondary" onClick={start}><Icon name="mic" />Record a voice note</Btn>}
+     {state === "rec" && <><Btn onClick={stop}><Icon name="stop" />Stop</Btn><span className="mono" aria-live="off">{clock(ms)} / {clock(MAX_MS)}</span></>}
+     {state === "done" && <><audio controls src={url} className="max-w-full" /><Btn variant="secondary" onClick={del}><Icon name="trash" />Delete</Btn></>}
+-  </div><p className="mt-2 text-[12px] text-muted-foreground">Up to 2 minutes. Attach it in the WhatsApp chat after it opens.</p>{err && <p role="alert" className="mt-2 text-destructive">{err}</p>}</div>)
++  </div><p className="mt-2 text-[12px] text-muted-foreground">Up to 2 minutes.</p>{err && <p role="alert" className="mt-2 text-destructive">{err}</p>}</div>)
+ }
+diff --git a/src/lib/auth.ts b/src/lib/auth.ts
+index cdc27d6..69f5208 100644
+--- a/src/lib/auth.ts
++++ b/src/lib/auth.ts
+@@ -19,7 +19,7 @@ const say = (e: { code?: string; status?: number }) => new Error(
+ export const currentUser = (): Me | null => (db ? read<Me | null>("liveUser", null) : null)
+ export async function logOut() {
+   await db?.auth.signOut({ scope: "local" })
+-  write("liveUser", null); write("guest", false); write("verify", { code: "", status: "none", number: "" }); saveName(""); saveNumber("")
++  write("liveUser", null); write("guest", false); write("orders", []); write("pending", null); write("verify", { code: "", status: "none", number: "" }); saveName(""); saveNumber("")
+   location.hash = "/start"
+ }
+ export async function refreshUser() {
+diff --git a/src/lib/orders.ts b/src/lib/orders.ts
+new file mode 100644
+index 0000000..9fa5919
+--- /dev/null
++++ b/src/lib/orders.ts
+@@ -0,0 +1,95 @@
++import { db } from "./supabase"
++import { read, write } from "./store"
++import { afterOrder, type Order } from "./server"
++
++const need = () => { if (!db) throw new Error("Orders need the database. See SETUP.md."); return db }
++const fail = (e: { message: string; code?: string }) => new Error(e.code === "P0001" ? e.message : "That did not work. Check your internet and try again.")
++const guestKeys = () => read<string[]>("orderKeys", [])
++
++export async function loadOrders() {
++  if (!db) return
++  const { data, error } = await db.rpc("my_orders", { keys: guestKeys() })
++  if (!error) write("orders", data)
++}
++
++export type Items = {
++  singles?: { name: string; size: string; qty: number }[]
++  packs?: { size: number; names: string[] }[]
++  rewards?: string[]
++  custom?: { size: string; text: string; in_pack?: boolean }
++}
++export type NewOrder = { buyer_name: string; buyer_phone: string; place: string; branch: string; items: Items }
++export async function placeOrder(o: NewOrder, keepCart = false): Promise<Order> {
++  // The same order keeps the same key until it is saved, so a double tap or a dropped connection cannot make two.
++  const sig = JSON.stringify(o), last = read<{ sig: string; key: string } | null>("pending", null)
++  const key = last?.sig === sig ? last.key : crypto.randomUUID()
++  write("pending", { sig, key })
++  const { data, error } = await need().rpc("place_order", { request: key, ...o })
++  if (error) throw fail(error)
++  const { data: { session } } = await need().auth.getSession()
++  if (!session) write("orderKeys", [key, ...guestKeys()].slice(0, 50))
++  write("pending", null)
++  write("orders", [data, ...read<Order[]>("orders", []).filter((x) => x.id !== data.id)])
++  afterOrder(keepCart)
++  return data
++}
++
++export const MAX_UPLOAD = 5 * 1024 * 1024
++export async function uploadFile(o: Order, file: Blob) {
++  const type = file.type.split(";")[0]
++  if (file.size > MAX_UPLOAD) throw new Error("That file is over 5 MB. Send it on WhatsApp instead.")
++  const { error } = await need().storage.from("custom").upload(`${o.id}/${o.token}/${crypto.randomUUID()}.${type.split("/")[1]}`, file, { contentType: type })
++  if (error) throw new Error("The file did not upload. Try again, or send it on WhatsApp.")
++  write("uploads." + o.id, read("uploads." + o.id, 0) + 1)
++}
++export const uploadCount = (id: string) => read("uploads." + id, 0)
++
++export async function answerPreview(o: Order, ok: boolean, note = "") {
++  const { error } = await need().rpc("answer_preview", { order_id: o.id, token: o.token, ok, note })
++  if (error) throw fail(error)
++  await loadOrders()
++}
++export async function leaveReview(o: Order, stars: number, body: string) {
++  const { error } = await need().rpc("leave_review", { order_id: o.id, token: o.token, stars, body })
++  if (error) throw fail(error)
++  await loadOrders()
++}
++export async function setPhone(raw: string) {
++  const { error } = await need().rpc("set_phone", { raw })
++  if (error) throw fail(error)
++}
++
++// ---------- admin: the database only answers these after the authenticator code ----------
++export type Payment = { id: string; order_id: string; amount: number; method: string; reference: string | null; created_at: string }
++export type AdminOrder = Order & { guest: boolean; payments: Payment[] }
++export async function adminOrders(): Promise<AdminOrder[]> {
++  await need().rpc("expire_orders")
++  const { data, error } = await need().from("orders").select("*, payments(*)").order("created_at", { ascending: false }).limit(500)
++  if (error) throw fail(error)
++  return data.map((r) => ({
++    id: r.id, token: r.request_key, date: Date.parse(r.created_at), paidAt: r.paid_at ? Date.parse(r.paid_at) : undefined,
++    lines: r.lines, status: r.status, total: r.total, fee: r.delivery_fee, name: r.name, number: "0" + r.phone.slice(3),
++    place: r.place, branch: r.branch ?? undefined, custom: r.custom ?? undefined, review: r.review ?? undefined, guest: r.guest, payments: r.payments,
++  }))
++}
++export async function editOrder(id: string, fields: Record<string, unknown>) {
++  const { error } = await need().from("orders").update(fields).eq("id", id)
++  if (error) throw fail(error)
++}
++export async function addPayment(order_id: string, amount: number, method: string, reference: string) {
++  const { error } = await need().from("payments").insert({ order_id, amount, method, reference: reference || null })
++  if (error) throw error.code === "23505" ? new Error("That reference is already recorded.") : fail(error)
++}
++export async function orderFiles(o: Order) {
++  const store = need().storage.from("custom"), folder = `${o.id}/${o.token}`
++  const { data, error } = await store.list(folder)
++  if (error) throw fail(error)
++  if (!data.length) return []
++  const { data: urls, error: e } = await store.createSignedUrls(data.map((f) => `${folder}/${f.name}`), 3600)
++  if (e) throw fail(e)
++  return urls.map((u) => ({ path: u.path!, url: u.signedUrl ?? "", audio: /\.(webm|mp4|ogg|mpeg)$/.test(u.path!) }))
++}
++export async function deleteFiles(paths: string[]) {
++  const { error } = await need().storage.from("custom").remove(paths)
++  if (error) throw fail(error)
++}
+diff --git a/src/lib/server.ts b/src/lib/server.ts
+index 56ae9e8..10a308a 100644
+--- a/src/lib/server.ts
++++ b/src/lib/server.ts
+@@ -71,23 +71,18 @@ export const addSingle = (id: string, size: string, by = 1) => {
+   write("singles", all.filter((x) => x.qty > 0))
+ }
+ export const cartCount = () => getCart().length + getSingles().reduce((n, x) => n + x.qty, 0)
+-export const newOrderId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 12).toUpperCase()
+ export const packTotal = () => getCart().reduce((n, p) => n + PACK_PRICE[p.size], 0)
+ 
+ // ---------- orders ----------
+ export type Status = "Sent" | "Paid" | "Delivered" | "Cancelled"
+ export type CustomJob = { size: string; text: string; preview?: string; approval: "waiting" | "ready" | "approved" | "changes"; note?: string }
+ export type Review = { stars: number; text: string; hidden?: boolean }
+-export type Order = { id: string; date: number; paidAt?: number; lines: string[]; status: Status; total: number; name: string; number: string; place: string; branch?: string; custom?: CustomJob; review?: Review; message?: string }
++export type Order = { id: string; date: number; paidAt?: number; lines: string[]; status: Status; total: number; name: string; number: string; place: string; branch?: string; custom?: CustomJob; review?: Review; message?: string; token: string; fee?: number }
+ export const PLACES = [{ id: "mubas", label: "Hand over at MUBAS", cts: false }, { id: "kuhes", label: "Hand over at KUHES", cts: false }, { id: "cts-bt", label: "CTS, in Blantyre", cts: true }, { id: "cts-other", label: "CTS, another town", cts: true }]
+-export const getOrders = (): Order[] => read<Order[]>("orders", []).map((o) => (o.status === "Sent" && Date.now() - o.date > 7 * 86400000 ? { ...o, status: "Cancelled" as const } : o))
++// The database holds the orders. This is the copy last loaded on this phone (see lib/orders.ts).
++export const getOrders = (): Order[] => read<Order[]>("orders", [])
+ export const getOrder = (id: string) => getOrders().find((o) => o.id === id)
+-const putOrders = (list: Order[]) => write("orders", list)
+-export const patchOrder = (id: string, p: Partial<Order>) => putOrders(getOrders().map((o) => (o.id === id ? { ...o, ...p } : o)))
+-export const setStatus = (id: string, status: Status) => patchOrder(id, { status, ...(status === "Paid" ? { paidAt: Date.now() } : {}) })
+-export const patchCustom = (id: string, p: Partial<CustomJob>) => { const o = getOrder(id); if (o?.custom) patchOrder(id, { custom: { ...o.custom, ...p } }) }
+-export const saveOrder = (o: Omit<Order, "date" | "status">, keepCart = false) => {
+-  putOrders([{ ...o, date: Date.now(), status: "Sent" }, ...getOrders()])
++export const afterOrder = (keepCart: boolean) => {
+   write("rounds", { n: 0, last: 0 })
+   // A custom-only order keeps the cart, so it must not use up cart rewards.
+   if (!keepCart) { write("rewards", getRewards().map((r) => (r.used ? r : { ...r, used: true }))); write("cart", []); write("singles", []) }
+@@ -145,9 +140,9 @@ export const markRequestAdded = (name: string) => write("animeReq", getAnimeRequ
+ 
+ // ---------- monthly winners: top 2 by paid total, above the minimum, tie goes to whoever got there first ----------
+ export type Candidate = { number: string; name: string; total: number; reachedAt: number }
+-export const monthCandidates = (): Candidate[] => {
++export const monthCandidates = (list: Order[] = getOrders()): Candidate[] => {
+   const now = new Date(), m = now.getFullYear() * 12 + now.getMonth(), by: Record<string, Candidate> = {}
+-  const paid = getOrders().filter((o) => (o.status === "Paid" || o.status === "Delivered") && (() => { const d = new Date(o.paidAt ?? o.date); return d.getFullYear() * 12 + d.getMonth() === m })()).sort((a, b) => (a.paidAt ?? a.date) - (b.paidAt ?? b.date))
++  const paid = list.filter((o) => (o.status === "Paid" || o.status === "Delivered") && (() => { const d = new Date(o.paidAt ?? o.date); return d.getFullYear() * 12 + d.getMonth() === m })()).sort((a, b) => (a.paidAt ?? a.date) - (b.paidAt ?? b.date))
+   for (const o of paid) { const k = digits(o.number), c = by[k] ?? { number: k, name: o.name, total: 0, reachedAt: 0 }; c.total += o.total; c.reachedAt = o.paidAt ?? o.date; by[k] = c }
+   return Object.values(by).filter((c) => c.total > WINNER_MIN).sort((a, b) => b.total - a.total || a.reachedAt - b.reachedAt).slice(0, 2)
+ }
+diff --git a/src/pages/Account.tsx b/src/pages/Account.tsx
+index 3c67da5..8747ef2 100644
+--- a/src/pages/Account.tsx
++++ b/src/pages/Account.tsx
+@@ -7,7 +7,8 @@ import { getTaste, saveTaste } from "../lib/taste"
+ import { findSticker } from "../lib/catalog"
+ import { mk } from "../data/sizes"
+ import { STATUS_STYLE } from "./Orders"
+-import { currentUser, logOut } from "../lib/auth"
++import { currentUser, logOut, refreshUser } from "../lib/auth"
++import { setPhone } from "../lib/orders"
+ import { waLink } from "../lib/wa"
+ import { live } from "../lib/supabase"
+ const TABS = ["Overview", "Orders", "Wishlist", "Settings"] as const
+@@ -45,7 +46,13 @@ export default function Account() {
+         <Card title="Your details"><label className="block">Name<input readOnly={live && !!currentUser()} value={name} onChange={(e) => saveName(e.target.value)} className={field} /></label>
+           <label className="mt-3 block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => saveNumber(e.target.value)} className={field} /></label>
+           {ok ? <p className="mt-3 font-semibold">Verified. Your suggestions post straight away.</p> : waiting ? <p className="mt-3">Send code <b className="mono">{v.code}</b> to us on WhatsApp. We then confirm your number.</p> :
+-            <Btn className="mt-3" disabled={!hasNum} onClick={() => { startVerify(num); window.open(waLink(`Verify my number: ${getVerify().code}`), "_blank") }}>Verify on WhatsApp</Btn>}</Card>
++            <Btn className="mt-3" disabled={!hasNum} onClick={async () => {
++              if (!currentUser()) { startVerify(num); window.open(waLink(`Verify my number: ${getVerify().code}`), "_blank"); return }
++              // The code comes from the account, so it matches what Admin sees.
++              const chat = window.open("", "_blank")
++              try { await setPhone(num); await refreshUser(); startVerify(num); const code = getVerify().code; if (chat) chat.location.href = waLink(`Verify my number: ${code}`) }
++              catch (x) { chat?.close(); alert((x as Error).message) }
++            }}>Verify on WhatsApp</Btn>}</Card>
+         <Card title="Preferences"><Btn variant="secondary" onClick={toggleTheme}>Switch to {isDark() ? "light" : "dark"} theme</Btn>
+           <p className="mt-3"><a href="#/interests" className="font-semibold text-accent underline">Change what you are into</a></p>
+           <label className="mt-3 flex gap-2"><input type="checkbox" checked={consent()} onChange={(e) => setConsent(e.target.checked)} />If I win, my first name may appear on the Winners page.</label></Card>
+diff --git a/src/pages/Admin.tsx b/src/pages/Admin.tsx
+index ff1b6bb..24aa020 100644
+--- a/src/pages/Admin.tsx
++++ b/src/pages/Admin.tsx
+@@ -4,8 +4,10 @@ import { AdminLogin } from "../components/AdminLogin"
+ import { Btn, Page } from "../app/ui"
+ import { mk } from "../data/sizes"
+ import { allAnime, addAnimeExtra, addExtra, allStickers, setTag } from "../lib/catalog"
+-import { adminVerify, getAnimeRequests, getIdeas, getOrders, getVerify, getWinners, liftPauses, markRequestAdded, monthCandidates, monthName, patchCustom, patchIdea, patchOrder, publishWinner, removeWinner, setStatus, WINNER_CAP, useTick, type Status } from "../lib/server"
++import { adminVerify, getAnimeRequests, getIdeas, getVerify, getWinners, liftPauses, markRequestAdded, monthCandidates, monthName, patchIdea, publishWinner, removeWinner, WINNER_CAP, useTick } from "../lib/server"
+ import { shrink } from "../lib/img"
++import { AdminOrders } from "../components/AdminOrders"
++import { adminOrders, editOrder, type AdminOrder } from "../lib/orders"
+ import { getPayMethods, savePayMethods, type PayMethod } from "../lib/payments"
+ import { cx, fmtDate } from "../lib/cx"
+ import { TOPICS, type Tier } from "../data/stickers"
+@@ -15,23 +17,15 @@ const TABS = ["Orders", "Payments", "Stickers", "Anime", "Numbers", "Winners", "
+ const sel = "h-11 border border-border bg-card px-2"
+ export default function Admin() {
+   useTick(); const [ok, setOk] = useState(() => !live && sessionStorage.getItem("ps.admin") === "1"), [pw, setPw] = useState(""), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
++  const [orders, setOrders] = useState<AdminOrder[]>([]), [err, setErr] = useState("")
++  const reload = () => adminOrders().then((l) => { setOrders(l); setErr("") }).catch((x) => setErr((x as Error).message))
++  useEffect(() => { if (ok && live) reload() }, [ok, tab])
+   if (!ok && live) return <AdminLogin onIn={() => setOk(true)} />
+   if (!ok) return (<Page title="Admin" lead="Demo passcode: admin. A real login replaces this when the backend is added."><form className="flex max-w-[360px] gap-2" onSubmit={(e) => { e.preventDefault(); if (pw === PASS) { sessionStorage.setItem("ps.admin", "1"); setOk(true) } }}>
+     <input type="password" aria-label="Passcode" value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 flex-1 border border-border bg-card px-3" /><Btn type="submit">Enter</Btn></form></Page>)
+-  return (<Page title="Admin" lead={live ? "Payment details and number checks are live. The other tabs still save on this phone until their step is built." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
++  return (<Page title="Admin" lead={live ? "Orders, payments, payment details and number checks are live. Stickers, anime and suggestions still save on this phone." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
+     <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); adminDb?.auth.signOut({ scope: "local" }); setOk(false) }}>Lock</Btn></div>
+-    <div className="mt-6">{tab === "Orders" ? <Orders /> : tab === "Payments" ? <Payments /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts />}</div></Page>)
+-}
+-function Orders() {
+-  const orders = getOrders(); const [err, setErr] = useState("")
+-  if (!orders.length) return <p>No orders yet.</p>
+-  return (<ul className="space-y-4">{err && <li role="alert" className="text-destructive">{err}</li>}{orders.map((o) => <li key={o.id} className="border border-border p-4">
+-    <div className="flex flex-wrap items-center gap-3"><b className="mono">{o.id}</b><span>{o.name}</span><span className="text-muted-foreground">{o.number}</span><span className="ml-auto font-semibold">{mk(o.total)}</span></div>
+-    <p className="mt-1 text-muted-foreground">{fmtDate(o.date)}, {o.place}{o.branch ? `, ${o.branch}` : ""}</p><p className="mt-1">{o.lines.join("; ")}</p>
+-    <label className="mt-2 flex items-center gap-2"><span className="eyebrow">Status</span><select value={o.status} onChange={(e) => setStatus(o.id, e.target.value as Status)} className={sel}>{(["Sent", "Paid", "Delivered", "Cancelled"] as Status[]).map((s) => <option key={s}>{s}</option>)}</select></label>
+-    {o.custom && <div className="mt-3 border-t border-border pt-3"><p className="font-semibold">Custom, {o.custom.size} cm. Buyer approval: {o.custom.approval}</p>{o.custom.note && <p>Changes asked: "{o.custom.note}"</p>}
+-      <label className="mt-2 block"><span className="eyebrow">Upload preview</span><input type="file" accept="image/*" className="mt-1 block" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { patchCustom(o.id, { preview: await shrink(f, 900), approval: "ready", note: undefined }); setErr("") } catch (x) { setErr((x as Error).message) } }} /></label>
+-      {o.custom.preview && <img src={o.custom.preview} alt="Preview" className="mt-2 max-h-40 border border-border" />}</div>}</li>)}</ul>)
++    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Payments" ? <Payments /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners orders={orders} /> : <Posts orders={orders} reload={reload} />}</div></Page>)
+ }
+ function Payments() {
+   const [list, setList] = useState<PayMethod[]>(getPayMethods), [msg, setMsg] = useState("")
+@@ -82,7 +76,7 @@ function LiveNumbers() {
+   type Row = { id: string; name: string; phone: string; verify_code: string }
+   const [rows, setRows] = useState<Row[] | null>(null), [msg, setMsg] = useState("")
+   const load = async () => {
+-    const { data, error } = await adminDb!.from("profiles").select("id,name,phone,verify_code").eq("verified", false).order("created_at", { ascending: false })
++    const { data, error } = await adminDb!.from("profiles").select("id,name,phone,verify_code").eq("verified", false).not("phone", "is", null).order("created_at", { ascending: false })
+     if (error) setMsg("Could not load. Check your internet."); else setRows(data)
+   }
+   useEffect(() => { load() }, [])
+@@ -95,8 +89,8 @@ function LiveNumbers() {
+     {rows?.length === 0 && <p>Nobody is waiting.</p>}
+     {rows?.map((r) => <div key={r.id} className="flex flex-wrap items-center gap-3 border border-border p-3"><span className="flex-1"><b>{r.name}</b><br />+{r.phone}, code <b className="mono">{r.verify_code}</b></span><Btn onClick={() => mark(r.id)}>Mark verified</Btn></div>)}</div>)
+ }
+-function Winners() {
+-  const cand = monthCandidates(), won = getWinners(), [prize, setPrize] = useState<Record<string, string>>({}), [agreed, setAgreed] = useState<Record<string, boolean>>({})
++function Winners({ orders }: { orders: AdminOrder[] }) {
++  const cand = monthCandidates(orders), won = getWinners(), [prize, setPrize] = useState<Record<string, string>>({}), [agreed, setAgreed] = useState<Record<string, boolean>>({})
+   return (<div className="max-w-[640px] space-y-6"><section><h2 className="t-section">Top 2 for {monthName()}</h2>
+     {!cand.length ? <p className="mt-2 text-muted-foreground">Nobody is above the minimum yet.</p> : <ul className="mt-3 space-y-3">{cand.map((c) => <li key={c.number} className="border border-border p-3"><p><b>{c.name}</b>, ends {c.number.slice(-3)}, paid {mk(c.total)}</p>
+       <label className="mt-2 block"><span className="eyebrow">Prize (up to {mk(WINNER_CAP)} list value)</span><select value={prize[c.number] ?? "Stock stickers"} onChange={(e) => setPrize({ ...prize, [c.number]: e.target.value })} className={`${sel} mt-1 w-full`}><option>Stock stickers</option><option>One custom sticker</option></select></label>
+@@ -104,9 +98,9 @@ function Winners() {
+       <Btn className="mt-2" disabled={!agreed[c.number]} onClick={() => publishWinner({ month: monthName(), name: c.name.split(" ")[0], prize: `Prize: ${prize[c.number] ?? "Stock stickers"}, up to ${mk(WINNER_CAP)}` })}>Show on Winners page</Btn></li>)}</ul>}</section>
+     {won.length > 0 && <section><h2 className="t-section">On the Winners page</h2><ul className="mt-2 space-y-2">{won.map((w) => <li key={w.id} className="flex items-center gap-3 border border-border p-3"><span className="flex-1">{w.month}: {w.name}</span><Btn variant="secondary" onClick={() => removeWinner(w.id)}>Remove</Btn></li>)}</ul></section>}</div>)
+ }
+-function Posts() {
+-  const reviews = getOrders().filter((o) => o.review), ideas = getIdeas()
+-  return (<div className="grid gap-8 md:grid-cols-2"><section><h2 className="t-section">Reviews</h2>{!reviews.length ? <p className="mt-2 text-muted-foreground">None yet.</p> : <ul className="mt-2 space-y-2">{reviews.map((o) => <li key={o.id} className="border border-border p-3"><p>{"★".repeat(o.review!.stars)} {o.review!.text}</p><Btn variant="secondary" className="mt-2" onClick={() => patchOrder(o.id, { review: { ...o.review!, hidden: !o.review!.hidden } })}>{o.review!.hidden ? "Show" : "Hide"}</Btn></li>)}</ul>}</section>
++function Posts({ orders, reload }: { orders: AdminOrder[]; reload: () => Promise<void> }) {
++  const reviews = orders.filter((o) => o.review), ideas = getIdeas()
++  return (<div className="grid gap-8 md:grid-cols-2"><section><h2 className="t-section">Reviews</h2>{!reviews.length ? <p className="mt-2 text-muted-foreground">None yet.</p> : <ul className="mt-2 space-y-2">{reviews.map((o) => <li key={o.id} className="border border-border p-3"><p>{"★".repeat(o.review!.stars)} {o.review!.text}</p><Btn variant="secondary" className="mt-2" onClick={() => editOrder(o.id, { review: { ...o.review!, hidden: !o.review!.hidden } }).then(reload)}>{o.review!.hidden ? "Show" : "Hide"}</Btn></li>)}</ul>}</section>
+     <section><h2 className="t-section">Suggestions</h2>{!ideas.length ? <p className="mt-2 text-muted-foreground">None yet.</p> : <ul className="mt-2 space-y-2">{ideas.map((i) => <li key={i.id} className="border border-border p-3"><p>{i.text}</p><p className="text-[12px] text-muted-foreground">{i.state}{i.mark ? `, ${i.mark}` : ""}</p>
+       <div className="mt-2 flex flex-wrap gap-2"><Btn variant="secondary" onClick={() => patchIdea(i.id, { state: "posted" })}>Approve</Btn><Btn variant="secondary" onClick={() => patchIdea(i.id, { state: i.state === "hidden" ? "posted" : "hidden" })}>{i.state === "hidden" ? "Unhide" : "Hide"}</Btn><Btn variant="secondary" onClick={() => patchIdea(i.id, { mark: "Planned" })}>Planned</Btn><Btn variant="secondary" onClick={() => patchIdea(i.id, { mark: "Added" })}>Added</Btn></div></li>)}</ul>}</section></div>)
+ }
+diff --git a/src/pages/Cart.tsx b/src/pages/Cart.tsx
+index a9bbc6e..57b3b48 100644
+--- a/src/pages/Cart.tsx
++++ b/src/pages/Cart.tsx
+@@ -3,23 +3,32 @@ import { Btn, Page } from "../app/ui"
+ import { mk, sizeOf } from "../data/sizes"
+ import { PACK_PRICE } from "../data/stickers"
+ import { findSticker } from "../lib/catalog"
+-import { addSingle, digits, getCart, getRewards, getSingles, MIN_DELIVERY, newOrderId, PLACES, removeFromCart, saveNumber, savedNumber, saveOrder, savedName, saveName, useTick } from "../lib/server"
+-import { waLink } from "../lib/wa"
++import { addSingle, getCart, getRewards, getSingles, MIN_DELIVERY, PLACES, removeFromCart, saveNumber, savedNumber, savedName, saveName, useTick } from "../lib/server"
++import { orderMessage, waLink } from "../lib/wa"
++import { placeOrder } from "../lib/orders"
++import { normalise } from "../lib/auth"
+ const field = "mt-1 block h-11 w-full border-0 border-b border-foreground/40 bg-transparent"
+ export default function Cart() {
+   useTick(); const packs = getCart(), singles = getSingles().filter((x) => sizeOf(x.size)), rewards = getRewards().filter((r) => !r.used)
+   const total = singles.reduce((n, x) => n + x.qty * sizeOf(x.size)!.price, 0) + packs.reduce((n, p) => n + PACK_PRICE[p.size], 0)
+-  const [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [agree, setAgree] = useState(false), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState("")
++  const [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [agree, setAgree] = useState(false), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("")
+   const pl = PLACES.find((p) => p.id === place)!, short = pl.cts && total < MIN_DELIVERY
+   const empty = !packs.length && !singles.length, hasCustom = packs.some((p) => p.ids.some((id) => !findSticker(id)))
+-  const ok = !empty && agree && name.trim().length > 1 && digits(num).length >= 9 && !short && (!pl.cts || branch.trim().length > 1)
+-  const send = () => {
+-    const id = newOrderId()
+-    const lines = [...singles.map((x) => `${x.qty} x ${findSticker(x.id)?.name ?? x.id}, ${x.size}`), ...packs.map((p) => `Pack of ${p.size}: ${p.ids.map((i) => findSticker(i)?.name ?? "Custom sticker (Legendary)").join(", ")}`), ...rewards.map((r) => r.text + " (reward)")]
+-    const message = `Order ${id}\n${lines.join("\n")}\nTotal: ${mk(total)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", nearest CTS branch: " + branch : ""}`
+-    window.open(waLink(message), "_blank")
+-    saveNumber(num); saveName(name.trim()); saveOrder({ id, message, lines, total, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: hasCustom ? { size: "4 x 6", text: "", approval: "waiting" } : undefined })
+-    location.hash = "/order/" + id
++  const ok = !empty && agree && name.trim().length > 1 && !!normalise(num) && !short && (!pl.cts || branch.trim().length > 1)
++  const send = async () => {
++    // Opened before the wait, or phones block it as a pop-up.
++    const chat = window.open("", "_blank")
++    setBusy(true); setErr("")
++    try {
++      saveNumber(num); saveName(name.trim())
++      const o = await placeOrder({ buyer_name: name.trim(), buyer_phone: num, place, branch: pl.cts ? branch.trim() : "", items: {
++        singles: singles.map((x) => ({ name: findSticker(x.id)?.name ?? x.id, size: x.size, qty: x.qty })),
++        packs: packs.map((p) => ({ size: p.size, names: p.ids.map((i) => findSticker(i)?.name ?? "Custom sticker (Legendary)") })),
++        rewards: rewards.map((r) => r.text), custom: hasCustom ? { size: "4 x 6", text: "", in_pack: true } : undefined } })
++      if (chat) chat.location.href = waLink(orderMessage(o))
++      location.hash = "/order/" + o.id
++    } catch (x) { chat?.close(); setErr((x as Error).message) }
++    setBusy(false)
+   }
+   return (<Page title="Cart" lead="Check your stickers, say where they go, then send the order to us on WhatsApp. You pay after that.">{empty ? <p>Your cart is empty. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> : <div className="grid gap-8 md:grid-cols-[1fr_340px]">
+     <ul className="space-y-3">
+@@ -37,5 +46,5 @@ export default function Cart() {
+       {hasCustom && <p className="text-[13px]">Your Legendary is a custom sticker. You send the picture on the order page after you order.</p>}
+       <p className="t-section">Total {mk(total)}</p>
+       <label className="flex gap-2"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />I agree to pay {mk(total)}, plus any delivery fee.</label>
+-      <Btn className="w-full" disabled={!ok} onClick={send}>Send order on WhatsApp</Btn></div></div>}</Page>)
++      {err && <p role="alert" className="text-destructive">{err}</p>}<Btn className="w-full" disabled={!ok || busy} onClick={send}>{busy ? "Saving your order..." : "Send order on WhatsApp"}</Btn></div></div>}</Page>)
+ }
+diff --git a/src/pages/Custom.tsx b/src/pages/Custom.tsx
+index 59c8320..4005415 100644
+--- a/src/pages/Custom.tsx
++++ b/src/pages/Custom.tsx
+@@ -2,22 +2,35 @@ import { useState } from "react"
+ import { Page } from "../app/ui"
+ import { VoiceNote } from "../components/VoiceNote"
+ import { mk, SIZES } from "../data/sizes"
+-import { digits, MIN_DELIVERY, newOrderId, PLACES, savedName, saveName, saveNumber, savedNumber, saveOrder } from "../lib/server"
+-import { waLink } from "../lib/wa"
++import { MIN_DELIVERY, PLACES, savedName, saveName, saveNumber, savedNumber } from "../lib/server"
++import { orderMessage, waLink } from "../lib/wa"
++import { MAX_UPLOAD, placeOrder, uploadFile } from "../lib/orders"
++import { normalise } from "../lib/auth"
++import { shrink } from "../lib/img"
+ const field = "block w-full border border-border bg-card p-3"
+ export default function Custom() {
+-  const [size, setSize] = useState("4 x 6"), [text, setText] = useState(""), [pic, setPic] = useState(""), [voice, setVoice] = useState(false), [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState("")
+-  const z = SIZES.find((x) => x.label === size)!, pl = PLACES.find((p) => p.id === place)!, short = pl.cts && z.custom! < MIN_DELIVERY, ok = !short && (!pl.cts || branch.trim().length > 1) && name.trim().length > 1 && digits(num).length >= 9 && (!!pic || voice || text.trim().length > 4)
+-  const send = () => {
+-    const id = newOrderId(), line = `Custom sticker, ${size} cm`
+-    const message = `Order ${id}\n${line}. ${text}\n${pic ? "Picture attached below.\n" : ""}${voice ? "Voice note attached below.\n" : ""}Total: ${mk(z.custom!)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", " + branch : ""}`
+-    window.open(waLink(message), "_blank")
+-    saveNumber(num); saveName(name.trim()); saveOrder({ id, message, lines: [line + (text ? `: ${text}` : "")], total: z.custom!, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: { size, text, approval: "waiting" } }, true)
+-    location.hash = "/order/" + id
++  const [size, setSize] = useState("4 x 6"), [text, setText] = useState(""), [pic, setPic] = useState(""), [file, setFile] = useState<File | null>(null), [voice, setVoice] = useState<Blob | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState("")
++  const z = SIZES.find((x) => x.label === size)!, pl = PLACES.find((p) => p.id === place)!, short = pl.cts && z.custom! < MIN_DELIVERY, ok = !short && (!pl.cts || branch.trim().length > 1) && name.trim().length > 1 && !!normalise(num) && (!!file || !!voice || text.trim().length > 4)
++  const send = async () => {
++    const chat = window.open("", "_blank")
++    setBusy(true); setErr("")
++    try {
++      saveNumber(num); saveName(name.trim())
++      const o = await placeOrder({ buyer_name: name.trim(), buyer_phone: num, place, branch: pl.cts ? branch.trim() : "", items: { custom: { size, text: text.trim() } } }, true)
++      // The order is saved even if a file fails; the order page lets them try again.
++      let sent = 0
++      try {
++        if (file) { await uploadFile(o, file.size > MAX_UPLOAD ? await (await fetch(await shrink(file, 2400))).blob() : file); sent++ }
++        if (voice) { await uploadFile(o, voice); sent++ }
++      } catch (x) { alert((x as Error).message) }
++      if (chat) chat.location.href = waLink(orderMessage(o) + (sent ? "\nFiles uploaded on the website: " + sent : ""))
++      location.hash = "/order/" + o.id
++    } catch (x) { chat?.close(); setErr((x as Error).message) }
++    setBusy(false)
+   }
+   return (<Page title="Custom sticker" lead="Your own picture or idea, printed as a sticker. Nothing is printed until you have seen it and said yes." steps={["Send a picture, a description or a voice note.", "We show a preview on your order page.", "Approve it, pay, and we print it."]}><div className="max-w-[520px] space-y-4">
+     <label className="block"><span className="eyebrow">Size</span><select value={size} onChange={(e) => setSize(e.target.value)} className={`${field} mt-1`}>{SIZES.filter((x) => x.custom).map((x) => <option key={x.label} value={x.label}>{x.label} cm, {mk(x.custom!)}</option>)}</select></label>
+-    <label className="block"><span className="eyebrow">Picture</span><input type="file" accept="image/*" className="mt-1 block" onChange={(e) => { const f = e.target.files?.[0]; setPic(f ? URL.createObjectURL(f) : "") }} /></label>
++    <label className="block"><span className="eyebrow">Picture</span><input type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); setPic(f ? URL.createObjectURL(f) : "") }} /></label>
+     {pic && <img src={pic} alt="Your picture" className="max-h-64 border border-border" />}
+     <label className="block"><span className="eyebrow">Describe it</span><textarea rows={4} placeholder="Colours, text, style" value={text} onChange={(e) => setText(e.target.value)} className={`${field} mt-1`} /></label>
+     <div><span className="eyebrow">Or say it</span><div className="mt-1"><VoiceNote onChange={setVoice} /></div></div>
+@@ -27,6 +40,7 @@ export default function Custom() {
+     {pl.cts && <label className="block"><span className="eyebrow">Nearest CTS branch</span><input value={branch} onChange={(e) => setBranch(e.target.value)} className={`${field} mt-1`} /></label>}
+     {short && <p role="alert" className="text-destructive">CTS delivery starts at {mk(MIN_DELIVERY)}. Choose a hand over or a bigger size.</p>}
+     <p className="t-section">{mk(z.custom!)}</p>
+-    <button disabled={!ok} onClick={send} className="inline-flex h-11 items-center bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-40">Send on WhatsApp</button>
+-    <p className="text-[12px] text-muted-foreground">WhatsApp opens with your order. Attach your picture and voice note in the chat; they cannot travel inside the link.</p></div></Page>)
++    {err && <p role="alert" className="text-destructive">{err}</p>}
++    <button disabled={!ok || busy} onClick={send} className="inline-flex h-11 items-center bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-40">{busy ? "Sending..." : "Send on WhatsApp"}</button>
++    <p className="text-[12px] text-muted-foreground">Your picture and voice note are uploaded privately to us. WhatsApp then opens with your order.</p></div></Page>)
+ }
+diff --git a/src/pages/Order.tsx b/src/pages/Order.tsx
+index da235d9..84569b3 100644
+--- a/src/pages/Order.tsx
++++ b/src/pages/Order.tsx
+@@ -1,14 +1,19 @@
+-import { useState } from "react"
++import { useEffect, useState } from "react"
+ import { Btn, Page } from "../app/ui"
+ import { mk } from "../data/sizes"
+-import { getOrder, patchCustom, patchOrder, useTick, type Status } from "../lib/server"
++import { getOrder, useTick, type Order, type Status } from "../lib/server"
++import { answerPreview, leaveReview, loadOrders, uploadCount, uploadFile } from "../lib/orders"
++import { VoiceNote } from "../components/VoiceNote"
+ import { fmtDate } from "../lib/cx"
+ import { STATUS_STYLE } from "./Orders"
+ const FLOW: Status[] = ["Sent", "Paid", "Delivered"]
+ import { orderMessage, waLink as wa } from "../lib/wa"
+ import { getPayMethods } from "../lib/payments"
+ export default function OrderPage({ id }: { id: string }) {
+-  useTick(); const [copied, setCopied] = useState(""), o = getOrder(id), [note, setNote] = useState(""), [stars, setStars] = useState(5), [text, setText] = useState("")
++  useTick(); const [copied, setCopied] = useState(""), o = getOrder(id), [note, setNote] = useState(""), [stars, setStars] = useState(5), [text, setText] = useState(""), [loading, setLoading] = useState(true), [err, setErr] = useState("")
++  useEffect(() => { loadOrders().finally(() => setLoading(false)) }, [id])
++  const act = (f: () => Promise<void>) => { setErr(""); f().catch((x) => setErr((x as Error).message)) }
++  if (!o && loading) return <Page title="Order" lead="One moment..."><></></Page>
+   if (!o) return <Page title="Order not found" lead="Check the link, or open your orders on the phone you ordered with."><a className="font-semibold text-accent underline" href="#/orders">Your orders</a></Page>
+   const at = FLOW.indexOf(o.status), c = o.custom
+   return (<Page title={`Order ${o.id}`} lead={`Placed ${fmtDate(o.date)}. ${o.status === "Sent" ? "Send us the order on WhatsApp, then pay. Unpaid orders cancel after 1 week." : ""}`}><div className="max-w-[720px] space-y-8">
+@@ -19,19 +24,29 @@ export default function OrderPage({ id }: { id: string }) {
+         <Btn variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(orderMessage(o)); setCopied("Copied.") } catch { setCopied("Could not copy on this phone.") } }}>Copy message</Btn></div>{copied && <p role="status" className="mt-2">{copied}</p>}</section>}
+     {o.status === "Sent" && getPayMethods().length > 0 && <section aria-label="How to pay"><h2 className="t-section">How to pay</h2><ul className="mt-2 space-y-2">{getPayMethods().map((m) => <li key={m.id} className="border border-border p-3"><span className="eyebrow">{m.label}</span><p className="mono text-[18px] font-semibold">{m.number}</p>{m.name && <p className="text-muted-foreground">{m.name}</p>}</li>)}</ul><p className="mt-2 text-[13px] text-muted-foreground">Use {o.id} as the reference.</p></section>}
+     <section aria-label="Items"><h2 className="t-section">Items</h2><ul className="mt-2 list-disc pl-5">{o.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+-      <p className="mt-3 t-card">Total {mk(o.total)}</p><p className="text-muted-foreground">{o.place}{o.branch ? `, nearest CTS branch: ${o.branch}` : ""}</p></section>
++      <p className="mt-3 t-card">Total {mk(o.total)}{o.fee ? `, plus delivery ${mk(o.fee)}` : ""}</p><p className="text-muted-foreground">{o.place}{o.branch ? `, nearest CTS branch: ${o.branch}` : ""}</p></section>
+     {c && <section aria-label="Custom sticker"><h2 className="t-section">Your custom sticker ({c.size} cm)</h2>
+-      {c.approval === "waiting" && <><p className="mt-2">Send your picture and a short description on WhatsApp. We make a preview and show it here. Printing starts after you approve it and pay.</p><a className="mt-3 inline-flex h-11 items-center bg-primary px-5 font-semibold text-primary-foreground" target="_blank" rel="noreferrer" href={wa(`Custom sticker for order ${o.id}, ${c.size}. `)}>Send picture on WhatsApp</a></>}
++      {c.approval === "waiting" && <><p className="mt-2">Add a picture or a voice note. We make a preview and show it here. Printing starts after you approve it and pay.</p>{o.status === "Sent" && <Files o={o} />}
++        <a className="mt-3 inline-block font-semibold text-accent underline" target="_blank" rel="noreferrer" href={wa(`Custom sticker for order ${o.id}, ${c.size}. `)}>Or send it on WhatsApp</a></>}
+       {c.preview && c.approval !== "waiting" && <div className="mt-3"><img src={c.preview} alt="Preview of your sticker" className="max-h-72 border border-border" />
+-        {c.approval === "ready" && <><div className="mt-3 flex flex-wrap gap-2"><Btn variant="flame" onClick={() => patchCustom(o.id, { approval: "approved" })}>Approve preview</Btn></div>
++        {c.approval === "ready" && <><div className="mt-3 flex flex-wrap gap-2"><Btn variant="flame" onClick={() => act(() => answerPreview(o, true))}>Approve preview</Btn></div>
+           <label className="mt-3 block"><span className="eyebrow">Want changes?</span><textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} className="mt-1 block w-full border border-border bg-card p-3" placeholder="What should change?" /></label>
+-          <Btn variant="secondary" className="mt-2" disabled={note.trim().length < 3} onClick={() => { patchCustom(o.id, { approval: "changes", note: note.trim() }); setNote("") }}>Ask for changes</Btn></>}
++          <Btn variant="secondary" className="mt-2" disabled={note.trim().length < 3} onClick={() => act(async () => { await answerPreview(o, false, note.trim()); setNote("") })}>Ask for changes</Btn></>}
+         {c.approval === "approved" && <p className="mt-2 font-semibold">Approved. We print it once your order is paid.</p>}
+         {c.approval === "changes" && <p className="mt-2">Changes asked: "{c.note}". A new preview will appear here.</p>}</div>}
+     </section>}
+-    {o.status === "Delivered" && <section aria-label="Review"><h2 className="t-section">Your review</h2>{o.review ? <p className="mt-2">{"★".repeat(o.review.stars)}{"☆".repeat(5 - o.review.stars)} {o.review.text}</p> : <form className="mt-2 space-y-3" onSubmit={(e) => { e.preventDefault(); patchOrder(o.id, { review: { stars, text: text.trim() } }) }}>
++    {o.status === "Delivered" && <section aria-label="Review"><h2 className="t-section">Your review</h2>{o.review ? <p className="mt-2">{"★".repeat(o.review.stars)}{"☆".repeat(5 - o.review.stars)} {o.review.text}</p> : <form className="mt-2 space-y-3" onSubmit={(e) => { e.preventDefault(); act(() => leaveReview(o, stars, text.trim())) }}>
+       <div role="radiogroup" aria-label="Stars" className="flex gap-1">{[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} role="radio" aria-checked={stars === n} aria-label={`${n} stars`} onClick={() => setStars(n)} className="size-11 text-[24px]">{n <= stars ? "★" : "☆"}</button>)}</div>
+       <textarea aria-label="Review" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="How were your stickers?" className="block w-full border border-border bg-card p-3" /><Btn type="submit" disabled={text.trim().length < 3}>Post review</Btn></form>}
+       <p className="mt-3 text-[13px] text-muted-foreground">Something wrong or damaged? Report it within 48 hours with a photo: <a className="underline" target="_blank" rel="noreferrer" href={wa("Problem with order " + o.id)}>message us</a>.</p></section>}
++    {err && <p role="alert" className="text-destructive">{err}</p>}
+   </div></Page>)
+ }
++function Files({ o }: { o: Order }) {
++  const [msg, setMsg] = useState(""), [voice, setVoice] = useState<Blob | null>(null)
++  const send = async (f: Blob) => { setMsg("Uploading..."); try { await uploadFile(o, f); setMsg("Received.") } catch (x) { setMsg((x as Error).message) } }
++  return (<div className="mt-3 space-y-3">{uploadCount(o.id) > 0 && <p className="font-semibold">Files received: {uploadCount(o.id)}</p>}
++    <label className="block">Picture<input type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block" onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f) }} /></label>
++    <VoiceNote onChange={setVoice} />{voice && <Btn variant="secondary" onClick={() => send(voice)}>Upload voice note</Btn>}
++    {msg && <p role="status">{msg}</p>}</div>)
++}
+diff --git a/supabase/migrations/0003_orders.sql b/supabase/migrations/0003_orders.sql
+new file mode 100644
+index 0000000..beeafe1
+--- /dev/null
++++ b/supabase/migrations/0003_orders.sql
+@@ -0,0 +1,209 @@
++-- Orders, payments and custom uploads. Run once, after 0001 and 0002.
++
++-- A phone can be shared, so a number no longer has to be unique. Orders belong to accounts, never to numbers.
++alter table public.profiles drop constraint if exists profiles_phone_key;
++
++create function public.norm_phone(raw text) returns text language sql immutable set search_path = '' as
++$$
++  with a as (select regexp_replace(coalesce(raw, ''), '\D', '', 'g') d),
++  b as (select case when d like '00265%' then substr(d, 6) when d like '265%' then substr(d, 4) else d end d from a),
++  c as (select case when d like '0%' then substr(d, 2) else d end d from b)
++  select case when length(d) = 9 then '265' || d end from c
++$$;
++
++-- The server's own price list. Prices sent by a phone are ignored.
++create table public.sizes (label text primary key, price int not null, custom_price int);
++insert into public.sizes values
++  ('3 x 5',800,null),('4 x 4',800,null),('4 x 6',950,1425),('4.8 x 6',1000,1500),('6 x 8',1500,2250),
++  ('A7',2000,3000),('10 x 12',2600,3900),('A6',3000,4500),('12 x 16',3450,5175),('A5',4650,6975),('A4',6550,9825);
++
++create table public.orders (
++  id text primary key default upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10)),
++  request_key uuid not null unique,
++  user_id uuid references auth.users on delete set null,
++  guest boolean not null,
++  name text not null,
++  phone text not null,
++  place text not null,
++  branch text,
++  lines jsonb not null,
++  total int not null,
++  delivery_fee int not null default 0 check (delivery_fee >= 0),
++  status text not null default 'Sent' check (status in ('Sent','Paid','Delivered','Cancelled')),
++  custom jsonb,
++  review jsonb,
++  created_at timestamptz not null default now(),
++  paid_at timestamptz
++);
++create table public.payments (
++  id uuid primary key default gen_random_uuid(),
++  order_id text not null references public.orders on delete restrict,
++  amount int not null check (amount <> 0),        -- a refund is a negative amount
++  method text not null,
++  reference text unique,
++  created_at timestamptz not null default now()
++);
++
++alter table public.sizes enable row level security;
++alter table public.orders enable row level security;
++alter table public.payments enable row level security;
++create policy "anyone reads prices" on public.sizes for select using (true);
++-- Customers never read the tables directly; they go through the functions below.
++create policy "admin reads orders" on public.orders for select using (public.is_admin());
++create policy "admin edits orders" on public.orders for update using (public.is_admin()) with check (public.is_admin());
++create policy "admin reads payments" on public.payments for select using (public.is_admin());
++create policy "admin records payments" on public.payments for insert with check (public.is_admin());
++grant select on public.sizes to anon, authenticated;
++grant select, update on public.orders to authenticated;
++grant select, insert on public.payments to authenticated;
++
++-- Paid follows the money: enough received makes it Paid, a refund below the total sends it back to Sent.
++create function public.apply_payment() returns trigger language plpgsql security definer set search_path = '' as
++$$
++declare got int;
++begin
++  select coalesce(sum(amount), 0) into got from public.payments where order_id = new.order_id;
++  update public.orders set status = 'Paid', paid_at = now() where id = new.order_id and status = 'Sent' and got >= total + delivery_fee;
++  update public.orders set status = 'Sent', paid_at = null where id = new.order_id and status = 'Paid' and got < total + delivery_fee;
++  return new;
++end $$;
++create trigger on_payment after insert on public.payments for each row execute function public.apply_payment();
++
++-- Unpaid orders cancel after a week. Orders with any money on them are left alone.
++create function public.expire_orders() returns void language sql security definer set search_path = '' as
++$$
++  update public.orders o set status = 'Cancelled'
++  where o.status = 'Sent' and o.created_at < now() - interval '7 days'
++    and not exists (select 1 from public.payments p where p.order_id = o.id)
++$$;
++
++create function public.order_json(o public.orders) returns jsonb language sql stable set search_path = '' as
++$$
++  select jsonb_build_object('id', o.id, 'token', o.request_key, 'date', floor(extract(epoch from o.created_at) * 1000),
++    'paidAt', floor(extract(epoch from o.paid_at) * 1000), 'lines', o.lines, 'status', o.status, 'total', o.total,
++    'fee', o.delivery_fee, 'name', o.name, 'number', '0' || substr(o.phone, 4), 'place', o.place, 'branch', o.branch,
++    'custom', o.custom, 'review', o.review)
++$$;
++
++-- items: {"singles":[{"name","size","qty"}], "packs":[{"size":5|10,"names":[]}], "rewards":[""], "custom":{"size","text"}}
++create function public.place_order(request uuid, buyer_name text, buyer_phone text, place text, branch text, items jsonb)
++returns jsonb language plpgsql security definer set search_path = '' as
++$$
++declare
++  o public.orders; me uuid := auth.uid(); n text := trim(coalesce(buyer_name, '')); ph text := public.norm_phone(buyer_phone);
++  spot text; cts boolean; x jsonb; z public.sizes; lines jsonb := '[]'; total int := 0; q int; names text; job jsonb; t text;
++begin
++  select * into o from public.orders where request_key = request;
++  if found then
++    if o.user_id is distinct from me then raise exception 'This order belongs to another account.'; end if;
++    return public.order_json(o);
++  end if;
++  if char_length(n) not between 2 and 60 then raise exception 'Enter your name.'; end if;
++  if ph is null then raise exception 'Enter a Malawi WhatsApp number.'; end if;
++  spot := case place when 'mubas' then 'Hand over at MUBAS' when 'kuhes' then 'Hand over at KUHES'
++                     when 'cts-bt' then 'CTS, in Blantyre' when 'cts-other' then 'CTS, another town' end;
++  if spot is null then raise exception 'Choose a delivery place.'; end if;
++  cts := place like 'cts%';
++  if cts and char_length(trim(coalesce(branch, ''))) not between 2 and 60 then raise exception 'Enter the nearest CTS branch.'; end if;
++  perform pg_advisory_xact_lock(hashtext(ph));
++  if (select count(*) from public.orders where phone = ph and created_at > now() - interval '1 day') >= 5 then
++    raise exception 'That number has 5 orders today already. Message us on WhatsApp.';
++  end if;
++  if jsonb_array_length(coalesce(items->'singles', '[]')) > 50 or jsonb_array_length(coalesce(items->'packs', '[]')) > 20
++     or jsonb_array_length(coalesce(items->'rewards', '[]')) > 5 then raise exception 'That order is too big.'; end if;
++
++  for x in select * from jsonb_array_elements(coalesce(items->'singles', '[]')) loop
++    select * into z from public.sizes where label = x->>'size';
++    q := (x->>'qty')::int;
++    if z.label is null or q is null or q not between 1 and 100 then raise exception 'Check the sizes and amounts in your cart.'; end if;
++    total := total + q * z.price;
++    lines := lines || to_jsonb(q || ' x ' || left(coalesce(x->>'name', 'Sticker'), 80) || ', ' || z.label);
++  end loop;
++  for x in select * from jsonb_array_elements(coalesce(items->'packs', '[]')) loop
++    q := (x->>'size')::int;
++    if q is null or q not in (5, 10) or jsonb_array_length(x->'names') <> q then raise exception 'A pack in your cart is broken. Remove it and spin again.'; end if;
++    select string_agg(left(v, 80), ', ') into names from jsonb_array_elements_text(x->'names') v;
++    total := total + case q when 5 then 4000 else 8000 end;
++    lines := lines || to_jsonb('Pack of ' || q || ': ' || names);
++  end loop;
++  if jsonb_typeof(items->'custom') = 'object' then
++    t := left(trim(coalesce(items->'custom'->>'text', '')), 600);
++    select * into z from public.sizes where label = items->'custom'->>'size';
++    if z.label is null or z.custom_price is null then raise exception 'Choose a size for the custom sticker.'; end if;
++    -- A custom sticker inside a pack is already paid for by the pack price.
++    if not coalesce((items->'custom'->>'in_pack')::boolean, false) or jsonb_array_length(coalesce(items->'packs', '[]')) = 0 then
++      total := total + z.custom_price;
++      lines := lines || to_jsonb('Custom sticker, ' || z.label || ' cm' || case when t <> '' then ': ' || t else '' end);
++    end if;
++    job := jsonb_build_object('size', z.label, 'text', t, 'approval', 'waiting');
++  end if;
++  if total = 0 then raise exception 'Your cart is empty.'; end if;
++  for x in select * from jsonb_array_elements(coalesce(items->'rewards', '[]')) loop
++    lines := lines || to_jsonb(left(x #>> '{}', 60) || ' (reward, check before printing)');
++  end loop;
++  if cts and total < 5000 then raise exception 'CTS delivery starts at MK 5,000.'; end if;
++
++  insert into public.orders (request_key, user_id, guest, name, phone, place, branch, lines, total, custom)
++  values (request, me, me is null, n, ph, spot, case when cts then trim(branch) end, lines, total, job) returning * into o;
++  if me is not null then
++    update public.profiles set verified = verified and phone is not distinct from ph, phone = ph where id = me;
++  end if;
++  return public.order_json(o);
++end $$;
++
++-- Logged in: your own orders only. Guest: only orders whose secret key is on this phone.
++create function public.my_orders(keys uuid[] default '{}') returns jsonb language plpgsql security definer set search_path = '' as
++$$
++begin
++  perform public.expire_orders();
++  return (select coalesce(jsonb_agg(public.order_json(o) order by o.created_at desc), '[]') from public.orders o
++    where case when auth.uid() is null then o.guest and o.request_key = any(keys) else o.user_id = auth.uid() end);
++end $$;
++
++create function public.can_touch(o public.orders, token uuid) returns boolean language sql stable set search_path = '' as
++$$ select coalesce(o.user_id = auth.uid(), false) or (o.guest and o.request_key = token) $$;
++
++create function public.answer_preview(order_id text, token uuid, ok boolean, note text default '') returns void
++language plpgsql security definer set search_path = '' as
++$$
++begin
++  update public.orders o set custom = o.custom || jsonb_build_object('approval', case when ok then 'approved' else 'changes' end, 'note', left(note, 400))
++  where o.id = order_id and public.can_touch(o, token) and o.custom->>'approval' = 'ready';
++  if not found then raise exception 'There is no preview waiting on this order.'; end if;
++end $$;
++
++create function public.leave_review(order_id text, token uuid, stars int, body text) returns void
++language plpgsql security definer set search_path = '' as
++$$
++begin
++  update public.orders o set review = jsonb_build_object('stars', stars, 'text', left(trim(body), 500))
++  where o.id = order_id and public.can_touch(o, token) and o.status = 'Delivered' and o.review is null
++    and stars between 1 and 5 and char_length(trim(body)) >= 3;
++  if not found then raise exception 'This order cannot be reviewed.'; end if;
++end $$;
++
++-- Saves the WhatsApp number on the account. A changed number has to be verified again.
++create function public.set_phone(raw text) returns void language plpgsql security definer set search_path = '' as
++$$
++declare ph text := public.norm_phone(raw);
++begin
++  if auth.uid() is null or ph is null then raise exception 'Enter a Malawi WhatsApp number.'; end if;
++  update public.profiles set verified = verified and phone is not distinct from ph, phone = ph where id = auth.uid();
++end $$;
++
++-- Custom pictures and voice notes: private. Path is order-id/order-key/file.
++insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
++values ('custom', 'custom', false, 5242880, array['image/jpeg','image/png','image/webp','audio/webm','audio/mp4','audio/ogg','audio/mpeg']);
++
++create function public.can_upload(path text) returns boolean language sql stable security definer set search_path = '' as
++$$
++  select exists (select 1 from public.orders o
++      where o.id = split_part(path, '/', 1) and o.request_key::text = split_part(path, '/', 2)
++        and o.custom is not null and o.status = 'Sent' and o.created_at > now() - interval '7 days')
++    and (select count(*) from storage.objects where bucket_id = 'custom' and name like split_part(path, '/', 1) || '/%') < 4
++$$;
++create policy "upload to own custom order" on storage.objects for insert with check (bucket_id = 'custom' and public.can_upload(name));
++create policy "admin reads uploads" on storage.objects for select using (bucket_id = 'custom' and public.is_admin());
++create policy "admin deletes uploads" on storage.objects for delete using (bucket_id = 'custom' and public.is_admin());
++
++revoke execute on function public.apply_payment(), public.order_json(public.orders), public.can_touch(public.orders, uuid) from public, anon, authenticated;
