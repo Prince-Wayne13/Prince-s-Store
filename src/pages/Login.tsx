@@ -36,6 +36,6 @@ export default function Login({ mode }: { mode: Mode }) {
         {mode === "login" && <button type="button" className="text-[#1F5FAD] underline" onClick={() => run(async () => (email ? forgot(email) : "Type your email first."))}>Forgot password?</button>}
         {mode !== "reset" && <p className="flex justify-between"><a className={link} href={mode === "signup" ? "#/login" : "#/signup"}>{mode === "signup" ? "Log in instead" : "Create account"}</a><button type="button" className="underline" onClick={guest}>Continue as guest</button></p>}
       </form>}
-      
+
     </div></div></main>)
 }
