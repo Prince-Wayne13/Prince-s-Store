@@ -1,6 +1,10 @@
 import { read, write } from "./store"
 import { saveName, saveNumber } from "./server"
-// TEST MODE: accounts live on this phone only. Supabase Auth replaces these functions once a project is connected.
+import { db, live } from "./supabase"
+// With Supabase keys set, accounts are real. Without them this is TEST MODE and accounts live on this phone only.
+// Supabase's phone login needs a paid SMS provider, so the number is carried as a private login address instead.
+const loginEmail = (number: string) => `${number}@phone.princesstore.app`
+type Me = { name: string; number: string }
 type User = { name: string; number: string; salt: string; hash: string }
 type Tries = { n: number; until: number }
 const MAX_TRIES = 5, LOCK_MS = 15 * 60000
@@ -21,13 +25,37 @@ const hashOf = async (password: string, salt: string) => {
   return hex(new Uint8Array(bits))
 }
 const start = (u: User) => { write("session", u.number); saveName(u.name); saveNumber("0" + u.number.slice(3)) }
-export const currentUser = () => { const n = read<string>("session", ""); return users().find((u) => u.number === n) ?? null }
-export const logOut = () => { write("session", "") }
+export const currentUser = (): Me | null => {
+  if (live) return read<Me | null>("liveUser", null)
+  const n = read<string>("session", ""); return users().find((u) => u.number === n) ?? null
+}
+export const logOut = async () => {
+  if (!db) { write("session", ""); return }
+  await db.auth.signOut({ scope: "local" })
+  write("liveUser", null); write("verify", { code: "", status: "none", number: "" }); saveName(""); saveNumber("")
+}
+// Reads the logged-in customer's profile from the database, including whether the store has verified their number.
+export async function refreshUser() {
+  if (!db) return
+  const { data: { session } } = await db.auth.getSession()
+  if (!session) { if (read<Me | null>("liveUser", null)) write("liveUser", null); return }
+  const { data: p } = await db.from("profiles").select("name,phone,verified,verify_code").eq("id", session.user.id).maybeSingle()
+  if (!p) return
+  const local = "0" + p.phone.slice(3), v = read("verify", { code: "", status: "none", number: "" })
+  write("liveUser", { name: p.name, number: p.phone }); saveName(p.name); saveNumber(local)
+  write("verify", { code: p.verify_code, number: local, status: p.verified ? "verified" : v.code === p.verify_code && v.status === "sent" ? "sent" : "none" })
+}
 export async function signUp(name: string, rawNumber: string, password: string) {
   const number = normalise(rawNumber)
   if (name.trim().length < 2) throw new Error("Enter your name.")
   if (!number) throw new Error("Enter a Malawi number, like 0890 123 456.")
   if (password.length < 8) throw new Error("Use a password of at least 8 characters.")
+  if (db) {
+    const { data, error } = await db.auth.signUp({ email: loginEmail(number), password, options: { data: { name: name.trim() } } })
+    if (error) throw new Error(error.code === "user_already_exists" ? "That number already has an account. Log in instead." : error.code === "weak_password" ? "That password is too easy to guess. Try a longer one." : "Could not create the account. Check your internet and try again.")
+    if (!data.session) throw new Error("Accounts are not open yet. Message us on WhatsApp.")
+    return refreshUser()
+  }
   if (users().some((u) => u.number === number)) throw new Error("That number already has an account. Log in instead.")
   const salt = hex(crypto.getRandomValues(new Uint8Array(16)))
   const u = { name: name.trim(), number, salt, hash: await hashOf(password, salt) }
@@ -37,6 +65,11 @@ export async function signUp(name: string, rawNumber: string, password: string) 
 export async function logIn(rawNumber: string, password: string) {
   const number = normalise(rawNumber)
   if (!number) throw new Error("Enter a Malawi number, like 0890 123 456.")
+  if (db) {
+    const { error } = await db.auth.signInWithPassword({ email: loginEmail(number), password })
+    if (error) throw new Error(error.code === "invalid_credentials" ? "Wrong number or password." : error.status === 429 ? "Too many tries. Wait a bit and try again." : "Could not log in. Check your internet and try again.")
+    return refreshUser()
+  }
   const key = "tries." + number
   let t = read<Tries>(key, { n: 0, until: 0 })
   if (t.until > Date.now()) throw new Error(`Too many tries. Try again in ${Math.ceil((t.until - Date.now()) / 60000)} minutes.`)

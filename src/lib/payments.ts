@@ -1,4 +1,5 @@
 import { read, write } from "./store"
+import { adminDb, db } from "./supabase"
 // TEST MODE: edits made in Admin are saved on this phone. They move to the database with Supabase.
 export type PayMethod = { id: string; label: string; number: string; name: string }
 const DEFAULTS: PayMethod[] = [
@@ -6,4 +7,14 @@ const DEFAULTS: PayMethod[] = [
   { id: "nb", label: "National Bank", number: "1011004772", name: "" },
 ]
 export const getPayMethods = () => read<PayMethod[]>("payMethods", DEFAULTS)
-export const savePayMethods = (l: PayMethod[]) => write("payMethods", l)
+export async function loadPayMethods() {
+  if (!db) return
+  const { data } = await db.from("payment_methods").select("id,label,number,name").order("position")
+  if (data) write("payMethods", data)
+}
+export async function savePayMethods(l: PayMethod[]) {
+  if (!adminDb) { if (!write("payMethods", l)) throw new Error("This browser would not save it."); return }
+  const { error } = await adminDb.rpc("set_payment_methods", { items: l })
+  if (error) throw new Error("Not saved. Check your internet, or log out of admin and in again.")
+  await loadPayMethods()
+}

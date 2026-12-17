@@ -1,4 +1,6 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { adminDb, live } from "../lib/supabase"
+import { AdminLogin } from "../components/AdminLogin"
 import { Btn, Page } from "../app/ui"
 import { mk } from "../data/sizes"
 import { allAnime, addAnimeExtra, addExtra, allStickers, setTag } from "../lib/catalog"
@@ -12,11 +14,12 @@ const PASS = "admin"
 const TABS = ["Orders", "Payments", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
 const sel = "h-11 border border-border bg-card px-2"
 export default function Admin() {
-  useTick(); const [ok, setOk] = useState(() => sessionStorage.getItem("ps.admin") === "1"), [pw, setPw] = useState(""), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
+  useTick(); const [ok, setOk] = useState(() => !live && sessionStorage.getItem("ps.admin") === "1"), [pw, setPw] = useState(""), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
+  if (!ok && live) return <AdminLogin onIn={() => setOk(true)} />
   if (!ok) return (<Page title="Admin" lead="Demo passcode: admin. A real login replaces this when the backend is added."><form className="flex max-w-[360px] gap-2" onSubmit={(e) => { e.preventDefault(); if (pw === PASS) { sessionStorage.setItem("ps.admin", "1"); setOk(true) } }}>
     <input type="password" aria-label="Passcode" value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 flex-1 border border-border bg-card px-3" /><Btn type="submit">Enter</Btn></form></Page>)
-  return (<Page title="Admin" lead="Changes apply on this phone while the site is a demo."><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
-    <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); setOk(false) }}>Lock</Btn></div>
+  return (<Page title="Admin" lead={live ? "Payment details and number checks are live. The other tabs still save on this phone until their step is built." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
+    <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); adminDb?.auth.signOut({ scope: "local" }); setOk(false) }}>Lock</Btn></div>
     <div className="mt-6">{tab === "Orders" ? <Orders /> : tab === "Payments" ? <Payments /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts />}</div></Page>)
 }
 function Orders() {
@@ -33,13 +36,15 @@ function Orders() {
 function Payments() {
   const [list, setList] = useState<PayMethod[]>(getPayMethods), [msg, setMsg] = useState("")
   const edit = (id: string, p: Partial<PayMethod>) => { setMsg(""); setList(list.map((m) => (m.id === id ? { ...m, ...p } : m))) }
-  const save = () => {
+  useEffect(() => { adminDb?.from("payment_methods").select("id,label,number,name").order("position").then(({ data }) => { if (data) setList(data) }) }, [])
+  const save = async () => {
     const clean = list.map((m) => ({ ...m, label: m.label.trim(), number: m.number.trim(), name: m.name.trim() }))
     if (clean.some((m) => !m.label || !m.number)) return setMsg("Each one needs a type and a number.")
-    setMsg(savePayMethods(clean) ? "Saved." : "This browser would not save it."); setList(clean)
+    setMsg("Saving...")
+    try { await savePayMethods(clean); setList(clean); setMsg("Saved.") } catch (x) { setMsg((x as Error).message) }
   }
   const input = "mt-1 block h-11 w-full border border-border bg-card px-3"
-  return (<div className="max-w-[560px] space-y-4"><p className="text-muted-foreground">Customers see these on their order page while the order is unpaid. Test mode: changes show on this phone only until the database is connected.</p>
+  return (<div className="max-w-[560px] space-y-4"><p className="text-muted-foreground">Customers see these on their order page while the order is unpaid.{!live && " Test mode: changes show on this phone only until the database is connected."}</p>
     {list.map((m) => <fieldset key={m.id} className="space-y-3 border border-border p-4">
       <label className="block"><span className="eyebrow">Type</span><input value={m.label} placeholder="e.g. Airtel Money" onChange={(e) => edit(m.id, { label: e.target.value })} className={input} /></label>
       <label className="block"><span className="eyebrow">Number or account</span><input value={m.number} onChange={(e) => edit(m.id, { number: e.target.value })} className={input} /></label>
@@ -70,8 +75,25 @@ function AnimeTab() {
 function Numbers() {
   const v = getVerify()
   return (<div className="max-w-[560px] space-y-6"><section><h2 className="t-section">Number checks</h2>
-    {v.status === "sent" ? <p className="mt-2">Number ending {v.number.slice(-3)} sent code <b className="mono">{v.code}</b>. <Btn className="ml-2" onClick={adminVerify}>Mark verified</Btn></p> : <p className="mt-2 text-muted-foreground">{v.status === "verified" ? `Verified: number ending ${v.number.slice(-3)}.` : "No check waiting."}</p>}</section>
+    {live ? <LiveNumbers /> : v.status === "sent" ? <p className="mt-2">Number ending {v.number.slice(-3)} sent code <b className="mono">{v.code}</b>. <Btn className="ml-2" onClick={adminVerify}>Mark verified</Btn></p> : <p className="mt-2 text-muted-foreground">{v.status === "verified" ? `Verified: number ending ${v.number.slice(-3)}.` : "No check waiting."}</p>}</section>
     <section><h2 className="t-section">Spin pauses</h2><p className="mt-2 text-muted-foreground">Clears the 2-day rests and the one-week pause.</p><Btn className="mt-2" variant="secondary" onClick={liftPauses}>Lift all pauses</Btn></section></div>)
+}
+function LiveNumbers() {
+  type Row = { id: string; name: string; phone: string; verify_code: string }
+  const [rows, setRows] = useState<Row[] | null>(null), [msg, setMsg] = useState("")
+  const load = async () => {
+    const { data, error } = await adminDb!.from("profiles").select("id,name,phone,verify_code").eq("verified", false).order("created_at", { ascending: false })
+    if (error) setMsg("Could not load. Check your internet."); else setRows(data)
+  }
+  useEffect(() => { load() }, [])
+  const mark = async (id: string) => {
+    const { error } = await adminDb!.from("profiles").update({ verified: true }).eq("id", id)
+    if (error) return setMsg("Not saved. Try again.")
+    setMsg(""); load()
+  }
+  return (<div className="mt-2 space-y-2"><p className="text-muted-foreground">Only verify someone if their code came to you on WhatsApp from the same number shown here.</p>{msg && <p role="alert" className="text-destructive">{msg}</p>}
+    {rows?.length === 0 && <p>Nobody is waiting.</p>}
+    {rows?.map((r) => <div key={r.id} className="flex flex-wrap items-center gap-3 border border-border p-3"><span className="flex-1"><b>{r.name}</b><br />+{r.phone}, code <b className="mono">{r.verify_code}</b></span><Btn onClick={() => mark(r.id)}>Mark verified</Btn></div>)}</div>)
 }
 function Winners() {
   const cand = monthCandidates(), won = getWinners(), [prize, setPrize] = useState<Record<string, string>>({}), [agreed, setAgreed] = useState<Record<string, boolean>>({})

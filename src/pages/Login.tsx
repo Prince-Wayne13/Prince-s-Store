@@ -3,6 +3,7 @@ import { Btn, Page } from "../app/ui"
 import { logIn, signUp } from "../lib/auth"
 import { savedName, savedNumber } from "../lib/server"
 import { waLink } from "../lib/wa"
+import { live } from "../lib/supabase"
 const field = "mt-1 block h-11 w-full border border-border bg-card px-3"
 export default function Login({ create }: { create: boolean }) {
   const [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [pw, setPw] = useState(""), [show, setShow] = useState(false), [err, setErr] = useState(""), [busy, setBusy] = useState(false)
@@ -23,6 +24,6 @@ export default function Login({ create }: { create: boolean }) {
       <p>{create ? "Already have an account? " : "New here? "}<a className="font-semibold text-accent underline" href={create ? "#/login" : "#/signup"}>{create ? "Log in" : "Create an account"}</a></p>
       {!create && <p><a className="underline" target="_blank" rel="noreferrer" href={waLink("I forgot my Prince's Store password.")}>Forgot your password? Message us</a></p>}
       <p><a className="underline" href="#/shop">Continue as a guest</a></p>
-      <p className="border-t border-border pt-3 text-[12px] text-muted-foreground">Test mode: accounts are saved on this phone only until the database is connected.</p>
+      {!live && <p className="border-t border-border pt-3 text-[12px] text-muted-foreground">Test mode: accounts are saved on this phone only until the database is connected.</p>}
     </form></Page>)
 }
