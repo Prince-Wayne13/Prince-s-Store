@@ -1,0 +1,131 @@
+diff --git a/SETUP.md b/SETUP.md
+index cbd9c25..3361a25 100644
+--- a/SETUP.md
++++ b/SETUP.md
+@@ -11,6 +11,7 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+    Then run `supabase/migrations/0006_rewards.sql` (spins, streaks, rewards and monthly winners kept on the server).
+    Then run `supabase/migrations/0007_money.sql` (expenses and the money screen in Admin).
+    Then run `supabase/migrations/0008_accounts.sql` (monthly costs, visitors, accounts and profit split).
++   Then run `supabase/migrations/0009_delete_account.sql` (delete my account).
+ 4. **Make yourself admin.** *Authentication → Users → Add user*: your real email, a strong password, auto-confirm on. Then in *SQL Editor* run this with your email:
+    ```sql
+    insert into public.admins select id from auth.users where email = 'you@example.com';
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index c8c12cd..d1a1964 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -19,6 +19,7 @@ import Account from "../pages/Account"
+ import OrderPage from "../pages/Order"
+ import Admin from "../pages/Admin"
+ import Login from "../pages/Login"
++import Privacy from "../pages/Privacy"
+ import { currentUser } from "../lib/auth"
+ import { read, write, useTick } from "../lib/store"
+ import { refreshUser } from "../lib/auth"
+@@ -41,6 +42,6 @@ export default function App() {
+   const k = r.segs[0] ?? ""
+   if (k === "start" || k === "login" || k === "signup" || k === "reset") return <Login key={k} mode={k} />
+   const ask = !!me && getTaste().done && Date.now() - read("tasteCheck", 0) > 30 * 86400000
+-    const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
++    const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "privacy" ? <Privacy /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
+   return (<div className="min-h-dvh pb-14 md:pb-0"><CursorGrid /><Nav />{ask && <div role="dialog" aria-label="Your interests" className="fixed inset-x-4 bottom-20 z-40 mx-auto max-w-[420px] border border-border bg-card p-4 shadow-xl"><p className="font-semibold">Still into {getTaste().topics.join(", ") || "the same things"}?</p><div className="mt-3 flex gap-4"><button className="underline" onClick={() => write("tasteCheck", Date.now())}>Yes</button><a className="underline" href="#/interests" onClick={() => write("tasteCheck", Date.now())}>Change</a></div></div>}{page}<Footer /></div>)
+ }
+diff --git a/src/app/Shell.tsx b/src/app/Shell.tsx
+index 6dc7fe9..6c65b89 100644
+--- a/src/app/Shell.tsx
++++ b/src/app/Shell.tsx
+@@ -44,4 +44,4 @@ const COLS: [string, L[]][] = [["Buy", [...MAIN.slice(1, 4), MORE[0]]], ["Yours"
+ export const Footer = () => (<footer className="mt-24 bg-footer text-[var(--palladian)]"><div className="wrap pb-10 pt-12">
+   <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">{COLS.map(([h, ls]) => <div key={h}><p className="eyebrow !text-[var(--flame)]">{h}</p><ul className="mt-2">{ls.filter(([l]) => l !== "Log in" || !currentUser()).map(([l, p]) => <li key={p}><a href={"#" + p} className="inline-block py-1.5 hover:underline">{l}</a></li>)}</ul></div>)}</div>
+   <p aria-hidden="true" className="display mt-10 select-none !text-[clamp(56px,15vw,200px)] !leading-[0.8]">Prince's</p>
+-  <p className="mt-6 text-[12px] text-footer-muted">© {new Date().getFullYear()} Prince's Store</p></div></footer>)
++  <p className="mt-6 text-[12px] text-footer-muted">© {new Date().getFullYear()} Prince's Store · <a href="#/privacy" className="underline">Privacy</a></p></div></footer>)
+diff --git a/src/components/DeleteAccount.tsx b/src/components/DeleteAccount.tsx
+new file mode 100644
+index 0000000..5cd9591
+--- /dev/null
++++ b/src/components/DeleteAccount.tsx
+@@ -0,0 +1,20 @@
++import { useState } from "react"
++import { Btn } from "../app/ui"
++import { logOut } from "../lib/auth"
++import { db } from "../lib/supabase"
++
++export function DeleteAccount() {
++  const [word, setWord] = useState(""), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
++  const go = async () => {
++    setBusy(true); setMsg("")
++    const { error } = await db!.rpc("delete_me")
++    if (!error) return logOut()
++    setMsg(error.code === "P0001" ? error.message : "That did not work. Try again."); setBusy(false)
++  }
++  if (!db) return null
++  return (<div className="space-y-2 border border-destructive p-4"><p className="font-semibold">Delete my account</p>
++    <p className="text-muted-foreground">This cannot be undone. Rewards and streaks are lost. Type DELETE to confirm.</p>
++    <input aria-label="Type DELETE to confirm" value={word} onChange={(e) => setWord(e.target.value)} className="h-11 w-full border border-border bg-card px-3" />
++    <Btn variant="secondary" disabled={busy || word !== "DELETE"} onClick={go}>Delete account</Btn>
++    {msg && <p role="alert" className="text-destructive">{msg}</p>}</div>)
++}
+diff --git a/src/pages/Account.tsx b/src/pages/Account.tsx
+index f699c53..b05b0af 100644
+--- a/src/pages/Account.tsx
++++ b/src/pages/Account.tsx
+@@ -1,3 +1,4 @@
++import { DeleteAccount } from "../components/DeleteAccount"
+ import { useState, type ReactNode } from "react"
+ import { Btn, Page } from "../app/ui"
+ import { Rewards, Week } from "../components/Streak"
+@@ -57,6 +58,7 @@ export default function Account() {
+           <p className="mt-3"><a href="#/interests" className="font-semibold text-accent underline">Change what you are into</a></p>
+           <label className="mt-3 flex gap-2"><input type="checkbox" checked={consent()} onChange={(e) => saveConsent(e.target.checked)} />If I win, my first name may appear on the Winners page.</label></Card>
+         <Card title="Your data"><p className="text-muted-foreground">We keep your name, number, orders and choices to run your orders.</p>
+-          <Btn variant="secondary" className="mt-3" onClick={() => { if (confirm("Delete everything saved on this phone?")) { Object.keys(localStorage).filter((k) => k.startsWith("ps.")).forEach((k) => localStorage.removeItem(k)); location.hash = "/"; location.reload() } }}>Delete everything on this phone</Btn></Card></div>}
++          <Btn variant="secondary" className="mt-3" onClick={() => { if (confirm("Delete everything saved on this phone?")) { Object.keys(localStorage).filter((k) => k.startsWith("ps.")).forEach((k) => localStorage.removeItem(k)); location.hash = "/"; location.reload() } }}>Delete everything on this phone</Btn></Card>
++        {currentUser() && <DeleteAccount />}</div>}
+     </div></Page>)
+ }
+diff --git a/src/pages/Privacy.tsx b/src/pages/Privacy.tsx
+new file mode 100644
+index 0000000..809bf5e
+--- /dev/null
++++ b/src/pages/Privacy.tsx
+@@ -0,0 +1,12 @@
++import { Page } from "../app/ui"
++
++const PARTS: [string, string][] = [
++  ["What we collect", "Your name, email and WhatsApp number, your orders and delivery place, and any pictures, text or voice notes you send for a custom sticker. We also count visits with a random number saved on your device."],
++  ["Why", "To make and deliver your stickers, run rewards, and see what people like."],
++  ["Who sees it", "The people running the store. Our database is hosted by Supabase, and orders are confirmed on WhatsApp. We do not sell your details."],
++  ["Your choices", "You can ask to see, correct or delete your details. To delete your account, open Account, then Settings."],
++  ["What stays after deleting", "Order amounts, items and payment records stay for our accounts, without your name or number on the order. Ask us on WhatsApp (0890 794 873) to remove custom pictures, voice notes or anything else."],
++]
++export default function Privacy() {
++  return <Page title="Privacy"><div className="max-w-[60ch] space-y-5">{PARTS.map(([h, t]) => <section key={h}><h2 className="t-section">{h}</h2><p className="mt-1">{t}</p></section>)}</div></Page>
++}
+diff --git a/supabase/migrations/0009_delete_account.sql b/supabase/migrations/0009_delete_account.sql
+new file mode 100644
+index 0000000..b21f8fa
+--- /dev/null
++++ b/supabase/migrations/0009_delete_account.sql
+@@ -0,0 +1,21 @@
++-- Step 6: delete my account. Run once, after 0008.
++create function public.delete_me() returns void language plpgsql security definer set search_path = '' as
++$$
++declare me uuid := auth.uid(); ph text;
++begin
++  if me is null then raise exception 'Log in first.'; end if;
++  if public.is_admin_account() then raise exception 'An admin account cannot be deleted here.'; end if;
++  if exists (select 1 from public.orders o where o.user_id = me and o.status <> 'Delivered'
++             and (select coalesce(sum(p.amount), 0) from public.payments p where p.order_id = o.id) > 0) then
++    raise exception 'You have a paid order on the way. Delete your account after it arrives, or message us.';
++  end if;
++  select phone into ph from public.profiles where id = me;
++  -- Order amounts stay for the accounts. The personal details go.
++  update public.orders set name = 'Deleted account', phone = '', branch = null, review = null, custom = null,
++    status = case when status = 'Sent' then 'Cancelled' else status end where user_id = me;
++  update public.winners set name = 'Deleted account', show = false where user_id = me;
++  delete from public.reactions where phone = ph;
++  delete from auth.users where id = me;
++end $$;
++revoke execute on function public.delete_me() from public, anon;
++grant execute on function public.delete_me() to authenticated;

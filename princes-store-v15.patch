@@ -1,0 +1,624 @@
+diff --git a/SETUP.md b/SETUP.md
+index bca823f..cbd9c25 100644
+--- a/SETUP.md
++++ b/SETUP.md
+@@ -10,6 +10,7 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+    Then run `supabase/migrations/0005_posts.sql` (shared suggestions and reviews).
+    Then run `supabase/migrations/0006_rewards.sql` (spins, streaks, rewards and monthly winners kept on the server).
+    Then run `supabase/migrations/0007_money.sql` (expenses and the money screen in Admin).
++   Then run `supabase/migrations/0008_accounts.sql` (monthly costs, visitors, accounts and profit split).
+ 4. **Make yourself admin.** *Authentication → Users → Add user*: your real email, a strong password, auto-confirm on. Then in *SQL Editor* run this with your email:
+    ```sql
+    insert into public.admins select id from auth.users where email = 'you@example.com';
+diff --git a/princes-store-v14.patch b/princes-store-v14.patch
+deleted file mode 100644
+index 1a75ee9..0000000
+--- a/princes-store-v14.patch
++++ /dev/null
+@@ -1,206 +0,0 @@
+-diff --git a/SETUP.md b/SETUP.md
+-index f27ef75..bca823f 100644
+---- a/SETUP.md
+-+++ b/SETUP.md
+-@@ -9,6 +9,7 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+-    Then run `supabase/migrations/0004_stickers.sql` (stickers, stock, likes).
+-    Then run `supabase/migrations/0005_posts.sql` (shared suggestions and reviews).
+-    Then run `supabase/migrations/0006_rewards.sql` (spins, streaks, rewards and monthly winners kept on the server).
+-+   Then run `supabase/migrations/0007_money.sql` (expenses and the money screen in Admin).
+- 4. **Make yourself admin.** *Authentication → Users → Add user*: your real email, a strong password, auto-confirm on. Then in *SQL Editor* run this with your email:
+-    ```sql
+-    insert into public.admins select id from auth.users where email = 'you@example.com';
+-@@ -38,3 +39,8 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+- - [ ] Log out. Packs asks you to log in. A guest can still order single stickers.
+- - [ ] Mark two orders Paid for one account within 30 days. The streak meter shows 2, and Claim gives one extra spin. Claim again: nothing more is added.
+- - [ ] Admin → Winners shows the top two account holders for the month. Pick one. If they ticked the name box in their profile, the name shows on Winners.
+-+
+-+## Check money (after 0007)
+-+- [ ] Admin → Money shows Today, This month and All time. Received matches the payments you recorded.
+-+- [ ] Add an expense. Spending and Left over change, and Remove takes it away.
+-+- [ ] Download cash book gives a file that opens in a spreadsheet, with a running balance.
+-diff --git a/src/components/AdminMoney.tsx b/src/components/AdminMoney.tsx
+-new file mode 100644
+-index 0000000..bbdc5b9
+---- /dev/null
+-+++ b/src/components/AdminMoney.tsx
+-@@ -0,0 +1,49 @@
+-+import { useEffect, useState, type FormEvent } from "react"
+-+import { Btn } from "../app/ui"
+-+import { mk } from "../data/sizes"
+-+import { fmtDate } from "../lib/cx"
+-+import { addExpense, cashBook, CATEGORIES, expenses, removeExpense, summary, type Expense, type Period, type Summary } from "../lib/money"
+-+
+-+const box = "h-11 border border-border bg-card px-3"
+-+const PERIODS: [Period, string][] = [["day", "Today"], ["month", "This month"], ["all", "All time"]]
+-+const Stat = ({ k, v, note }: { k: string; v: string; note?: string }) => <div className="border border-border p-4"><dt className="eyebrow">{k}</dt><dd className="mt-1 text-[22px] font-semibold">{v}</dd>{note && <p className="text-[12px] text-muted-foreground">{note}</p>}</div>
+-+
+-+export function AdminMoney() {
+-+  const [period, setPeriod] = useState<Period>("month"), [s, setS] = useState<Summary | null>(null), [list, setList] = useState<Expense[]>([]), [msg, setMsg] = useState("")
+-+  const [cat, setCat] = useState<string>(CATEGORIES[0]), [amount, setAmount] = useState(""), [note, setNote] = useState("")
+-+  const load = async () => { try { const [a, b] = await Promise.all([summary(period), expenses()]); setS(a); setList(b); setMsg("") } catch (x) { setMsg((x as Error).message) } }
+-+  useEffect(() => { setS(null); load() }, [period])
+-+  const act = async (f: () => Promise<unknown>) => { try { await f(); await load() } catch (x) { setMsg((x as Error).message) } }
+-+  const add = (e: FormEvent) => {
+-+    e.preventDefault(); const n = Math.round(Number(amount))
+-+    if (!(n > 0)) return setMsg("Enter the amount spent.")
+-+    act(async () => { await addExpense(cat, n, note); setAmount(""); setNote("") })
+-+  }
+-+  const download = () => act(async () => {
+-+    const url = URL.createObjectURL(new Blob([await cashBook()], { type: "text/csv" })), a = document.createElement("a")
+-+    a.href = url; a.download = "cash-book.csv"; a.click(); URL.revokeObjectURL(url)
+-+  })
+-+  const spent = s?.spent.reduce((n, x) => n + x.total, 0) ?? 0, net = (s?.received ?? 0) - (s?.refunded ?? 0) - spent
+-+  const live = s?.orders.filter((o) => o.status !== "Cancelled") ?? []
+-+  return (<div className="max-w-[760px] space-y-8">
+-+    <div className="flex flex-wrap items-center gap-2"><div role="tablist" className="flex gap-2">{PERIODS.map(([p, l]) => <Btn key={p} role="tab" aria-selected={period === p} variant={period === p ? "primary" : "secondary"} onClick={() => setPeriod(p)}>{l}</Btn>)}</div>
+-+      <Btn variant="secondary" className="ml-auto" onClick={download}>Download cash book (CSV)</Btn></div>
+-+    {msg && <p role="alert" className="text-destructive">{msg}</p>}
+-+    {!s ? <p>Loading...</p> : <>
+-+      <section><h2 className="t-section">Cash book</h2><p className="text-muted-foreground">Money actually received and paid out. Delivery fees are inside what you received, and are not sales.</p>
+-+        <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4"><Stat k="Received" v={mk(s.received)} /><Stat k="Refunded" v={mk(s.refunded)} /><Stat k="Spent" v={mk(spent)} /><Stat k="Left over" v={mk(net)} note="Received less refunds and spending" /></dl></section>
+-+      <section><h2 className="t-section">Sales</h2><p className="text-muted-foreground">Orders made in this period, not counting delivery fees.</p>
+-+        {!s.orders.length ? <p className="mt-2">No orders yet.</p> : <ul className="mt-3 grid gap-3 md:grid-cols-2">{s.orders.map((o) => <li key={o.status} className="flex items-center gap-3 border border-border p-3"><b className="flex-1">{o.status}</b><span>{o.n} {o.n === 1 ? "order" : "orders"}</span><b>{mk(o.total)}</b></li>)}</ul>}
+-+        {live.length > 0 && <p className="mt-2 text-muted-foreground">Delivery fees to pass on to CTS: {mk(s.delivery_fees)}.</p>}</section>
+-+      <section><h2 className="t-section">Deliveries</h2><p className="text-muted-foreground">Where orders go, cancelled ones left out.</p>
+-+        {!s.places.length ? <p className="mt-2">Nothing yet.</p> : <ul className="mt-3 space-y-2">{s.places.map((p, i) => <li key={i} className="flex gap-3 border border-border p-3"><span className="flex-1">{p.place}{p.branch ? `, ${p.branch}` : ""}</span><b>{p.n}</b></li>)}</ul>}</section>
+-+      <section><h2 className="t-section">Spending</h2>
+-+        {s.spent.length > 0 && <ul className="mt-2 grid gap-2 md:grid-cols-2">{s.spent.map((x) => <li key={x.category} className="flex gap-3 border border-border p-3"><span className="flex-1">{x.category}</span><b>{mk(x.total)}</b></li>)}</ul>}</section></>}
+-+    <section><h2 className="t-section">Add something you spent</h2>
+-+      <form onSubmit={add} className="mt-3 flex flex-wrap gap-2"><select aria-label="Category" value={cat} onChange={(e) => setCat(e.target.value)} className={box}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
+-+        <input aria-label="Amount in kwacha" inputMode="numeric" placeholder="Amount (MK)" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${box} w-36`} />
+-+        <input aria-label="Note" placeholder="What for (optional)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} className={`${box} min-w-[200px] flex-1`} /><Btn type="submit">Add</Btn></form>
+-+      {list.length > 0 && <ul className="mt-4 space-y-2">{list.slice(0, 30).map((x) => <li key={x.id} className="flex flex-wrap items-center gap-3 border border-border p-3"><span className="flex-1">{fmtDate(x.spent_on)}: {x.category}{x.note ? `, ${x.note}` : ""}</span><b>{mk(x.amount)}</b>
+-+        <Btn variant="secondary" onClick={() => { if (confirm("Remove this entry?")) act(() => removeExpense(x.id)) }}>Remove</Btn></li>)}</ul>}</section>
+-+  </div>)
+-+}
+-diff --git a/src/lib/money.ts b/src/lib/money.ts
+-new file mode 100644
+-index 0000000..50168d9
+---- /dev/null
+-+++ b/src/lib/money.ts
+-@@ -0,0 +1,49 @@
+-+import { adminDb } from "./supabase"
+-+
+-+// Admin only. The database refuses all of this without the authenticator code.
+-+const need = () => { if (!adminDb) throw new Error("This needs the database. See SETUP.md."); return adminDb }
+-+const fail = (e: { message: string; code?: string }) => new Error(e.code === "P0001" ? e.message : "That did not work. Check your internet, or log in to admin again.")
+-+
+-+export const CATEGORIES = ["Paper and ink", "Delivery", "Packaging", "Marketing", "Tools", "Other"] as const
+-+export type Period = "day" | "month" | "all"
+-+export type Summary = {
+-+  from: string; delivery_fees: number; received: number; refunded: number
+-+  orders: { status: string; n: number; total: number }[]; places: { place: string; branch: string; n: number }[]; spent: { category: string; total: number }[]
+-+}
+-+export type Expense = { id: string; spent_on: string; category: string; amount: number; note: string }
+-+
+-+export async function summary(period: Period): Promise<Summary> {
+-+  const { data, error } = await need().rpc("money_summary", { period })
+-+  if (error) throw fail(error)
+-+  return data
+-+}
+-+export async function expenses(): Promise<Expense[]> {
+-+  const { data, error } = await need().from("expenses").select("id,spent_on,category,amount,note").order("spent_on", { ascending: false }).order("created_at", { ascending: false }).limit(500)
+-+  if (error) throw fail(error)
+-+  return data
+-+}
+-+export async function addExpense(category: string, amount: number, note: string) {
+-+  const { error } = await need().from("expenses").insert({ category, amount, note: note.trim().slice(0, 200) })
+-+  if (error) throw fail(error)
+-+}
+-+export async function removeExpense(id: string) {
+-+  const { error } = await need().from("expenses").delete().eq("id", id)
+-+  if (error) throw fail(error)
+-+}
+-+
+-+// The cash book: money actually received and paid out, oldest first, with a running balance.
+-+export async function cashBook(): Promise<string> {
+-+  const db = need()
+-+  const [p, e] = await Promise.all([
+-+    db.from("payments").select("created_at,amount,method,reference,order_id").order("created_at"),
+-+    db.from("expenses").select("spent_on,category,amount,note,created_at").order("created_at"),
+-+  ])
+-+  if (p.error || e.error) throw fail((p.error ?? e.error)!)
+-+  const rows = [
+-+    ...p.data.map((x) => ({ at: x.created_at as string, what: `${x.amount < 0 ? "Refund" : "Payment"} ${x.order_id}, ${x.method}${x.reference ? ", ref " + x.reference : ""}`, amount: x.amount as number })),
+-+    ...e.data.map((x) => ({ at: x.created_at as string, what: `${x.category}${x.note ? ": " + x.note : ""}`, amount: -(x.amount as number) })),
+-+  ].sort((a, b) => a.at.localeCompare(b.at))
+-+  let bal = 0
+-+  const q = (s: string) => `"${s.replace(/"/g, '""')}"`
+-+  return ["Date,What,In or out (MK),Balance (MK)", ...rows.map((r) => { bal += r.amount; return [r.at.slice(0, 10), q(r.what), r.amount, bal].join(",") })].join("\n")
+-+}
+-diff --git a/src/pages/Admin.tsx b/src/pages/Admin.tsx
+-index 031508b..7d3db30 100644
+---- a/src/pages/Admin.tsx
+-+++ b/src/pages/Admin.tsx
+-@@ -8,13 +8,14 @@ import { adminVerify, getAnimeRequests, getVerify, markRequestAdded, prizeText,
+- import { adminRanking, adminWinners, liftPauses, pickWinner, removeWinner, type Rank, type WinnerRow } from "../lib/play"
+- import { shrink } from "../lib/img"
+- import { AdminOrders } from "../components/AdminOrders"
+-+import { AdminMoney } from "../components/AdminMoney"
+- import { adminOrders, editOrder, type AdminOrder } from "../lib/orders"
+- import { getPayMethods, savePayMethods, type PayMethod } from "../lib/payments"
+- import { cx, fmtDate } from "../lib/cx"
+- import { TOPICS, type Tier } from "../data/stickers"
+- // DEMO GATE: this passcode sits in the page code, so it is not security. The backend replaces it with a real login.
+- const PASS = "admin"
+--const TABS = ["Orders", "Payments", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
+-+const TABS = ["Orders", "Payments", "Money", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
+- const sel = "h-11 border border-border bg-card px-2"
+- export default function Admin() {
+-   useTick(); const [ok, setOk] = useState(() => !live && sessionStorage.getItem("ps.admin") === "1"), [pw, setPw] = useState(""), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
+-@@ -26,7 +27,7 @@ export default function Admin() {
+-     <input type="password" aria-label="Passcode" value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 flex-1 border border-border bg-card px-3" /><Btn type="submit">Enter</Btn></form></Page>)
+-   return (<Page title="Admin" lead={live ? "Orders, payments, payment details and number checks are live. Stickers are live too. Suggestions too. Anime requests still save on this phone." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
+-     <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); adminDb?.auth.signOut({ scope: "local" }); setOk(false) }}>Lock</Btn></div>
+--    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Payments" ? <Payments /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts orders={orders} reload={reload} />}</div></Page>)
+-+    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Payments" ? <Payments /> : tab === "Money" ? (live ? <AdminMoney /> : <p>Money needs the database. See SETUP.md.</p>) : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts orders={orders} reload={reload} />}</div></Page>)
+- }
+- function Payments() {
+-   const [list, setList] = useState<PayMethod[]>(getPayMethods), [msg, setMsg] = useState("")
+-diff --git a/supabase/migrations/0007_money.sql b/supabase/migrations/0007_money.sql
+-new file mode 100644
+-index 0000000..020a5d0
+---- /dev/null
+-+++ b/supabase/migrations/0007_money.sql
+-@@ -0,0 +1,40 @@
+-+-- Step 5a: expenses, a money summary and the cash book. Run once, after 0006. Everything here is admin only.
+-+create table public.expenses (
+-+  id uuid primary key default gen_random_uuid(),
+-+  spent_on date not null default public.today(),
+-+  category text not null check (category in ('Paper and ink', 'Delivery', 'Packaging', 'Marketing', 'Tools', 'Other')),
+-+  amount int not null check (amount > 0),
+-+  note text not null default '' check (char_length(note) <= 200),
+-+  created_at timestamptz not null default now()
+-+);
+-+alter table public.expenses enable row level security;
+-+create policy "admin reads expenses" on public.expenses for select using (public.is_admin());
+-+create policy "admin adds expenses" on public.expenses for insert with check (public.is_admin());
+-+create policy "admin removes expenses" on public.expenses for delete using (public.is_admin());
+-+grant select, insert, delete on public.expenses to authenticated;
+-+
+-+-- period: 'day', 'month' or 'all'. Days are Malawi days. Sales are counted by the day the order was made.
+-+create function public.money_summary(period text default 'month') returns jsonb language plpgsql security definer set search_path = '' as
+-+$$
+-+declare t date := public.today(); a date; b date := public.today() + 1;
+-+begin
+-+  if not public.is_admin() then raise exception 'not allowed' using errcode = '42501'; end if;
+-+  if period not in ('day', 'month', 'all') then raise exception 'Choose day, month or all.'; end if;
+-+  a := case period when 'day' then t when 'month' then date_trunc('month', t)::date else date '2000-01-01' end;
+-+  return jsonb_build_object(
+-+    'from', a,
+-+    'orders', (select coalesce(jsonb_agg(jsonb_build_object('status', q.status, 'n', q.n, 'total', q.total)), '[]') from (
+-+      select o.status, count(*) n, sum(o.total)::int total from public.orders o
+-+      where (o.created_at at time zone 'Africa/Blantyre')::date >= a and (o.created_at at time zone 'Africa/Blantyre')::date < b group by o.status) q),
+-+    'places', (select coalesce(jsonb_agg(jsonb_build_object('place', q.place, 'branch', q.branch, 'n', q.n) order by q.n desc), '[]') from (
+-+      select o.place, coalesce(o.branch, '') branch, count(*) n from public.orders o
+-+      where o.status <> 'Cancelled' and (o.created_at at time zone 'Africa/Blantyre')::date >= a and (o.created_at at time zone 'Africa/Blantyre')::date < b group by 1, 2) q),
+-+    'delivery_fees', (select coalesce(sum(o.delivery_fee), 0) from public.orders o
+-+      where o.status <> 'Cancelled' and (o.created_at at time zone 'Africa/Blantyre')::date >= a and (o.created_at at time zone 'Africa/Blantyre')::date < b),
+-+    'received', (select coalesce(sum(p.amount) filter (where p.amount > 0), 0) from public.payments p
+-+      where (p.created_at at time zone 'Africa/Blantyre')::date >= a and (p.created_at at time zone 'Africa/Blantyre')::date < b),
+-+    'refunded', (select coalesce(-sum(p.amount) filter (where p.amount < 0), 0) from public.payments p
+-+      where (p.created_at at time zone 'Africa/Blantyre')::date >= a and (p.created_at at time zone 'Africa/Blantyre')::date < b),
+-+    'spent', (select coalesce(jsonb_agg(jsonb_build_object('category', q.category, 'total', q.total) order by q.total desc), '[]') from (
+-+      select e.category, sum(e.amount)::int total from public.expenses e where e.spent_on >= a and e.spent_on < b group by 1) q));
+-+end $$;
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index ee03b82..c8c12cd 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -29,8 +29,10 @@ import { loadOrders } from "../lib/orders"
+ import { refreshPlay } from "../lib/play"
+ import { getTaste } from "../lib/taste"
+ import { Page } from "./ui"
++import { track } from "../lib/track"
+ export default function App() {
+   const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }).then(loadOrders).then(refreshPlay); loadPayMethods(); loadStickers(); loadReviews() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
++  useEffect(() => { if (r.segs[0] === "admin") return; track("visit"); if (r.segs[0] === "shop") track("view") }, [r.path])
+   useTick(); const me = currentUser(), guest = read("guest", false)
+   // First visit asks how to come in. Onboarding questions are only for new accounts.
+   useEffect(() => { if (r.path !== "/") return; if (!me && !guest) location.hash = "/start"; else if (me && !getTaste().done) location.hash = "/welcome" }, [r.path, !!me, guest])
+diff --git a/src/components/AdminMoney.tsx b/src/components/AdminMoney.tsx
+index bbdc5b9..698fe0f 100644
+--- a/src/components/AdminMoney.tsx
++++ b/src/components/AdminMoney.tsx
+@@ -1,49 +1,113 @@
+-import { useEffect, useState, type FormEvent } from "react"
++import { useEffect, useState, type FormEvent, type ReactNode } from "react"
+ import { Btn } from "../app/ui"
+ import { mk } from "../data/sizes"
+ import { fmtDate } from "../lib/cx"
+-import { addExpense, cashBook, CATEGORIES, expenses, removeExpense, summary, type Expense, type Period, type Summary } from "../lib/money"
++import { add, cashBook, CATEGORIES, closeMonth, load, malawiDay, markPayout, remove, type Data, type Period } from "../lib/money"
+ 
+-const box = "h-11 border border-border bg-card px-3"
++const box = "h-11 rounded-ctl border border-border bg-card px-3"
++const VIEWS = ["Overview", "Expenses", "Sales", "Visitors", "Profit split"] as const
+ const PERIODS: [Period, string][] = [["day", "Today"], ["month", "This month"], ["all", "All time"]]
+-const Stat = ({ k, v, note }: { k: string; v: string; note?: string }) => <div className="border border-border p-4"><dt className="eyebrow">{k}</dt><dd className="mt-1 text-[22px] font-semibold">{v}</dd>{note && <p className="text-[12px] text-muted-foreground">{note}</p>}</div>
++type Act = (f: () => Promise<unknown>) => Promise<boolean>
++
++const Card = ({ title, note, children }: { title: string; note?: string; children: ReactNode }) =>
++  <section className="rounded-ctl border border-border bg-card p-5"><h2 className="t-section">{title}</h2>{note && <p className="text-[13px] text-muted-foreground">{note}</p>}<div className="mt-3">{children}</div></section>
++const Rows = ({ rows, empty = "Nothing yet." }: { rows: [ReactNode, ReactNode, boolean?][]; empty?: string }) => !rows.length ? <p className="text-muted-foreground">{empty}</p> :
++  <ul className="divide-y divide-border">{rows.map(([k, v, strong], i) => <li key={i} className={`flex items-center justify-between gap-3 py-2 ${strong ? "font-semibold" : ""}`}><span>{k}</span><span className="flex items-center gap-3 tabular-nums">{v}</span></li>)}</ul>
++const Del = ({ on }: { on: () => void }) => <button className="text-[13px] underline" onClick={() => { if (confirm("Remove this?")) on() }}>Remove</button>
+ 
+ export function AdminMoney() {
+-  const [period, setPeriod] = useState<Period>("month"), [s, setS] = useState<Summary | null>(null), [list, setList] = useState<Expense[]>([]), [msg, setMsg] = useState("")
+-  const [cat, setCat] = useState<string>(CATEGORIES[0]), [amount, setAmount] = useState(""), [note, setNote] = useState("")
+-  const load = async () => { try { const [a, b] = await Promise.all([summary(period), expenses()]); setS(a); setList(b); setMsg("") } catch (x) { setMsg((x as Error).message) } }
+-  useEffect(() => { setS(null); load() }, [period])
+-  const act = async (f: () => Promise<unknown>) => { try { await f(); await load() } catch (x) { setMsg((x as Error).message) } }
+-  const add = (e: FormEvent) => {
+-    e.preventDefault(); const n = Math.round(Number(amount))
+-    if (!(n > 0)) return setMsg("Enter the amount spent.")
+-    act(async () => { await addExpense(cat, n, note); setAmount(""); setNote("") })
+-  }
++  const [view, setView] = useState<(typeof VIEWS)[number]>("Overview"), [period, setPeriod] = useState<Period>("month")
++  const [d, setD] = useState<Data | null>(null), [msg, setMsg] = useState("")
++  const refresh = () => load(period).then((x) => { setD(x); setMsg("") }, (x) => setMsg((x as Error).message))
++  useEffect(() => { setD(null); refresh() }, [period])
++  const act: Act = async (f) => { try { await f(); await refresh(); return true } catch (x) { setMsg((x as Error).message); return false } }
+   const download = () => act(async () => {
+     const url = URL.createObjectURL(new Blob([await cashBook()], { type: "text/csv" })), a = document.createElement("a")
+     a.href = url; a.download = "cash-book.csv"; a.click(); URL.revokeObjectURL(url)
+   })
+-  const spent = s?.spent.reduce((n, x) => n + x.total, 0) ?? 0, net = (s?.received ?? 0) - (s?.refunded ?? 0) - spent
+-  const live = s?.orders.filter((o) => o.status !== "Cancelled") ?? []
+-  return (<div className="max-w-[760px] space-y-8">
+-    <div className="flex flex-wrap items-center gap-2"><div role="tablist" className="flex gap-2">{PERIODS.map(([p, l]) => <Btn key={p} role="tab" aria-selected={period === p} variant={period === p ? "primary" : "secondary"} onClick={() => setPeriod(p)}>{l}</Btn>)}</div>
+-      <Btn variant="secondary" className="ml-auto" onClick={download}>Download cash book (CSV)</Btn></div>
++  return (<div className="max-w-[860px] space-y-4">
++    <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-border">{VIEWS.map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`whitespace-nowrap border-b-2 px-4 py-2 font-semibold ${view === v ? "border-primary" : "border-transparent text-muted-foreground"}`}>{v}</button>)}</div>
++    <div className="flex flex-wrap items-center gap-2">{view !== "Profit split" && <select aria-label="Period" value={period} onChange={(e) => setPeriod(e.target.value as Period)} className={box}>{PERIODS.map(([p, l]) => <option key={p} value={p}>{l}</option>)}</select>}
++      <Btn variant="secondary" className="ml-auto" onClick={download}>Download cash book</Btn></div>
+     {msg && <p role="alert" className="text-destructive">{msg}</p>}
+-    {!s ? <p>Loading...</p> : <>
+-      <section><h2 className="t-section">Cash book</h2><p className="text-muted-foreground">Money actually received and paid out. Delivery fees are inside what you received, and are not sales.</p>
+-        <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4"><Stat k="Received" v={mk(s.received)} /><Stat k="Refunded" v={mk(s.refunded)} /><Stat k="Spent" v={mk(spent)} /><Stat k="Left over" v={mk(net)} note="Received less refunds and spending" /></dl></section>
+-      <section><h2 className="t-section">Sales</h2><p className="text-muted-foreground">Orders made in this period, not counting delivery fees.</p>
+-        {!s.orders.length ? <p className="mt-2">No orders yet.</p> : <ul className="mt-3 grid gap-3 md:grid-cols-2">{s.orders.map((o) => <li key={o.status} className="flex items-center gap-3 border border-border p-3"><b className="flex-1">{o.status}</b><span>{o.n} {o.n === 1 ? "order" : "orders"}</span><b>{mk(o.total)}</b></li>)}</ul>}
+-        {live.length > 0 && <p className="mt-2 text-muted-foreground">Delivery fees to pass on to CTS: {mk(s.delivery_fees)}.</p>}</section>
+-      <section><h2 className="t-section">Deliveries</h2><p className="text-muted-foreground">Where orders go, cancelled ones left out.</p>
+-        {!s.places.length ? <p className="mt-2">Nothing yet.</p> : <ul className="mt-3 space-y-2">{s.places.map((p, i) => <li key={i} className="flex gap-3 border border-border p-3"><span className="flex-1">{p.place}{p.branch ? `, ${p.branch}` : ""}</span><b>{p.n}</b></li>)}</ul>}</section>
+-      <section><h2 className="t-section">Spending</h2>
+-        {s.spent.length > 0 && <ul className="mt-2 grid gap-2 md:grid-cols-2">{s.spent.map((x) => <li key={x.category} className="flex gap-3 border border-border p-3"><span className="flex-1">{x.category}</span><b>{mk(x.total)}</b></li>)}</ul>}</section></>}
+-    <section><h2 className="t-section">Add something you spent</h2>
+-      <form onSubmit={add} className="mt-3 flex flex-wrap gap-2"><select aria-label="Category" value={cat} onChange={(e) => setCat(e.target.value)} className={box}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
+-        <input aria-label="Amount in kwacha" inputMode="numeric" placeholder="Amount (MK)" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${box} w-36`} />
+-        <input aria-label="Note" placeholder="What for (optional)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} className={`${box} min-w-[200px] flex-1`} /><Btn type="submit">Add</Btn></form>
+-      {list.length > 0 && <ul className="mt-4 space-y-2">{list.slice(0, 30).map((x) => <li key={x.id} className="flex flex-wrap items-center gap-3 border border-border p-3"><span className="flex-1">{fmtDate(x.spent_on)}: {x.category}{x.note ? `, ${x.note}` : ""}</span><b>{mk(x.amount)}</b>
+-        <Btn variant="secondary" onClick={() => { if (confirm("Remove this entry?")) act(() => removeExpense(x.id)) }}>Remove</Btn></li>)}</ul>}</section>
++    {!d ? (!msg && <p>Loading...</p>) : view === "Overview" ? <Overview d={d} /> : view === "Expenses" ? <Expenses d={d} act={act} /> : view === "Sales" ? <Sales d={d} /> : view === "Visitors" ? <Visitors d={d} /> : <Split d={d} act={act} />}
++  </div>)
++}
++
++function Overview({ d: { sum, rep } }: { d: Data }) {
++  const received = sum.received - sum.refunded, spent = sum.spent.reduce((n: number, x: any) => n + x.total, 0), profit = received - spent, b = rep.balance
++  return (<div className="space-y-4">
++    <dl className="grid grid-cols-3 gap-3">{([["Money in", received], ["Money out", spent], ["Profit", profit]] as const).map(([k, v]) => <div key={k} className="rounded-ctl border border-border bg-card p-4"><dt className="eyebrow">{k}</dt><dd className={`mt-1 text-[20px] font-semibold ${v < 0 ? "text-destructive" : ""}`}>{mk(v)}</dd></div>)}</dl>
++    <div className="grid gap-4 md:grid-cols-2">
++      <Card title="Profit and loss" note="Counts money when you record it as paid.">
++        <Rows rows={[["Money received, less refunds", mk(received)], ...sum.spent.map((x: any) => [`Less ${x.category.toLowerCase()}`, mk(x.total)] as [string, string]), ["Profit", mk(profit), true]]} />
++        <p className="mt-2 text-[13px] text-muted-foreground">Includes delivery fees. Record what you pay CTS as a Delivery expense.</p></Card>
++      <Card title="Balance sheet" note="As of today, whatever period is chosen. Stock is not valued.">
++        <Rows rows={[["Cash you should have", mk(b.cash), true], ["Paid, not yet delivered", mk(b.undelivered)], ["Owed to partners", mk(b.partners)], ["Left for the business", mk(b.cash - b.undelivered - b.partners), true]]} /></Card>
++    </div></div>)
++}
++
++function Expenses({ d, act }: { d: Data; act: Act }) {
++  const [cat, setCat] = useState<string>(CATEGORIES[0]), [amount, setAmount] = useState(""), [note, setNote] = useState(""), [date, setDate] = useState(malawiDay()), [monthly, setMonthly] = useState(false), [busy, setBusy] = useState(false)
++  const save = async (e: FormEvent) => {
++    e.preventDefault(); const n = Math.round(Number(amount))
++    if (!(n > 0) || !date) return
++    setBusy(true)
++    const row = { category: cat, amount: n, note: note.trim() }
++    if (await act(() => monthly ? add("monthly_costs", { ...row, day: Number(date.slice(8)), next_on: date }) : add("expenses", { ...row, spent_on: date }))) { setAmount(""); setNote("") }
++    setBusy(false)
++  }
++  return (<div className="space-y-4">
++    <Card title="Add an expense">
++      <form onSubmit={save} className="grid gap-2 sm:grid-cols-2">
++        <select aria-label="Category" value={cat} onChange={(e) => setCat(e.target.value)} className={box}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
++        <input aria-label="Amount in kwacha" type="number" min={1} required placeholder="Amount (MK)" value={amount} onChange={(e) => setAmount(e.target.value)} className={box} />
++        <input aria-label={monthly ? "First payment date" : "Date spent"} type="date" required value={date} max={monthly ? undefined : malawiDay()} onChange={(e) => setDate(e.target.value)} className={box} />
++        <input aria-label="Note" placeholder="What for (optional)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} className={box} />
++        <label className="flex items-center gap-2"><input type="checkbox" checked={monthly} onChange={(e) => setMonthly(e.target.checked)} />Repeats every month</label>
++        <Btn type="submit" disabled={busy}>Add</Btn></form></Card>
++    <Card title="Monthly costs" note="Added to expenses on their date, when you open this screen. Removing one stops future entries.">
++      <Rows rows={d.monthly.map((x: any) => [`${x.category}${x.note ? `, ${x.note}` : ""} (next ${fmtDate(x.next_on)})`, <>{mk(x.amount)}<Del on={() => act(() => remove("monthly_costs", x.id))} /></>])} /></Card>
++    <Card title="Latest expenses">
++      <Rows rows={d.expenses.map((x: any) => [`${fmtDate(x.spent_on)}: ${x.category}${x.note ? `, ${x.note}` : ""}`, <>{mk(x.amount)}<Del on={() => act(() => remove("expenses", x.id))} /></>])} /></Card>
++  </div>)
++}
++
++function Sales({ d: { sum, rep } }: { d: Data }) {
++  const list = (l: any[]): [ReactNode, ReactNode][] => l.map((x) => [x.k, x.n])
++  return (<div className="grid gap-4 md:grid-cols-2">
++    <Card title="Orders by status" note="Orders made in this period."><Rows rows={sum.orders.map((o: any) => [`${o.status} (${o.n})`, mk(o.total)])} /></Card>
++    <Card title="Delivery places" note={`Delivery fees on paid orders: ${mk(rep.fees)}`}><Rows rows={sum.places.map((p: any) => [`${p.place}${p.branch ? `, ${p.branch}` : ""}`, p.n])} /></Card>
++    <Card title="Best sellers" note="Stickers on paid orders."><Rows rows={list(rep.stickers.slice(0, 10))} /></Card>
++    <Card title="Slowest sellers"><Rows rows={list(rep.stickers.slice(10).slice(-5).reverse())} empty="Shown once more than 10 stickers have sold." />{rep.unsold.length > 0 && <p className="mt-2 text-[13px] text-muted-foreground">{rep.unsold.length} stickers have not sold, for example {rep.unsold.slice(0, 5).join(", ")}.</p>}</Card>
++    <Card title="By topic"><Rows rows={list(rep.topics)} /></Card>
++    <Card title="By size"><Rows rows={list(rep.sizes)} /></Card>
++  </div>)
++}
++
++function Visitors({ d: { rep } }: { d: Data }) {
++  const steps: [string, number][] = [...["Visitors", "Looked at the shop", "Added to cart", "Ordered"].map((k) => [k, rep.funnel[k]] as [string, number]), ["Paid orders", rep.paid_orders]]
++  const top = Math.max(1, ...steps.map((s) => s[1]))
++  return (<Card title="From visit to payment" note={`Returning visitors: ${rep.returning}. Counting starts when this update goes live. Paid counts orders, not people.`}>
++    <ul className="space-y-3">{steps.map(([k, n]) => <li key={k}><div className="flex justify-between"><span>{k}</span><b>{n}</b></div><div className="mt-1 h-2 rounded-full bg-muted"><div className="h-2 rounded-full bg-primary" style={{ width: `${(n / top) * 100}%` }} /></div></li>)}</ul></Card>)
++}
++
++function Split({ d, act }: { d: Data; act: Act }) {
++  const [name, setName] = useState(""), [share, setShare] = useState(""), used = d.partners.reduce((n: number, p: any) => n + p.share, 0)
++  const last = (() => { const [y, m] = malawiDay().split("-").map(Number); return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7) })()
++  const [month, setMonth] = useState(last)
++  const save = async (e: FormEvent) => {
++    e.preventDefault(); const n = Math.round(Number(share))
++    if (!name.trim() || n < 1 || used + n > 100) return
++    if (await act(() => add("partners", { name: name.trim(), share: n }))) { setName(""); setShare("") }
++  }
++  return (<div className="space-y-4">
++    <Card title="Who shares the profit" note="Whatever is not given to a partner stays in the business.">
++      <Rows rows={[...d.partners.map((p: any) => [p.name, <>{p.share}%<Del on={() => act(() => remove("partners", p.id))} /></>] as [ReactNode, ReactNode]), ["Reinvested", `${100 - used}%`, true]]} />
++      <form onSubmit={save} className="mt-3 flex flex-wrap gap-2"><input aria-label="Name" placeholder="Name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} className={`${box} flex-1`} /><input aria-label="Share percent" type="number" min={1} max={100 - used} placeholder="%" value={share} onChange={(e) => setShare(e.target.value)} className={`${box} w-24`} /><Btn type="submit" disabled={used >= 100}>Add</Btn></form></Card>
++    <Card title="Close a month" note="Fixes each amount for good, so record all of that month's money first. A loss pays nothing.">
++      <div className="flex flex-wrap gap-2"><input aria-label="Month to close" type="month" max={last} value={month} onChange={(e) => setMonth(e.target.value)} className={box} /><Btn onClick={() => { if (month && confirm(`Close ${month}? This cannot be undone.`)) act(() => closeMonth(month + "-01")) }}>Close month</Btn></div></Card>
++    {d.closes.map((c: any) => <Card key={c.month} title={c.month.slice(0, 7)} note={`Profit ${mk(c.profit)}`}>
++      <Rows rows={c.payouts.map((p: any) => [`${p.name}, ${p.share}%`, <>{mk(p.amount)}{p.paid_on ? <span>Paid {fmtDate(p.paid_on)}</span> : p.amount > 0 && <button className="underline" onClick={() => { if (confirm(`Mark ${mk(p.amount)} to ${p.name} as paid?`)) act(() => markPayout(p.id)) }}>Mark paid</button>}</>])} /></Card>)}
+   </div>)
+ }
+diff --git a/src/components/AdminOrders.tsx b/src/components/AdminOrders.tsx
+index f99a948..eb1ce09 100644
+--- a/src/components/AdminOrders.tsx
++++ b/src/components/AdminOrders.tsx
+@@ -40,7 +40,8 @@ function Row({ o, reload }: { o: AdminOrder; reload: () => Promise<void> }) {
+     {o.payments.length > 0 && <ul className="text-[13px] text-muted-foreground">{o.payments.map((p) => <li key={p.id}>{new Date(p.created_at).toLocaleDateString("en-GB")}: {mk(p.amount)}, {p.method}{p.reference ? `, ref ${p.reference}` : ""}</li>)}</ul>}
+     <form onSubmit={pay} className="mt-3 flex flex-wrap gap-2"><input aria-label="Amount received" inputMode="numeric" placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${box} w-28`} />
+       <select aria-label="Method" value={method} onChange={(e) => setMethod(e.target.value)} className={box}>{["TNM Mpamba", "National Bank", "Airtel Money", "Cash"].map((m) => <option key={m}>{m}</option>)}</select>
+-      <input aria-label="Transaction reference" placeholder="Reference" value={ref} onChange={(e) => setRef(e.target.value)} className={`${box} w-36`} /><Btn type="submit" disabled={busy}>Record payment</Btn></form>
++      <input aria-label="Transaction reference" placeholder="Reference" value={ref} onChange={(e) => setRef(e.target.value)} className={`${box} w-36`} /><Btn variant="secondary" type="submit" disabled={busy}>Record part payment</Btn>
++      {o.status === "Sent" && due > 0 && <Btn type="button" disabled={busy} onClick={() => { if (confirm(`Mark ${o.id} as paid: ${mk(due)} by ${method}?`)) run(() => addPayment(o.id, due, method, ref.trim())) }}>Mark as paid ({mk(due)})</Btn>}</form>
+     <div className="mt-3 flex flex-wrap items-center gap-2">
+       {o.status === "Sent" && <><label className="flex items-center gap-2">Delivery fee<input inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} className={`${box} w-24`} /></label><Btn variant="secondary" disabled={busy} onClick={() => run(() => editOrder(o.id, { delivery_fee: Math.max(0, Math.round(Number(fee)) || 0) }))}>Save fee</Btn></>}
+       {o.status === "Paid" && <Btn disabled={busy} onClick={() => status("Delivered")}>Mark delivered</Btn>}
+diff --git a/src/lib/money.ts b/src/lib/money.ts
+index 50168d9..d8bf477 100644
+--- a/src/lib/money.ts
++++ b/src/lib/money.ts
+@@ -2,48 +2,51 @@ import { adminDb } from "./supabase"
+ 
+ // Admin only. The database refuses all of this without the authenticator code.
+ const need = () => { if (!adminDb) throw new Error("This needs the database. See SETUP.md."); return adminDb }
+-const fail = (e: { message: string; code?: string }) => new Error(e.code === "P0001" ? e.message : "That did not work. Check your internet, or log in to admin again.")
+-
+-export const CATEGORIES = ["Paper and ink", "Delivery", "Packaging", "Marketing", "Tools", "Other"] as const
+-export type Period = "day" | "month" | "all"
+-export type Summary = {
+-  from: string; delivery_fees: number; received: number; refunded: number
+-  orders: { status: string; n: number; total: number }[]; places: { place: string; branch: string; n: number }[]; spent: { category: string; total: number }[]
+-}
+-export type Expense = { id: string; spent_on: string; category: string; amount: number; note: string }
+-
+-export async function summary(period: Period): Promise<Summary> {
+-  const { data, error } = await need().rpc("money_summary", { period })
+-  if (error) throw fail(error)
+-  return data
+-}
+-export async function expenses(): Promise<Expense[]> {
+-  const { data, error } = await need().from("expenses").select("id,spent_on,category,amount,note").order("spent_on", { ascending: false }).order("created_at", { ascending: false }).limit(500)
+-  if (error) throw fail(error)
++type Res = { data: any; error: { message: string; code?: string } | null }
++async function ok(q: PromiseLike<Res>) {
++  const { data, error } = await q
++  if (error) throw new Error(error.code === "P0001" ? error.message : "That did not work. Check your internet, or log in to admin again.")
+   return data
+ }
+-export async function addExpense(category: string, amount: number, note: string) {
+-  const { error } = await need().from("expenses").insert({ category, amount, note: note.trim().slice(0, 200) })
+-  if (error) throw fail(error)
++// Reads every row, 1000 at a time.
++async function all(table: string, cols: string) {
++  const rows: any[] = []
++  for (let i = 0; ; i += 1000) {
++    const part = await ok(need().from(table).select(cols).order("id").range(i, i + 999))
++    rows.push(...part)
++    if (part.length < 1000) return rows
++  }
+ }
+-export async function removeExpense(id: string) {
+-  const { error } = await need().from("expenses").delete().eq("id", id)
+-  if (error) throw fail(error)
++export const CATEGORIES = ["Paper and ink", "Delivery", "Packaging", "Marketing", "Tools", "Other"] as const
++export type Period = "day" | "month" | "all"
++export const malawiDay = (t: string | number = Date.now()) => new Date(new Date(t).getTime() + 2 * 3600000).toISOString().slice(0, 10)
++
++export async function load(period: Period) {
++  await ok(need().rpc("post_monthly"))
++  const [sum, rep, expenses, monthly, partners, closes] = await Promise.all([
++    ok(need().rpc("money_summary", { period })), ok(need().rpc("money_report", { period })),
++    ok(need().from("expenses").select("*").order("spent_on", { ascending: false }).limit(50)),
++    ok(need().from("monthly_costs").select("*").order("day")),
++    ok(need().from("partners").select("*").order("name")),
++    ok(need().from("closes").select("month,profit,payouts(*)").order("month", { ascending: false })),
++  ])
++  return { sum, rep, expenses, monthly, partners, closes }
+ }
++export type Data = Awaited<ReturnType<typeof load>>
++export const add = (table: string, row: object) => ok(need().from(table).insert(row))
++export const remove = (table: string, id: string) => ok(need().from(table).delete().eq("id", id))
++export const markPayout = (id: string) => ok(need().from("payouts").update({ paid_on: malawiDay() }).eq("id", id))
++export const closeMonth = (month: string) => ok(need().rpc("close_month", { month }))
+ 
+ // The cash book: money actually received and paid out, oldest first, with a running balance.
+-export async function cashBook(): Promise<string> {
+-  const db = need()
+-  const [p, e] = await Promise.all([
+-    db.from("payments").select("created_at,amount,method,reference,order_id").order("created_at"),
+-    db.from("expenses").select("spent_on,category,amount,note,created_at").order("created_at"),
+-  ])
+-  if (p.error || e.error) throw fail((p.error ?? e.error)!)
++export async function cashBook() {
++  const [p, e, o] = await Promise.all([all("payments", "created_at,amount,method,reference,order_id"), all("expenses", "spent_on,category,amount,note"), all("payouts", "paid_on,name,amount")])
+   const rows = [
+-    ...p.data.map((x) => ({ at: x.created_at as string, what: `${x.amount < 0 ? "Refund" : "Payment"} ${x.order_id}, ${x.method}${x.reference ? ", ref " + x.reference : ""}`, amount: x.amount as number })),
+-    ...e.data.map((x) => ({ at: x.created_at as string, what: `${x.category}${x.note ? ": " + x.note : ""}`, amount: -(x.amount as number) })),
++    ...p.map((x) => ({ at: malawiDay(x.created_at), what: `${x.amount < 0 ? "Refund" : "Payment"} ${x.order_id}, ${x.method}${x.reference ? ", ref " + x.reference : ""}`, amount: x.amount as number })),
++    ...e.map((x) => ({ at: x.spent_on as string, what: `${x.category}${x.note ? ": " + x.note : ""}`, amount: -x.amount })),
++    ...o.filter((x) => x.paid_on && x.amount).map((x) => ({ at: x.paid_on as string, what: `Profit paid to ${x.name}`, amount: -x.amount })),
+   ].sort((a, b) => a.at.localeCompare(b.at))
+   let bal = 0
+-  const q = (s: string) => `"${s.replace(/"/g, '""')}"`
+-  return ["Date,What,In or out (MK),Balance (MK)", ...rows.map((r) => { bal += r.amount; return [r.at.slice(0, 10), q(r.what), r.amount, bal].join(",") })].join("\n")
++  const q = (s: string) => `"${(/^[=+\-@]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`
++  return ["Date,What,In or out (MK),Balance (MK)", ...rows.map((r) => [r.at, q(r.what), r.amount, (bal += r.amount)].join(","))].join("\n")
+ }
+diff --git a/src/lib/store.ts b/src/lib/store.ts
+index 02a2ba7..e8a3da9 100644
+--- a/src/lib/store.ts
++++ b/src/lib/store.ts
+@@ -1,10 +1,12 @@
+ import { useSyncExternalStore } from "react"
++import { track } from "./track"
+ // Everything in the demo is saved on the phone. The real version swaps these two functions for server calls.
+ let ver = 0
+ export const read = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem("ps." + k); return v ? JSON.parse(v) : d } catch { return d } }
+ export const write = (k: string, v: unknown): boolean => {
+   let ok = true
+   try { localStorage.setItem("ps." + k, JSON.stringify(v)) } catch { ok = false }
++  if (k === "cart" && JSON.stringify(v).length > 20) track("cart")
+   ver++; window.dispatchEvent(new Event("ps")); return ok
+ }
+ const pad = (n: number) => String(n).padStart(2, "0")
+diff --git a/src/lib/track.ts b/src/lib/track.ts
+new file mode 100644
+index 0000000..4aa1f03
+--- /dev/null
++++ b/src/lib/track.ts
+@@ -0,0 +1,9 @@
++import { db } from "./supabase"
++
++// Counts one visitor once a day for each step. No outside tracker.
++export function track(step: "visit" | "view" | "cart" | "order") {
++  if (!db) return
++  let who = ""
++  try { who = JSON.parse(localStorage.getItem("ps.visitor") || '""'); if (!who) localStorage.setItem("ps.visitor", JSON.stringify((who = crypto.randomUUID()))) } catch { return }
++  db.rpc("track", { who, step }).then(() => {}, () => {})
++}
+diff --git a/supabase/migrations/0008_accounts.sql b/supabase/migrations/0008_accounts.sql
+new file mode 100644
+index 0000000..a9a1744
+--- /dev/null
++++ b/supabase/migrations/0008_accounts.sql
+@@ -0,0 +1,89 @@
++-- Step 5b: monthly costs, sales breakdown, visitors, profit and loss, balance sheet, profit split. Run once, after 0007.
++create table public.monthly_costs (
++  id uuid primary key default gen_random_uuid(),
++  category text not null check (category in ('Paper and ink','Delivery','Packaging','Marketing','Tools','Other')),
++  amount int not null check (amount > 0), note text not null default '' check (char_length(note) <= 200),
++  day int not null check (day between 1 and 31), next_on date not null);
++create table public.partners (id uuid primary key default gen_random_uuid(), name text not null check (char_length(name) between 1 and 60),
++  share int not null check (share between 1 and 100));
++create table public.closes (month date primary key, profit int not null);
++create table public.payouts (id uuid primary key default gen_random_uuid(), month date not null references public.closes,
++  name text not null, share int not null, amount int not null, paid_on date);
++create table public.visits (who uuid, step text check (step in ('visit','view','cart','order')), day date default public.today(), primary key (who, step, day));
++do $$ declare t text; begin
++  foreach t in array array['monthly_costs','partners','closes','payouts','visits'] loop
++    execute format('alter table public.%I enable row level security', t);
++    execute format('create policy "admin only" on public.%I for all using (public.is_admin()) with check (public.is_admin())', t);
++    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
++  end loop;
++end $$;
++grant update on public.expenses to authenticated;
++
++create function public.track(who uuid, step text) returns void language sql security definer set search_path = '' as
++$$ insert into public.visits (who, step) values (who, step) on conflict do nothing $$;
++grant execute on function public.track(uuid, text) to anon, authenticated;
++
++-- Adds any monthly cost that has fallen due. A short month uses its last day.
++create function public.post_monthly() returns void language plpgsql security definer set search_path = '' as
++$$
++declare c public.monthly_costs; m date;
++begin
++  if not public.is_admin() then raise exception 'not allowed' using errcode = '42501'; end if;
++  for c in select * from public.monthly_costs for update loop
++    while c.next_on <= public.today() loop
++      insert into public.expenses (spent_on, category, amount, note) values (c.next_on, c.category, c.amount, c.note);
++      m := (date_trunc('month', c.next_on) + interval '1 month')::date;
++      c.next_on := least(m + c.day - 1, (m + interval '1 month - 1 day')::date);
++    end loop;
++    update public.monthly_costs set next_on = c.next_on where id = c.id;
++  end loop;
++end $$;
++
++-- Profit for a span of Malawi days: money received (refunds taken off) less spending.
++create function public.profit_between(a date, b date) returns int language sql stable set search_path = '' as
++$$ select (coalesce((select sum(amount) from public.payments where (created_at at time zone 'Africa/Blantyre')::date >= a and (created_at at time zone 'Africa/Blantyre')::date < b), 0)
++         - coalesce((select sum(amount) from public.expenses where spent_on >= a and spent_on < b), 0))::int $$;
++
++create function public.close_month(month date) returns void language plpgsql security definer set search_path = '' as
++$$
++declare a date := date_trunc('month', month)::date; p int;
++begin
++  if not public.is_admin() then raise exception 'not allowed' using errcode = '42501'; end if;
++  if a >= date_trunc('month', public.today())::date then raise exception 'You can close a month once it has ended.'; end if;
++  if exists (select 1 from public.closes c where c.month = a) then raise exception 'That month is already closed.'; end if;
++  if (select coalesce(sum(share), 0) from public.partners) > 100 then raise exception 'Shares add up to more than 100.'; end if;
++  if not exists (select 1 from public.partners) then raise exception 'Add who shares the profit first.'; end if;
++  p := public.profit_between(a, (a + interval '1 month')::date);
++  insert into public.closes values (a, p);
++  insert into public.payouts (month, name, share, amount) select a, name, share, greatest(p, 0) * share / 100 from public.partners;
++end $$;
++
++create function public.money_report(period text default 'month') returns jsonb language plpgsql security definer set search_path = '' as
++$$
++declare t date := public.today(); a date; b date := public.today() + 1; r jsonb;
++begin
++  if not public.is_admin() then raise exception 'not allowed' using errcode = '42501'; end if;
++  a := case period when 'day' then t when 'month' then date_trunc('month', t)::date else date '2000-01-01' end;
++  with paid as (select * from public.orders o where o.status in ('Paid','Delivered') and (o.paid_at at time zone 'Africa/Blantyre')::date >= a),
++  lines as (select l from paid, jsonb_array_elements_text(paid.lines) l),
++  items as (
++    select m[2] name, m[3] size, m[1]::int qty from lines, regexp_match(l, '^(\d+) x (.*), ([^,]+)$') m where m is not null
++    union all select n, 'Pack', 1 from lines, regexp_match(l, '^Pack of \d+: (.*)$') m, unnest(string_to_array(m[1], ', ')) n where m is not null),
++  named as (select i.*, coalesce((select s.topic from public.stickers s where s.name = i.name limit 1), 'Other') topic from items i)
++  select jsonb_build_object(
++    'stickers', (select coalesce(jsonb_agg(q order by q.n desc), '[]') from (select name k, sum(qty) n from named group by 1) q),
++    'topics', (select coalesce(jsonb_agg(q order by q.n desc), '[]') from (select topic k, sum(qty) n from named group by 1) q),
++    'sizes', (select coalesce(jsonb_agg(q order by q.n desc), '[]') from (select size k, sum(qty) n from named group by 1) q),
++    'unsold', (select coalesce(jsonb_agg(s.name), '[]') from public.stickers s where not s.off and not exists (select 1 from named n where n.name = s.name)),
++    'fees', (select coalesce(sum(delivery_fee), 0) from paid),
++    'funnel', (select jsonb_build_object(
++      'Visitors', count(distinct who) filter (where step = 'visit'), 'Looked at the shop', count(distinct who) filter (where step = 'view'),
++      'Added to cart', count(distinct who) filter (where step = 'cart'), 'Ordered', count(distinct who) filter (where step = 'order')) from public.visits where day >= a),
++    'returning', (select count(*) from (select who from public.visits where step = 'visit' group by who having count(*) > 1 and max(day) >= a) x),
++    'paid_orders', (select count(*) from paid),
++    'balance', jsonb_build_object(
++      'cash', public.profit_between(date '2000-01-01', b) - coalesce((select sum(amount) from public.payouts where paid_on is not null), 0),
++      'undelivered', coalesce((select sum(p.amount) from public.payments p join public.orders o on o.id = p.order_id where o.status <> 'Delivered'), 0),
++      'partners', coalesce((select sum(amount) from public.payouts where paid_on is null), 0))) into r;
++  return r;
++end $$;

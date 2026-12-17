@@ -38,7 +38,7 @@ export default function App() {
   // First visit asks how to come in. Onboarding questions are only for new accounts.
   useEffect(() => { if (r.path !== "/") return; if (!me && !guest) location.hash = "/start"; else if (me && !getTaste().done) location.hash = "/welcome" }, [r.path, !!me, guest])
   // Google and email links return here before the session has loaded, so move on once it has.
-  useEffect(() => { if (me && r.path === "/start") location.hash = "/" }, [r.path, !!me])
+  useEffect(() => { if (me && (r.path === "/start" || r.query.has("problem"))) location.hash = "/" }, [r.path, !!me])
   const k = r.segs[0] ?? ""
   if (k === "start" || k === "login" || k === "signup" || k === "reset") return <Login key={k} mode={k} />
   const ask = !!me && getTaste().done && Date.now() - read("tasteCheck", 0) > 30 * 86400000

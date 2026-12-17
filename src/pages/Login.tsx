@@ -6,7 +6,7 @@ const field = "mt-1 block h-11 w-full rounded-ctl border border-neutral-300 bg-w
 export type Mode = "start" | "login" | "signup" | "reset"
 const TITLE: Record<Mode, string> = { start: "Welcome to Prince's", login: "Log in", signup: "Create account", reset: "Choose a new password" }
 export default function Login({ mode }: { mode: Mode }) {
-  const [name, setName] = useState(""), [email, setEmail] = useState(""), [pw, setPw] = useState(""), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
+  const [name, setName] = useState(""), [email, setEmail] = useState(""), [pw, setPw] = useState(""), [msg, setMsg] = useState(() => { const p = new URLSearchParams(location.hash.split("?")[1]).get("problem"); return p ? `Sign-in did not finish. Please try once more. (${p})` : "" }), [busy, setBusy] = useState(false)
   const run = async (f: () => Promise<string | void>, done = false) => {
     setMsg(""); setBusy(true)
     try { const m = await f(); if (m) setMsg(m); else if (done) location.hash = currentUser()?.admin ? "/admin" : "/" }
