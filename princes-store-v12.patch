@@ -1,0 +1,379 @@
+diff --git a/SETUP.md b/SETUP.md
+index 593f068..9e1cea1 100644
+--- a/SETUP.md
++++ b/SETUP.md
+@@ -7,6 +7,7 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+ 3. **Sign-in.** Run `supabase/migrations/0002_email_google.sql` too. Under *Authentication → URL Configuration* set the Site URL to your site and add it (and `http://localhost:5173/**`) to Redirect URLs. Under *Providers* enable **Google** with a client ID and secret from Google Cloud. For reset emails to reach customers, set up *SMTP*.
+    Then run `supabase/migrations/0003_orders.sql` the same way. It adds orders, payments and the private upload folder.
+    Then run `supabase/migrations/0004_stickers.sql` (stickers, stock, likes).
++   Then run `supabase/migrations/0005_posts.sql` (shared suggestions and reviews).
+ 4. **Make yourself admin.** *Authentication → Users → Add user*: your real email, a strong password, auto-confirm on. Then in *SQL Editor* run this with your email:
+    ```sql
+    insert into public.admins select id from auth.users where email = 'you@example.com';
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index 7c77e94..4094414 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -23,12 +23,13 @@ import { currentUser } from "../lib/auth"
+ import { read, write, useTick } from "../lib/store"
+ import { refreshUser } from "../lib/auth"
+ import { loadPayMethods } from "../lib/payments"
++import { loadReviews } from "../lib/posts"
+ import { loadStickers } from "../lib/catalog"
+ import { loadOrders } from "../lib/orders"
+ import { getTaste } from "../lib/taste"
+ import { Page } from "./ui"
+ export default function App() {
+-  const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }).then(loadOrders); loadPayMethods(); loadStickers() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
++  const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }).then(loadOrders); loadPayMethods(); loadStickers(); loadReviews() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
+   useTick(); const me = currentUser(), guest = read("guest", false)
+   // First visit asks how to come in. Onboarding questions are only for new accounts.
+   useEffect(() => { if (r.path !== "/") return; if (!me && !guest) location.hash = "/start"; else if (me && !getTaste().done) location.hash = "/welcome" }, [r.path, !!me, guest])
+diff --git a/src/components/Feed.tsx b/src/components/Feed.tsx
+new file mode 100644
+index 0000000..027f1a6
+--- /dev/null
++++ b/src/components/Feed.tsx
+@@ -0,0 +1,37 @@
++import { useEffect, useMemo, useRef, useState } from "react"
++import { Btn } from "../app/ui"
++import type { Sticker } from "../data/stickers"
++import { react, reacted, stockLabel } from "../lib/catalog"
++import { buildFeed, learn, markSeen } from "../lib/feed"
++import { getTaste, saveTaste } from "../lib/taste"
++export const share = (s: Sticker) => {
++  const url = `${location.origin}${location.pathname}#/shop?s=${s.id}`
++  if (navigator.share) navigator.share({ title: s.name, url }).catch(() => {}); else window.open(`https://wa.me/?text=${encodeURIComponent(s.name + " " + url)}`, "_blank")
++}
++export function Feed({ list, open }: { list: Sticker[]; open: (s: Sticker) => void }) {
++  const [shown, setShown] = useState(10)
++  // Ordered once per visit, so posts do not jump around while you scroll.
++  const ids = useMemo(() => buildFeed(list), [list.map((s) => s.id).join()])
++  const posts = ids.map((id) => list.find((s) => s.id === id)).filter((s): s is Sticker => !!s)
++  return (<><ul className="mx-auto mt-4 max-w-[460px] space-y-8">{posts.slice(0, shown).map((s) => <Post key={s.id} s={s} open={open} />)}</ul>
++    {shown < posts.length && <div className="mt-6 text-center"><Btn variant="secondary" onClick={() => setShown(shown + 10)}>Show more</Btn></div>}</>)
++}
++function Post({ s, open }: { s: Sticker; open: (s: Sticker) => void }) {
++  const ref = useRef<HTMLLIElement>(null), [err, setErr] = useState(""), liked = reacted(s.id, "like"), taste = getTaste(), wished = taste.wish.includes(s.id)
++  useEffect(() => {
++    let timer = 0
++    const eye = new IntersectionObserver(([e]) => { clearTimeout(timer); if (e.isIntersecting) timer = window.setTimeout(() => { learn(s, "look"); markSeen(s.id); eye.disconnect() }, 2000) }, { threshold: 0.6 })
++    eye.observe(ref.current!)
++    return () => { clearTimeout(timer); eye.disconnect() }
++  }, [s.id])
++  const like = (on: boolean) => { if (on === liked) return; setErr(""); react(s.id, "like", on).then(() => { if (on) learn(s, "like") }).catch((x) => setErr((x as Error).message)) }
++  return (<li ref={ref}>
++    <div className={`r-${s.tier} pcard !h-auto aspect-[3/4] select-none`} onDoubleClick={() => like(true)}><img src={s.src} alt={s.name} loading="lazy" /></div>
++    <p className="mt-2 font-semibold">{s.name}</p><p className="text-[13px] text-muted-foreground">{stockLabel(s)}{s.likes ? `, ${s.likes} ${s.likes === 1 ? "like" : "likes"}` : ""}</p>
++    <div className="mt-2 flex flex-wrap gap-2">
++      <Btn variant="secondary" aria-pressed={liked} onClick={() => like(!liked)}>{liked ? "♥ Liked" : "♡ Like"}</Btn>
++      <Btn variant="secondary" aria-pressed={wished} onClick={() => { saveTaste({ ...taste, wish: wished ? taste.wish.filter((x) => x !== s.id) : [...taste.wish, s.id] }); if (!wished) learn(s, "wish") }}>{wished ? "Saved" : "Save"}</Btn>
++      <Btn variant="flame" onClick={() => open(s)}>Add to cart</Btn>
++      <Btn variant="secondary" onClick={() => share(s)}>Share</Btn></div>
++    {err && <p role="alert" className="text-destructive">{err}</p>}</li>)
++}
+diff --git a/src/lib/catalog.ts b/src/lib/catalog.ts
+index 9d4750f..53998dd 100644
+--- a/src/lib/catalog.ts
++++ b/src/lib/catalog.ts
+@@ -30,7 +30,7 @@ export async function newSticker(picture: Blob, fields: { name: string; topic: s
+   if (e) throw new Error("Not saved. Try again.")
+   await loadStickers()
+ }
+-const visitor = () => { let v = read<string>("visitor", ""); if (!v) write("visitor", (v = crypto.randomUUID())); return v }
++export const visitor = () => { let v = read<string>("visitor", ""); if (!v) write("visitor", (v = crypto.randomUUID())); return v }
+ export const reacted = (id: string, kind: "like" | "notify") => read<string[]>(kind, []).includes(id)
+ export async function react(id: string, kind: "like" | "notify", on: boolean, number?: string) {
+   if (!db) return
+diff --git a/src/lib/feed.ts b/src/lib/feed.ts
+new file mode 100644
+index 0000000..bcc24e6
+--- /dev/null
++++ b/src/lib/feed.ts
+@@ -0,0 +1,23 @@
++import { read, write } from "./store"
++import { getTaste, keyOf, score, weights } from "./taste"
++import type { Sticker } from "../data/stickers"
++// What the buyer does earns points for the sticker's topic or anime. Points lose half their weight every 14 days.
++export const POINTS = { look: 0.5, like: 1, wish: 2, cart: 4, bought: 6, less: -3 }
++type Event = { k: string; p: number; t: number }
++export const learn = (s: Sticker, what: keyof typeof POINTS) => write("events", [...read<Event[]>("events", []), { k: keyOf(s), p: POINTS[what], t: Date.now() }].slice(-300))
++export const markSeen = (id: string) => write("seen", [...read<string[]>("seen", []).filter((x) => x !== id), id].slice(-200))
++const learned = () => read<Event[]>("events", []).reduce((w, e) => { w[e.k] = (w[e.k] ?? 0) + e.p * 0.5 ** ((Date.now() - e.t) / (14 * 86400000)); return w }, {} as Record<string, number>)
++// Each screenful of 10: 6 from their taste, 2 popular, 1 new, 1 surprise. No topic more than twice in a row.
++export function buildFeed(all: Sticker[]): string[] {
++  const t = getTaste(), base = weights(t), l = learned(), seen = new Set(read<string[]>("seen", []))
++  const mine = (s: Sticker) => score(base, s) + (l[keyOf(s)] ?? 0)
++  const order = (f: (s: Sticker) => number) => all.filter((s) => !t.less.includes(s.id)).map((s) => ({ s, v: f(s) - (seen.has(s.id) ? 1000 : 0) + Math.random() * 0.5 })).sort((a, b) => b.v - a.v).map((x) => x.s)
++  const pools = [order(mine), order((s) => s.hot ?? 0), order((s) => Date.parse((s as Sticker & { created_at?: string }).created_at ?? "") / 86400000 || 0), order(Math.random)]
++  const plan = [0, 0, 1, 0, 0, 2, 0, 1, 0, 3], out: Sticker[] = [], used = new Set<string>()
++  const same = (s: Sticker) => out.length > 1 && out.slice(-2).every((x) => keyOf(x) === keyOf(s))
++  for (let i = 0; used.size < pools[0].length; i++) {
++    const pool = pools[plan[i % 10]], s = pool.find((x) => !used.has(x.id) && !same(x)) ?? pool.find((x) => !used.has(x.id))!
++    out.push(s); used.add(s.id)
++  }
++  return out.map((s) => s.id)
++}
+diff --git a/src/lib/orders.ts b/src/lib/orders.ts
+index 46e72c6..fcff3bc 100644
+--- a/src/lib/orders.ts
++++ b/src/lib/orders.ts
+@@ -1,6 +1,7 @@
+ import { db } from "./supabase"
+ import { read, write } from "./store"
+-import { loadStickers } from "./catalog"
++import { learn } from "./feed"
++import { findSticker, loadStickers } from "./catalog"
+ import { afterOrder, type Order } from "./server"
+ 
+ const need = () => { if (!db) throw new Error("Orders need the database. See SETUP.md."); return db }
+@@ -31,6 +32,7 @@ export async function placeOrder(o: NewOrder, keepCart = false): Promise<Order>
+   if (!session) write("orderKeys", [key, ...guestKeys()].slice(0, 50))
+   write("pending", null)
+   write("orders", [data, ...read<Order[]>("orders", []).filter((x) => x.id !== data.id)])
++  o.items.singles?.forEach((x) => { const s = findSticker(x.id); if (s) learn(s, "bought") })
+   afterOrder(keepCart)
+   loadStickers()
+   return data
+diff --git a/src/lib/posts.ts b/src/lib/posts.ts
+new file mode 100644
+index 0000000..60b23f9
+--- /dev/null
++++ b/src/lib/posts.ts
+@@ -0,0 +1,18 @@
++import { db } from "./supabase"
++import { read, write } from "./store"
++import { visitor } from "./catalog"
++export type Idea = { id: string; text: string; state: "pending" | "posted" | "hidden"; mark?: "Planned" | "Added" | null; likes: number; liked: boolean; comments: string[] }
++export type PublicReview = { name: string; stars: number; text: string }
++export const getBoard = () => read<Idea[]>("boardIdeas", [])
++export const getPublicReviews = () => read<PublicReview[]>("publicReviews", [])
++export async function loadBoard() { const r = await db?.rpc("board", { who: visitor() }); if (r?.data) write("boardIdeas", r.data) }
++export async function loadReviews() { const r = await db?.rpc("reviews"); if (r?.data) write("publicReviews", r.data) }
++async function call(name: string, args: Record<string, unknown>) {
++  if (!db) throw new Error("This needs the database. See SETUP.md.")
++  const { error } = await db.rpc(name, args)
++  if (error) throw new Error(error.code === "P0001" ? error.message : "That did not work. Check your internet.")
++  await loadBoard()
++}
++export const postIdea = (body: string) => call("post_idea", { who: visitor(), body })
++export const likeIdea = (target: string, is_on: boolean) => call("like_idea", { who: visitor(), target, is_on })
++export const commentIdea = (target: string, body: string) => call("comment_idea", { who: visitor(), target, body })
+diff --git a/src/pages/Admin.tsx b/src/pages/Admin.tsx
+index c959274..9bc9732 100644
+--- a/src/pages/Admin.tsx
++++ b/src/pages/Admin.tsx
+@@ -4,7 +4,7 @@ import { AdminLogin } from "../components/AdminLogin"
+ import { Btn, Page } from "../app/ui"
+ import { mk } from "../data/sizes"
+ import { allAnime, addAnimeExtra, allStickers, editSticker, loadStickers, newSticker } from "../lib/catalog"
+-import { adminVerify, getAnimeRequests, getIdeas, getVerify, getWinners, liftPauses, markRequestAdded, monthCandidates, monthName, patchIdea, publishWinner, removeWinner, WINNER_CAP, useTick } from "../lib/server"
++import { adminVerify, getAnimeRequests, getVerify, getWinners, liftPauses, markRequestAdded, monthCandidates, monthName, publishWinner, removeWinner, WINNER_CAP, useTick } from "../lib/server"
+ import { shrink } from "../lib/img"
+ import { AdminOrders } from "../components/AdminOrders"
+ import { adminOrders, editOrder, type AdminOrder } from "../lib/orders"
+@@ -23,7 +23,7 @@ export default function Admin() {
+   if (!ok && live) return <AdminLogin onIn={() => setOk(true)} />
+   if (!ok) return (<Page title="Admin" lead="Demo passcode: admin. A real login replaces this when the backend is added."><form className="flex max-w-[360px] gap-2" onSubmit={(e) => { e.preventDefault(); if (pw === PASS) { sessionStorage.setItem("ps.admin", "1"); setOk(true) } }}>
+     <input type="password" aria-label="Passcode" value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 flex-1 border border-border bg-card px-3" /><Btn type="submit">Enter</Btn></form></Page>)
+-  return (<Page title="Admin" lead={live ? "Orders, payments, payment details and number checks are live. Stickers are live too. Anime requests and suggestions still save on this phone." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
++  return (<Page title="Admin" lead={live ? "Orders, payments, payment details and number checks are live. Stickers are live too. Suggestions too. Anime requests still save on this phone." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
+     <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); adminDb?.auth.signOut({ scope: "local" }); setOk(false) }}>Lock</Btn></div>
+     <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Payments" ? <Payments /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners orders={orders} /> : <Posts orders={orders} reload={reload} />}</div></Page>)
+ }
+@@ -102,8 +102,13 @@ function Winners({ orders }: { orders: AdminOrder[] }) {
+     {won.length > 0 && <section><h2 className="t-section">On the Winners page</h2><ul className="mt-2 space-y-2">{won.map((w) => <li key={w.id} className="flex items-center gap-3 border border-border p-3"><span className="flex-1">{w.month}: {w.name}</span><Btn variant="secondary" onClick={() => removeWinner(w.id)}>Remove</Btn></li>)}</ul></section>}</div>)
+ }
+ function Posts({ orders, reload }: { orders: AdminOrder[]; reload: () => Promise<void> }) {
+-  const reviews = orders.filter((o) => o.review), ideas = getIdeas()
++  const reviews = orders.filter((o) => o.review)
++  const [ideas, setIdeas] = useState<{ id: string; body: string; state: string; mark: string | null; idea_comments: { id: string; body: string }[] }[]>([])
++  const load = async () => { const { data } = await adminDb?.from("ideas").select("id,body,state,mark,idea_comments(id,body)").order("created_at", { ascending: false }) ?? {}; if (data) setIdeas(data) }
++  useEffect(() => { load() }, [])
++  const set = async (id: string, f: Record<string, string>) => { await adminDb?.from("ideas").update(f).eq("id", id); load() }
+   return (<div className="grid gap-8 md:grid-cols-2"><section><h2 className="t-section">Reviews</h2>{!reviews.length ? <p className="mt-2 text-muted-foreground">None yet.</p> : <ul className="mt-2 space-y-2">{reviews.map((o) => <li key={o.id} className="border border-border p-3"><p>{"★".repeat(o.review!.stars)} {o.review!.text}</p><Btn variant="secondary" className="mt-2" onClick={() => editOrder(o.id, { review: { ...o.review!, hidden: !o.review!.hidden } }).then(reload)}>{o.review!.hidden ? "Show" : "Hide"}</Btn></li>)}</ul>}</section>
+-    <section><h2 className="t-section">Suggestions</h2>{!ideas.length ? <p className="mt-2 text-muted-foreground">None yet.</p> : <ul className="mt-2 space-y-2">{ideas.map((i) => <li key={i.id} className="border border-border p-3"><p>{i.text}</p><p className="text-[12px] text-muted-foreground">{i.state}{i.mark ? `, ${i.mark}` : ""}</p>
+-      <div className="mt-2 flex flex-wrap gap-2"><Btn variant="secondary" onClick={() => patchIdea(i.id, { state: "posted" })}>Approve</Btn><Btn variant="secondary" onClick={() => patchIdea(i.id, { state: i.state === "hidden" ? "posted" : "hidden" })}>{i.state === "hidden" ? "Unhide" : "Hide"}</Btn><Btn variant="secondary" onClick={() => patchIdea(i.id, { mark: "Planned" })}>Planned</Btn><Btn variant="secondary" onClick={() => patchIdea(i.id, { mark: "Added" })}>Added</Btn></div></li>)}</ul>}</section></div>)
++    <section><h2 className="t-section">Suggestions</h2>{!ideas.length ? <p className="mt-2 text-muted-foreground">None yet.</p> : <ul className="mt-2 space-y-2">{ideas.map((i) => <li key={i.id} className="border border-border p-3"><p>{i.body}</p><p className="text-[12px] text-muted-foreground">{i.state}{i.mark ? `, ${i.mark}` : ""}</p>
++      {i.idea_comments.map((c) => <p key={c.id} className="border-l-2 border-border pl-3">{c.body} <button className="underline" onClick={async () => { await adminDb?.from("idea_comments").delete().eq("id", c.id); load() }}>Delete</button></p>)}
++      <div className="mt-2 flex flex-wrap gap-2"><Btn variant="secondary" onClick={() => set(i.id, { state: "posted" })}>Approve</Btn><Btn variant="secondary" onClick={() => set(i.id, { state: "hidden" })}>Hide</Btn><Btn variant="secondary" onClick={() => set(i.id, { mark: "Planned" })}>Planned</Btn><Btn variant="secondary" onClick={() => set(i.id, { mark: "Added" })}>Added</Btn></div></li>)}</ul>}</section></div>)
+ }
+diff --git a/src/pages/Home.tsx b/src/pages/Home.tsx
+index 1faa103..ba2c559 100644
+--- a/src/pages/Home.tsx
++++ b/src/pages/Home.tsx
+@@ -4,7 +4,8 @@ import { Icon } from "../ui/icons"
+ import { getTaste, score, weights } from "../lib/taste"
+ import { TOPICS } from "../data/stickers"
+ import { CutoutCard, HeroSlides } from "../components/blocks"
+-import { getOrders, useTick } from "../lib/server"
++import { getPublicReviews, loadReviews } from "../lib/posts"
++import { useTick } from "../lib/server"
+ const order = { legendary: 0, epic: 1, rare: 2, common: 3 }
+ const CARDS = [
+   { src: "/hero/law.webp", pin: "Start", label: "01", title: "Open a pack", description: "Five or ten surprise stickers.", cta: "Open now", href: "#/packs" },
+@@ -12,7 +13,7 @@ const CARDS = [
+   { src: "/hero/ace.webp", pin: "Guide", label: "03", title: "How it works", description: "Spins, chances and ordering.", cta: "Read the FAQ", href: "#/faq" },
+ ]
+ export default function Home() {
+-  useTick(); const mine = getTaste().topics, topics = [...mine, ...TOPICS.filter((t) => !mine.includes(t))], FEATURED = [...liveStickers()].sort((a, b) => score(weights(getTaste()), b) - score(weights(getTaste()), a) || order[a.tier] - order[b.tier]).slice(0, 8), reviews = getOrders().filter((o) => o.review && !o.review.hidden).slice(0, 3)
++  useTick(); const mine = getTaste().topics, topics = [...mine, ...TOPICS.filter((t) => !mine.includes(t))], FEATURED = [...liveStickers()].sort((a, b) => score(weights(getTaste()), b) - score(weights(getTaste()), a) || order[a.tier] - order[b.tier]).slice(0, 8), reviews = getPublicReviews()
+   return (<main id="main" className="home-depth">
+     <div className="mt-6 pb-4"><div className="wrap">
+       <HeroSlides>
+@@ -26,6 +27,6 @@ export default function Home() {
+       <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{topics.map((t) => <li key={t}><a href={`#/shop?topic=${t}`} className="lift flex h-20 items-center justify-between border border-border px-4 font-semibold">{t}<Icon name="arrowRight" /></a></li>)}</ul></section>
+     <section className="mt-12" aria-label="Featured stickers"><h2 className="t-section wrap">Featured stickers</h2>
+       <ul className="car car-track mt-6">{FEATURED.map((s) => <li key={s.id} className={`car-card r-${s.tier} !w-[200px] !flex-[0_0_200px]`}><div className="pcard"><img src={s.src} alt={s.name} loading="lazy" /><span className="badge">{s.tier}</span></div></li>)}</ul></section>
+-    {reviews.length > 0 && <section className="wrap mt-12" aria-label="Reviews"><h2 className="t-section">What buyers say</h2><ul className="mt-4 grid gap-4 md:grid-cols-3">{reviews.map((o) => <li key={o.id} className="border border-border p-4"><p>{"★".repeat(o.review!.stars)}</p><p className="mt-1">{o.review!.text}</p><p className="mt-2 text-[12px] text-muted-foreground">{o.name.split(" ")[0]}</p></li>)}</ul></section>}
++    {reviews.length > 0 && <section className="wrap mt-12" aria-label="Reviews"><h2 className="t-section">What buyers say</h2><ul className="mt-4 grid gap-4 md:grid-cols-3">{reviews.map((r, n) => <li key={n} className="border border-border p-4"><p>{"★".repeat(r.stars)}</p><p className="mt-1">{r.text}</p><p className="mt-2 text-[12px] text-muted-foreground">{r.name}</p></li>)}</ul></section>}
+   </main>)
+ }
+diff --git a/src/pages/Ideas.tsx b/src/pages/Ideas.tsx
+index e238d1f..e9b1e7a 100644
+--- a/src/pages/Ideas.tsx
++++ b/src/pages/Ideas.tsx
+@@ -1,14 +1,19 @@
+-import { useState } from "react"
++import { useEffect, useState } from "react"
+ import { Btn, Page } from "../app/ui"
+-import { addIdea, commentIdea, getIdeas, isVerified, likeIdea, useTick } from "../lib/server"
++import { isVerified, useTick } from "../lib/server"
++import { commentIdea, getBoard, likeIdea, loadBoard, postIdea } from "../lib/posts"
+ const field = "h-11 w-full border border-border bg-card px-3"
+ export default function Ideas() {
+-  useTick(); const [text, setText] = useState("")
++  useTick(); const [text, setText] = useState(""), [msg, setMsg] = useState("")
++  useEffect(() => { loadBoard() }, [])
++  const act = (f: Promise<void>, ok: () => void = () => {}) => { setMsg(""); f.then(ok).catch((x) => setMsg((x as Error).message)) }
+   return (<Page title="Suggestions" lead="Tell us which stickers, topics or features you want. Like other people's ideas; we mark them Planned or Added."><div className="max-w-[640px]">
+     {!isVerified() && <p className="mb-3 text-muted-foreground">Verified numbers post straight away. Others wait for approval. <a href="#/account" className="underline">Verify your number</a></p>}
+-    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { addIdea(text.trim()); setText("") } }}><input aria-label="Your suggestion" placeholder="Your suggestion" value={text} onChange={(e) => setText(e.target.value)} className={field} /><Btn type="submit">Post</Btn></form>
+-    <ul className="mt-6 space-y-4">{getIdeas().filter((i) => i.state !== "hidden").map((i) => <li key={i.id} className="border border-border p-4"><p className="t-card">{i.text}</p>{i.state === "pending" ? <span className="text-[12px] text-muted-foreground">Waiting for approval</span> : i.mark ? <span className="bg-[var(--flame)] px-2 py-0.5 text-[12px] font-semibold text-[var(--deep)]">{i.mark}</span> : null}
+-      <button aria-pressed={i.liked} onClick={() => likeIdea(i.id)} className="ml-4 h-11 font-semibold">{i.liked ? "♥ Liked" : "♡ Like"}</button>
+-      {i.comments.map((c, n) => <p key={n} className="border-l-2 border-border pl-3">{c}</p>)}
+-      <form className="mt-2" onSubmit={(e) => { e.preventDefault(); const el = e.currentTarget.elements.namedItem("c") as HTMLInputElement; if (el.value.trim()) { commentIdea(i.id, el.value.trim()); el.value = "" } }}><input name="c" aria-label="Your thoughts" placeholder="Add your thoughts" className={field} /></form></li>)}</ul></div></Page>)
++    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim().length > 2) act(postIdea(text.trim()), () => setText("")) }}><input aria-label="Your suggestion" placeholder="Your suggestion" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} className={field} /><Btn type="submit">Post</Btn></form>
++    {msg && <p role="alert" className="mt-2 text-destructive">{msg}</p>}
++    <ul className="mt-6 space-y-4">{getBoard().map((i) => <li key={i.id} className="border border-border p-4"><p className="t-card">{i.text}</p>
++      {i.state === "pending" ? <span className="text-[12px] text-muted-foreground">Waiting for approval</span> : <>{i.mark && <span className="mr-4 bg-[var(--flame)] px-2 py-0.5 text-[12px] font-semibold text-[var(--deep)]">{i.mark}</span>}
++        <button aria-pressed={i.liked} onClick={() => act(likeIdea(i.id, !i.liked))} className="h-11 font-semibold">{i.liked ? "♥" : "♡"} {i.likes}</button>
++        {i.comments.map((c, n) => <p key={n} className="border-l-2 border-border pl-3">{c}</p>)}
++        <form className="mt-2" onSubmit={(e) => { e.preventDefault(); const el = e.currentTarget.elements.namedItem("c") as HTMLInputElement; if (el.value.trim()) act(commentIdea(i.id, el.value.trim()), () => { el.value = "" }) }}><input name="c" aria-label="Your thoughts" placeholder="Add your thoughts" maxLength={300} className={field} /></form></>}</li>)}</ul></div></Page>)
+ }
+diff --git a/src/pages/Shop.tsx b/src/pages/Shop.tsx
+index e74786b..4f9dfd0 100644
+--- a/src/pages/Shop.tsx
++++ b/src/pages/Shop.tsx
+@@ -1,6 +1,8 @@
+-import { useState } from "react"
++import { useEffect, useState } from "react"
+ import { useRoute } from "../app/router"
+ import { Btn, Page } from "../app/ui"
++import { Feed, share } from "../components/Feed"
++import { learn } from "../lib/feed"
+ import { SizeRef } from "../components/SizeRef"
+ import { TOPICS, type Sticker } from "../data/stickers"
+ import { react, reacted, shopStickers, soldOut, stockLabel } from "../lib/catalog"
+@@ -13,12 +15,15 @@ import { addSingle, cartCount, useTick } from "../lib/server"
+ const sel = "h-11 border border-border bg-card px-3"
+ export default function Shop() {
+   useTick()
+-  const [q, setQ] = useState(""), [anime, setAnime] = useState(""), [topic, setTopic] = useState(useRoute().query.get("topic") ?? ""), [hand, setHand] = useState(false), [pick, setPick] = useState<Sticker | null>(null), [z, setZ] = useState(SIZES[0]), [num, setNum] = useState(savedNumber()), [msg, setMsg] = useState("")
++  const [q, setQ] = useState(""), [anime, setAnime] = useState(""), [topic, setTopic] = useState(useRoute().query.get("topic") ?? ""), [hand, setHand] = useState(false), [pick, setPick] = useState<Sticker | null>(null), [z, setZ] = useState(SIZES[0]), [num, setNum] = useState(savedNumber()), [msg, setMsg] = useState(""), [grid, setGrid] = useState(false)
+   const taste = getTaste(), [wish, setWish] = useState(false), all = shopStickers(), w = weights(taste), animes = [...new Set(all.filter((s) => s.topic === "Anime").map((s) => s.anime))]
+   const aliases = (a: string) => [a, ...(allAnime().find((x) => x.name === a)?.alias ?? [])].map(norm)
+   const hit = (s: Sticker) => { const n = norm(q); return !n || norm(s.name).includes(n) || norm(s.topic).includes(n) || aliases(s.anime).some((x) => x.includes(n)) }
+   const list = all.filter((s) => !taste.less.includes(s.id) && (!wish || taste.wish.includes(s.id)) && (!topic || s.topic === topic) && (!anime || s.anime === anime) && (!hand || !!s.stock) && hit(s)).sort((a, b) => score(w, b) - score(w, a) || (b.hot ?? 0) - (a.hot ?? 0))
+   const act = (f: Promise<void>) => { setMsg(""); f.catch((x) => setMsg((x as Error).message)) }
++  const shared = useRoute().query.get("s")
++  // A shared link opens that sticker once the list has it.
++  useEffect(() => { const s = all.find((x) => x.id === shared); if (s) open(s) }, [shared, all.length])
+   const open = (s: Sticker) => { setMsg(""); setPick(s); setZ(SIZES.find((x) => x.label === IN_HAND[s.id]) ?? SIZES[0]) }
+   return (<Page title="Shop" lead="Buy single stickers. Pick a topic, tap a sticker, choose its size and add it to your cart.">
+     <div className="mb-3 flex gap-2 overflow-x-auto pb-1">{["", ...TOPICS].map((t) => <Btn key={t} className="shrink-0" variant={topic === t ? "primary" : "secondary"} aria-pressed={topic === t} onClick={() => { setTopic(t); setAnime("") }}>{t || "Everything"}</Btn>)}</div>
+@@ -27,21 +32,22 @@ export default function Shop() {
+       {(!topic || topic === "Anime") && <select aria-label="Anime" value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}><option value="">All anime</option>{animes.map((a) => <option key={a}>{a}</option>)}</select>}
+       <Btn variant={hand ? "primary" : "secondary"} aria-pressed={hand} onClick={() => setHand(!hand)}>Available now</Btn>
+       <Btn variant={wish ? "primary" : "secondary"} aria-pressed={wish} onClick={() => setWish(!wish)}>Wishlist</Btn>
++      <Btn variant="secondary" onClick={() => setGrid(!grid)}>{grid ? "Feed view" : "Grid view"}</Btn>
+       <a href="#/cart" className="ml-auto font-semibold text-accent underline">Cart ({cartCount()})</a>
+     </div>
+     {taste.done && Object.keys(w).length > 0 && !anime && !q && <p className="mt-3 text-[13px] text-muted-foreground">Sorted for you. <a href="#/interests" className="underline">Change your interests</a></p>}
+     {!list.length && <p className="mt-4">{hand ? "Nothing is on hand right now." : "No stickers match."}</p>}
+-    <ul className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{list.map((s) => <li key={s.id}><button className="w-full text-left" onClick={() => open(s)}>
++    {!grid ? <Feed list={list} open={open} /> : <ul className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{list.map((s) => <li key={s.id}><button className="w-full text-left" onClick={() => open(s)}>
+       <div className={`r-${s.tier} pcard !h-auto aspect-[3/4]`}><img src={s.src} alt={s.name} loading="lazy" /></div>
+-      <span className="mt-2 block font-semibold">{s.name}</span><span className="block text-[12px] text-muted-foreground">{stockLabel(s)}{s.likes ? `, ${s.likes} ${s.likes === 1 ? "like" : "likes"}` : ""}</span></button></li>)}</ul>
++      <span className="mt-2 block font-semibold">{s.name}</span><span className="block text-[12px] text-muted-foreground">{stockLabel(s)}{s.likes ? `, ${s.likes} ${s.likes === 1 ? "like" : "likes"}` : ""}</span></button></li>)}</ul>}
+     {pick && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={() => setPick(null)}>
+       <div role="dialog" aria-label={pick.name} className="max-h-[90dvh] w-full max-w-[460px] overflow-y-auto bg-background p-5 pb-8" onClick={(e) => e.stopPropagation()}>
+         <div className="flex justify-between"><b className="t-section">{pick.name}</b><button aria-label="Close" className="size-11 text-[24px]" onClick={() => setPick(null)}>×</button></div>
+-        <div className="my-2 flex flex-wrap gap-2"><Btn variant="secondary" aria-pressed={reacted(pick.id, "like")} onClick={() => act(react(pick.id, "like", !reacted(pick.id, "like")))}>{reacted(pick.id, "like") ? "Liked" : "Like"}</Btn><Btn variant="secondary" onClick={() => saveTaste({ ...taste, wish: taste.wish.includes(pick.id) ? taste.wish.filter((x) => x !== pick.id) : [...taste.wish, pick.id] })}>{taste.wish.includes(pick.id) ? "Remove from wishlist" : "Add to wishlist"}</Btn><Btn variant="secondary" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); setPick(null) }}>See less</Btn></div>
++        <div className="my-2 flex flex-wrap gap-2"><Btn variant="secondary" aria-pressed={reacted(pick.id, "like")} onClick={() => act(react(pick.id, "like", !reacted(pick.id, "like")))}>{reacted(pick.id, "like") ? "Liked" : "Like"}</Btn><Btn variant="secondary" onClick={() => saveTaste({ ...taste, wish: taste.wish.includes(pick.id) ? taste.wish.filter((x) => x !== pick.id) : [...taste.wish, pick.id] })}>{taste.wish.includes(pick.id) ? "Remove from wishlist" : "Add to wishlist"}</Btn><Btn variant="secondary" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); learn(pick, "less"); setPick(null) }}>See less</Btn><Btn variant="secondary" onClick={() => share(pick)}>Share</Btn></div>
+         {soldOut(pick) ? (reacted(pick.id, "notify") ? <p className="font-semibold">We will message you when it is back.</p> : <div className="space-y-2"><label className="block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value)} className={`${sel} mt-1 block w-full`} /></label><Btn className="w-full" onClick={() => act(react(pick.id, "notify", true, num))}>Tell me when it's back</Btn></div>) : <>
+         <SizeRef z={z} />
+         <div className="mt-3 grid grid-cols-3 gap-2">{SIZES.map((x) => <Btn key={x.label} variant={x === z ? "primary" : "secondary"} className="!px-2" onClick={() => setZ(x)}>{x.label}</Btn>)}</div>
+-        <Btn variant="flame" className="mt-4 w-full" onClick={() => { addSingle(pick.id, z.label); setPick(null) }}>Add to cart, {mk(z.price)}</Btn></>}
++        <Btn variant="flame" className="mt-4 w-full" onClick={() => { addSingle(pick.id, z.label); learn(pick, "cart"); setPick(null) }}>Add to cart, {mk(z.price)}</Btn></>}
+         {msg && <p role="alert" className="mt-2 text-destructive">{msg}</p>}</div></div>}
+   </Page>)
+ }
+diff --git a/supabase/migrations/0005_posts.sql b/supabase/migrations/0005_posts.sql
+new file mode 100644
+index 0000000..30ace51
+--- /dev/null
++++ b/supabase/migrations/0005_posts.sql
+@@ -0,0 +1,52 @@
++-- Shared suggestions and reviews, and a date on stickers for "new". Run once, after 0004.
++alter table public.stickers add column created_at timestamptz not null default now();
++create table public.ideas (id uuid primary key default gen_random_uuid(), visitor uuid not null, body text not null check (char_length(body) between 3 and 300),
++  state text not null default 'pending' check (state in ('pending','posted','hidden')), mark text check (mark in ('Planned','Added')), created_at timestamptz not null default now());
++create table public.idea_likes (idea uuid references public.ideas on delete cascade, visitor uuid, primary key (idea, visitor));
++create table public.idea_comments (id uuid primary key default gen_random_uuid(), idea uuid not null references public.ideas on delete cascade,
++  visitor uuid not null, body text not null check (char_length(body) between 1 and 300), created_at timestamptz not null default now());
++alter table public.ideas enable row level security;
++alter table public.idea_likes enable row level security;
++alter table public.idea_comments enable row level security;
++create policy "admin ideas" on public.ideas for all using (public.is_admin()) with check (public.is_admin());
++create policy "admin comments" on public.idea_comments for all using (public.is_admin()) with check (public.is_admin());
++grant select, update on public.ideas to authenticated;
++grant select, delete on public.idea_comments to authenticated;
++
++create function public.board(who uuid) returns jsonb language sql stable security definer set search_path = '' as
++$$
++  select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'text', i.body, 'state', i.state, 'mark', i.mark,
++    'likes', (select count(*) from public.idea_likes l where l.idea = i.id),
++    'liked', exists (select 1 from public.idea_likes l where l.idea = i.id and l.visitor = who),
++    'comments', (select coalesce(jsonb_agg(c.body order by c.created_at), '[]') from public.idea_comments c where c.idea = i.id))
++    order by i.created_at desc), '[]')
++  from (select * from public.ideas where state = 'posted' or (state = 'pending' and visitor = who) order by created_at desc limit 100) i
++$$;
++-- Limits: 5 an hour per phone, and 200 an hour in total so a script cannot flood the list.
++create function public.post_idea(who uuid, body text) returns void language plpgsql security definer set search_path = '' as
++$$
++begin
++  if (select count(*) from public.ideas where visitor = who and created_at > now() - interval '1 hour') >= 5
++     or (select count(*) from public.ideas where created_at > now() - interval '1 hour') >= 200 then raise exception 'Too many suggestions. Try again later.'; end if;
++  insert into public.ideas (visitor, body, state) values (who, left(trim(body), 300),
++    case when exists (select 1 from public.profiles where id = auth.uid() and verified) then 'posted' else 'pending' end);
++end $$;
++create function public.like_idea(who uuid, target uuid, is_on boolean) returns void language plpgsql security definer set search_path = '' as
++$$
++begin
++  if not is_on then delete from public.idea_likes where idea = target and visitor = who; return; end if;
++  insert into public.idea_likes select id, who from public.ideas where id = target and state = 'posted' on conflict do nothing;
++end $$;
++create function public.comment_idea(who uuid, target uuid, body text) returns void language plpgsql security definer set search_path = '' as
++$$
++begin
++  if (select count(*) from public.idea_comments where visitor = who and created_at > now() - interval '1 hour') >= 5
++     or (select count(*) from public.idea_comments where created_at > now() - interval '1 hour') >= 200 then raise exception 'Too many comments. Try again later.'; end if;
++  insert into public.idea_comments (idea, visitor, body) select id, who, left(trim(comment_idea.body), 300) from public.ideas where id = target and state = 'posted';
++end $$;
++-- Only the first name, stars and words leave the orders table.
++create function public.reviews() returns jsonb language sql stable security definer set search_path = '' as
++$$
++  select coalesce(jsonb_agg(x), '[]') from (select jsonb_build_object('name', split_part(name, ' ', 1), 'stars', (review->>'stars')::int, 'text', review->>'text') x
++    from public.orders where review is not null and not coalesce((review->>'hidden')::boolean, false) order by created_at desc limit 3) t
++$$;

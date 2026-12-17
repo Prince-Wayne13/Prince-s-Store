@@ -30,7 +30,7 @@ export async function newSticker(picture: Blob, fields: { name: string; topic: s
   if (e) throw new Error("Not saved. Try again.")
   await loadStickers()
 }
-const visitor = () => { let v = read<string>("visitor", ""); if (!v) write("visitor", (v = crypto.randomUUID())); return v }
+export const visitor = () => { let v = read<string>("visitor", ""); if (!v) write("visitor", (v = crypto.randomUUID())); return v }
 export const reacted = (id: string, kind: "like" | "notify") => read<string[]>(kind, []).includes(id)
 export async function react(id: string, kind: "like" | "notify", on: boolean, number?: string) {
   if (!db) return

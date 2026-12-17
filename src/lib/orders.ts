@@ -1,6 +1,7 @@
 import { db } from "./supabase"
 import { read, write } from "./store"
-import { loadStickers } from "./catalog"
+import { learn } from "./feed"
+import { findSticker, loadStickers } from "./catalog"
 import { afterOrder, type Order } from "./server"
 
 const need = () => { if (!db) throw new Error("Orders need the database. See SETUP.md."); return db }
@@ -31,6 +32,7 @@ export async function placeOrder(o: NewOrder, keepCart = false): Promise<Order> 
   if (!session) write("orderKeys", [key, ...guestKeys()].slice(0, 50))
   write("pending", null)
   write("orders", [data, ...read<Order[]>("orders", []).filter((x) => x.id !== data.id)])
+  o.items.singles?.forEach((x) => { const s = findSticker(x.id); if (s) learn(s, "bought") })
   afterOrder(keepCart)
   loadStickers()
   return data
