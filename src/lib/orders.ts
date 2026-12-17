@@ -3,6 +3,7 @@ import { read, write } from "./store"
 import { learn } from "./feed"
 import { findSticker, loadStickers } from "./catalog"
 import { afterOrder, type Order } from "./server"
+import { refreshPlay } from "./play"
 
 const need = () => { if (!db) throw new Error("Orders need the database. See SETUP.md."); return db }
 const fail = (e: { message: string; code?: string }) => new Error(e.code === "P0001" ? e.message : "That did not work. Check your internet and try again.")
@@ -14,9 +15,10 @@ export async function loadOrders() {
   if (!error) write("orders", data)
 }
 
+// Packs and rewards are sent as ids only. The server looks up what is in them, so the phone cannot invent a pack or a reward.
 export type Items = {
   singles?: { id: string; name: string; size: string; qty: number }[]
-  packs?: { size: number; ids: string[]; names: string[] }[]
+  packs?: { draw: string }[]
   rewards?: string[]
   custom?: { size: string; text: string; in_pack?: boolean }
 }
@@ -26,7 +28,7 @@ export async function placeOrder(o: NewOrder, keepCart = false): Promise<Order> 
   const sig = JSON.stringify(o), last = read<{ sig: string; key: string } | null>("pending", null)
   const key = last?.sig === sig ? last.key : crypto.randomUUID()
   write("pending", { sig, key })
-  const { data, error } = await need().rpc("order_with_stock", { request: key, ...o })
+  const { data, error } = await need().rpc("order_now", { request: key, ...o })
   if (error) throw fail(error)
   const { data: { session } } = await need().auth.getSession()
   if (!session) write("orderKeys", [key, ...guestKeys()].slice(0, 50))
@@ -34,7 +36,7 @@ export async function placeOrder(o: NewOrder, keepCart = false): Promise<Order> 
   write("orders", [data, ...read<Order[]>("orders", []).filter((x) => x.id !== data.id)])
   o.items.singles?.forEach((x) => { const s = findSticker(x.id); if (s) learn(s, "bought") })
   afterOrder(keepCart)
-  loadStickers()
+  loadStickers(); refreshPlay()
   return data
 }
 

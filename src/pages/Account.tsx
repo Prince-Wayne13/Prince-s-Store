@@ -2,13 +2,14 @@ import { useState, type ReactNode } from "react"
 import { Btn, Page } from "../app/ui"
 import { Rewards, Week } from "../components/Streak"
 import { toggleTheme, isDark } from "../app/Shell"
-import { consent, digits, getRewards, getVerify, getOrders, isVerified, monthCandidates, savedName, saveName, savedNumber, saveNumber, setConsent, startVerify, streakInfo, useTick, WINNER_MIN } from "../lib/server"
+import { consent, digits, getPlay, getRewards, getVerify, getOrders, isVerified, savedName, saveName, savedNumber, saveNumber, startVerify, streakInfo, useTick, WINNER_MIN } from "../lib/server"
 import { getTaste, saveTaste } from "../lib/taste"
 import { findSticker } from "../lib/catalog"
 import { mk } from "../data/sizes"
 import { STATUS_STYLE } from "./Orders"
 import { currentUser, logOut, refreshUser } from "../lib/auth"
 import { setPhone } from "../lib/orders"
+import { saveConsent } from "../lib/play"
 import { waLink } from "../lib/wa"
 import { live } from "../lib/supabase"
 const TABS = ["Overview", "Orders", "Wishlist", "Settings"] as const
@@ -17,9 +18,8 @@ const Card = ({ title, children }: { title: string; children: ReactNode }) => <s
 export default function Account() {
   useTick(); const [tab, setTab] = useState<(typeof TABS)[number]>("Overview")
   const v = getVerify(), ok = isVerified(), num = savedNumber(), name = savedName(), s = streakInfo(), orders = getOrders(), taste = getTaste(), rewards = getRewards().filter((r) => !r.used)
-  const paid = orders.filter((o) => o.status === "Paid" || o.status === "Delivered"), now = new Date()
-  const month = paid.filter((o) => { const d = new Date(o.paidAt ?? o.date); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear() }).reduce((n, o) => n + o.total, 0)
-  const hasNum = digits(num).length >= 9, waiting = v.status === "sent" && v.number === digits(num), ranked = monthCandidates().some((c) => c.number === digits(num))
+  const paid = orders.filter((o) => o.status === "Paid" || o.status === "Delivered"), month = getPlay().month.total
+  const hasNum = digits(num).length >= 9, waiting = v.status === "sent" && v.number === digits(num), ranked = getPlay().month.ranked
   const stats: [string, ReactNode][] = [["Orders", orders.length], ["Paid so far", mk(paid.reduce((n, o) => n + o.total, 0))], ...(currentUser() ? [["Day streak", s.n] as [string, ReactNode]] : []), ["Wishlist", taste.wish.length]]
   return (<Page title="Profile" lead="Your streaks, rewards, orders, wishlist and details in one place. You can order as a guest, or log in with email or Google.">
     <header className="flex flex-wrap items-center gap-4 border border-border p-4">
@@ -55,7 +55,7 @@ export default function Account() {
             }}>Verify on WhatsApp</Btn>}</Card>
         <Card title="Preferences"><Btn variant="secondary" onClick={toggleTheme}>Switch to {isDark() ? "light" : "dark"} theme</Btn>
           <p className="mt-3"><a href="#/interests" className="font-semibold text-accent underline">Change what you are into</a></p>
-          <label className="mt-3 flex gap-2"><input type="checkbox" checked={consent()} onChange={(e) => setConsent(e.target.checked)} />If I win, my first name may appear on the Winners page.</label></Card>
+          <label className="mt-3 flex gap-2"><input type="checkbox" checked={consent()} onChange={(e) => saveConsent(e.target.checked)} />If I win, my first name may appear on the Winners page.</label></Card>
         <Card title="Your data"><p className="text-muted-foreground">We keep your name, number, orders and choices to run your orders.</p>
           <Btn variant="secondary" className="mt-3" onClick={() => { if (confirm("Delete everything saved on this phone?")) { Object.keys(localStorage).filter((k) => k.startsWith("ps.")).forEach((k) => localStorage.removeItem(k)); location.hash = "/"; location.reload() } }}>Delete everything on this phone</Btn></Card></div>}
     </div></Page>)

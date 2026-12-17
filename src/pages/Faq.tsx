@@ -12,8 +12,9 @@ const QA = [
   ["What is a Legendary?", "A custom sticker, up to 4 x 6 cm, included in the pack price. Send your picture on the order page after you order."],
   ["How do I pay?", "Send your order on WhatsApp, then pay using the options shown on your order page. Unpaid orders cancel after 1 week."],
   ["How does delivery work?", `Hand over at MUBAS or KUHES, or send by CTS only. Delivery outside MUBAS and KUHES starts at ${mk(MIN_DELIVERY)}. We agree the fee on WhatsApp.`],
+  ["Do I need an account to spin?", "Yes. Spins, streaks and rewards are saved to your account, so they cannot be reset or copied. You can still order stickers as a guest."],
   ["What do streaks give?", "Paid orders within 30 days of each other: 2 orders gives 1 extra spin, 3 gives 1 free random sticker, 5 gives 1 free custom sticker."],
-  ["Can I win a prize?", `Each month the top two customers (above ${mk(WINNER_MIN)} paid) win a prize worth up to ${mk(WINNER_CAP)} at list price: stock stickers or a custom sticker.`],
+  ["Can I win a prize?", `Each month the top two account holders (above ${mk(WINNER_MIN)} paid) win a prize worth up to ${mk(WINNER_CAP)} at list price: stock stickers or a custom sticker.`],
   ["Is it only anime?", "No. There are stickers for memes, coding, engineering, finance, accounting, business, health and anime. Missing your thing? Post it in Suggestions."],
   ["Is this the final shop?", "This is a demo. Results are saved on your phone only."],
 ]

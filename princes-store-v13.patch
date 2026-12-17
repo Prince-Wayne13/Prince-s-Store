@@ -1,0 +1,989 @@
+diff --git a/README.md b/README.md
+index 43f964d..6d670d1 100644
+--- a/README.md
++++ b/README.md
+@@ -15,7 +15,7 @@ Sticker shop for every interest (anime, memes, coding, money, health and more).
+ ## What is real and what is pretend
+ - The look, pages, pack opening and flip are real.
+ - Onboarding (search, ranking, swipe deck that adapts), My anime, Account, Order page, Custom with a 2-minute voice note, and the Admin screens are built.
+-- Spins, rests, pauses, streaks, the Legendary meter, the cart, orders and admin changes are saved on the phone only. They are pretend until a real server is added.
++- Spins, rests, pauses, streaks, the Legendary meter, rewards, orders and monthly winners are decided and saved on the server (run migrations 0001 to 0006). The cart and taste are still saved on the phone.
+ - The admin passcode ("admin") sits in the page code. It is a demo gate, not security.
+ - Sticker pictures are your placeholders in `public/stickers`. Tiers (Common to Legendary) are handed out by position for now.
+ 
+diff --git a/SETUP.md b/SETUP.md
+index 9e1cea1..f27ef75 100644
+--- a/SETUP.md
++++ b/SETUP.md
+@@ -8,6 +8,7 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+    Then run `supabase/migrations/0003_orders.sql` the same way. It adds orders, payments and the private upload folder.
+    Then run `supabase/migrations/0004_stickers.sql` (stickers, stock, likes).
+    Then run `supabase/migrations/0005_posts.sql` (shared suggestions and reviews).
++   Then run `supabase/migrations/0006_rewards.sql` (spins, streaks, rewards and monthly winners kept on the server).
+ 4. **Make yourself admin.** *Authentication → Users → Add user*: your real email, a strong password, auto-confirm on. Then in *SQL Editor* run this with your email:
+    ```sql
+    insert into public.admins select id from auth.users where email = 'you@example.com';
+@@ -22,10 +23,18 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+ - [ ] In Supabase *Table Editor*, all three tables show RLS enabled.
+ 
+ ## Still to do
+-- Stickers, likes, streaks and taste still save on the phone.
++- Taste (what a person is into) still saves on the phone.
+ 
+ ## Check orders (after 0003)
+ - [ ] Order as a guest on your phone. It appears in Admin → Orders on another device.
+ - [ ] Record a part payment, then the rest. The order turns Paid on the buyer's phone.
+ - [ ] Send a custom order with a picture and voice note, and open both in Admin.
+ - [ ] Log out and log in as someone else on the same phone. The first person's orders are gone.
++
++## Check spins, rewards and winners (after 0006)
++- [ ] Log in and open Packs. Spin a pack of 5 twice. The third try says no spins are left, and the same on another phone with the same login.
++- [ ] Spin, close the page before the cards flip, open Packs again. The same pack is there (held for 24 hours).
++- [ ] Keep a pack, add it to the cart and order. In Admin → Orders the pack lists the same stickers you saw.
++- [ ] Log out. Packs asks you to log in. A guest can still order single stickers.
++- [ ] Mark two orders Paid for one account within 30 days. The streak meter shows 2, and Claim gives one extra spin. Claim again: nothing more is added.
++- [ ] Admin → Winners shows the top two account holders for the month. Pick one. If they ticked the name box in their profile, the name shows on Winners.
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index 4094414..ee03b82 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -26,10 +26,11 @@ import { loadPayMethods } from "../lib/payments"
+ import { loadReviews } from "../lib/posts"
+ import { loadStickers } from "../lib/catalog"
+ import { loadOrders } from "../lib/orders"
++import { refreshPlay } from "../lib/play"
+ import { getTaste } from "../lib/taste"
+ import { Page } from "./ui"
+ export default function App() {
+-  const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }).then(loadOrders); loadPayMethods(); loadStickers(); loadReviews() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
++  const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }).then(loadOrders).then(refreshPlay); loadPayMethods(); loadStickers(); loadReviews() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
+   useTick(); const me = currentUser(), guest = read("guest", false)
+   // First visit asks how to come in. Onboarding questions are only for new accounts.
+   useEffect(() => { if (r.path !== "/") return; if (!me && !guest) location.hash = "/start"; else if (me && !getTaste().done) location.hash = "/welcome" }, [r.path, !!me, guest])
+diff --git a/src/components/Streak.tsx b/src/components/Streak.tsx
+index 5259f49..994840c 100644
+--- a/src/components/Streak.tsx
++++ b/src/components/Streak.tsx
+@@ -1,16 +1,16 @@
+-import { claimKey, claimReward, claims, orderStreak, pity, PITY_AT, REWARD_STEPS, streakInfo } from "../lib/server"
+-import { dayNo } from "../lib/store"
++import { claimKey, claims, orderStreak, pity, PITY_AT, playDay, REWARD_STEPS, streakInfo } from "../lib/server"
++import { claimReward } from "../lib/play"
+ import { Btn } from "../app/ui"
+ // Order streak ladder with claim buttons. Used by the nav meter and the profile.
+ export function Rewards() {
+   const os = orderStreak()
+   return (<ul className="space-y-2">{REWARD_STEPS.map((r) => { const got = os.n > 0 && claims().includes(claimKey(r.at, os.start)), can = os.n >= r.at && !got
+     return <li key={r.at} className="border border-border p-3"><div className="flex items-center gap-3"><span className="flex-1"><b>{r.label}</b><br /><span className="text-[12px] text-muted-foreground">at {r.at} paid orders</span></span>
+-      {got ? <b>Claimed</b> : can ? <Btn variant="flame" onClick={() => claimReward(r.at)}>Claim</Btn> : <span className="mono text-[12px]">{r.at - os.n} to go</span>}</div>
++      {got ? <b>Claimed</b> : can ? <Btn variant="flame" onClick={() => claimReward(r.at).catch((x) => alert((x as Error).message))}>Claim</Btn> : <span className="mono text-[12px]">{r.at - os.n} to go</span>}</div>
+       <div className="mt-2 h-1.5 bg-muted"><div className="h-1.5 bg-[var(--flame)]" style={{ width: `${Math.min(100, (os.n / r.at) * 100)}%` }} /></div></li> })}</ul>)
+ }
+ export function Week() {
+-  const s = streakInfo(), today = dayNo()
++  const s = streakInfo(), today = playDay()
+   return (<ol aria-label="Last 7 days" className="grid grid-cols-7 gap-1">{Array.from({ length: 7 }, (_, i) => { const d = today - 6 + i, lit = s.n > 0 && d <= s.last && d > s.last - s.n
+     return <li key={d} aria-label={lit ? "spun" : "no spin"} className={`grid h-8 place-items-center border text-[11px] font-semibold ${lit ? "border-[var(--flame)] bg-[var(--flame)] text-[var(--deep)]" : "border-border text-muted-foreground"}`}>{"TFSSMTW"[((d % 7) + 7) % 7]}</li> })}</ol>)
+ }
+diff --git a/src/lib/auth.ts b/src/lib/auth.ts
+index 69f5208..935ffff 100644
+--- a/src/lib/auth.ts
++++ b/src/lib/auth.ts
+@@ -19,7 +19,7 @@ const say = (e: { code?: string; status?: number }) => new Error(
+ export const currentUser = (): Me | null => (db ? read<Me | null>("liveUser", null) : null)
+ export async function logOut() {
+   await db?.auth.signOut({ scope: "local" })
+-  write("liveUser", null); write("guest", false); write("orders", []); write("pending", null); write("verify", { code: "", status: "none", number: "" }); saveName(""); saveNumber("")
++  write("liveUser", null); write("play", null); write("guest", false); write("orders", []); write("pending", null); write("verify", { code: "", status: "none", number: "" }); saveName(""); saveNumber("")
+   location.hash = "/start"
+ }
+ export async function refreshUser() {
+diff --git a/src/lib/orders.ts b/src/lib/orders.ts
+index fcff3bc..ec07fb0 100644
+--- a/src/lib/orders.ts
++++ b/src/lib/orders.ts
+@@ -3,6 +3,7 @@ import { read, write } from "./store"
+ import { learn } from "./feed"
+ import { findSticker, loadStickers } from "./catalog"
+ import { afterOrder, type Order } from "./server"
++import { refreshPlay } from "./play"
+ 
+ const need = () => { if (!db) throw new Error("Orders need the database. See SETUP.md."); return db }
+ const fail = (e: { message: string; code?: string }) => new Error(e.code === "P0001" ? e.message : "That did not work. Check your internet and try again.")
+@@ -14,9 +15,10 @@ export async function loadOrders() {
+   if (!error) write("orders", data)
+ }
+ 
++// Packs and rewards are sent as ids only. The server looks up what is in them, so the phone cannot invent a pack or a reward.
+ export type Items = {
+   singles?: { id: string; name: string; size: string; qty: number }[]
+-  packs?: { size: number; ids: string[]; names: string[] }[]
++  packs?: { draw: string }[]
+   rewards?: string[]
+   custom?: { size: string; text: string; in_pack?: boolean }
+ }
+@@ -26,7 +28,7 @@ export async function placeOrder(o: NewOrder, keepCart = false): Promise<Order>
+   const sig = JSON.stringify(o), last = read<{ sig: string; key: string } | null>("pending", null)
+   const key = last?.sig === sig ? last.key : crypto.randomUUID()
+   write("pending", { sig, key })
+-  const { data, error } = await need().rpc("order_with_stock", { request: key, ...o })
++  const { data, error } = await need().rpc("order_now", { request: key, ...o })
+   if (error) throw fail(error)
+   const { data: { session } } = await need().auth.getSession()
+   if (!session) write("orderKeys", [key, ...guestKeys()].slice(0, 50))
+@@ -34,7 +36,7 @@ export async function placeOrder(o: NewOrder, keepCart = false): Promise<Order>
+   write("orders", [data, ...read<Order[]>("orders", []).filter((x) => x.id !== data.id)])
+   o.items.singles?.forEach((x) => { const s = findSticker(x.id); if (s) learn(s, "bought") })
+   afterOrder(keepCart)
+-  loadStickers()
++  loadStickers(); refreshPlay()
+   return data
+ }
+ 
+diff --git a/src/lib/play.ts b/src/lib/play.ts
+new file mode 100644
+index 0000000..c5d609e
+--- /dev/null
++++ b/src/lib/play.ts
+@@ -0,0 +1,90 @@
++import { db } from "./supabase"
++import { read, write } from "./store"
++import { customCard, type Sticker } from "../data/stickers"
++import { findSticker, loadStickers } from "./catalog"
++import { favTop3, getTaste } from "./taste"
++import { putInCart, type PackMode } from "./server"
++
++// Spins, streaks, rewards and winners. The phone only asks; the database draws, counts and checks (migration 0006).
++const need = () => { if (!db) throw new Error("This needs the database. See SETUP.md."); return db }
++const fail = (e: { message: string; code?: string }) => new Error(e.code === "P0001" ? e.message : "That did not work. Check your internet and try again.")
++
++// Loads the signed-in person's streaks, spins left, rewards and month total. Run after anything that could change them.
++export async function refreshPlay() {
++  if (!db) return
++  const { data: { session } } = await db.auth.getSession()
++  if (!session) { if (read("play", null)) write("play", null); return }
++  const { data, error } = await db.rpc("my_play")
++  if (error || !data) return
++  write("play", data); write("consent", !!data.named_ok)
++}
++
++export type Draw = { draw: string; cards: Sticker[]; size: number; pityHit: boolean }
++type Raw = { draw: string; ids: string[]; size: number; pityHit: boolean }
++async function toDraw(r: Raw): Promise<Draw> {
++  if (r.ids.some((id) => !id.startsWith("custom-") && !findSticker(id))) await loadStickers()
++  const cards = r.ids.map((id) => (id.startsWith("custom-") ? customCard(Number(id.slice(7))) : findSticker(id))).filter((c): c is Sticker => !!c)
++  return { draw: r.draw, cards, size: r.size, pityHit: r.pityHit }
++}
++
++export async function spinPack(size: 5 | 10, mode: PackMode): Promise<Draw> {
++  const fav = mode === "favourites" ? favTop3(getTaste()) : []
++  const { data, error } = await need().rpc("spin_pack", { size, mode, fav })
++  if (error) throw fail(error)
++  const d = await toDraw(data)
++  await refreshPlay()
++  return d
++}
++// A spin that was cut off (page closed, phone died) is held for 24 hours.
++export async function heldDraw(): Promise<Draw | null> {
++  if (!db) return null
++  const { data, error } = await db.rpc("held_draw")
++  return error || !data ? null : toDraw(data)
++}
++export async function keepPack(d: Draw) {
++  const { error } = await need().rpc("keep_pack", { draw: d.draw })
++  if (error) throw fail(error)
++  putInCart(d.draw, d.cards)
++  await refreshPlay()
++}
++export async function claimReward(at: number) {
++  const { error } = await need().rpc("claim_reward", { which: at })
++  if (error) throw fail(error)
++  await refreshPlay()
++}
++export async function saveConsent(v: boolean) {
++  write("consent", v)
++  if (db) await db.rpc("set_consent", { v })
++}
++
++// ---------- winners ----------
++export async function loadWinners() {
++  if (!db) return
++  const { data } = await db.rpc("public_winners")
++  if (data) write("winners", data)
++}
++export type Rank = { user: string; name: string; ends: string | null; total: number; named_ok: boolean; picked: boolean }
++export type WinnerRow = { id: string; month: string; name: string; total: number; prize: string; show: boolean; claim_by: string }
++// back: 0 is this month, 1 is last month. The month comes from the server's clock.
++export async function adminRanking(back: number): Promise<Rank[]> {
++  const { data, error } = await need().rpc("admin_ranking", { back })
++  if (error) throw fail(error)
++  return data
++}
++export async function pickWinner(back: number, user: string, prize: string) {
++  const { error } = await need().rpc("pick_winner", { back, who: user, prize })
++  if (error) throw fail(error)
++}
++export async function adminWinners(): Promise<WinnerRow[]> {
++  const { data, error } = await need().from("winners").select("id,month,name,total,prize,show,claim_by").order("month", { ascending: false }).order("created_at")
++  if (error) throw fail(error)
++  return data
++}
++export async function removeWinner(id: string) {
++  const { error } = await need().from("winners").delete().eq("id", id)
++  if (error) throw fail(error)
++}
++export async function liftPauses() {
++  const { error } = await need().rpc("admin_lift_pauses")
++  if (error) throw fail(error)
++}
+diff --git a/src/lib/server.ts b/src/lib/server.ts
+index 10a308a..79f9d39 100644
+--- a/src/lib/server.ts
++++ b/src/lib/server.ts
+@@ -1,67 +1,43 @@
+-import { customCard, LIST_PRICE, PACK_PRICE, TIERS, type Sticker, type Tier } from "../data/stickers"
+-import { findSticker, liveStickers } from "./catalog"
+-import { dateOf, dayNo, day, read, write } from "./store"
++import { LIST_PRICE, PACK_PRICE, type Sticker, type Tier } from "../data/stickers"
++import { findSticker } from "./catalog"
++import { dateOf, dayNo, read, write } from "./store"
+ import { favTop3, getTaste } from "./taste"
+ export { useTick } from "./store"
+-// DEMO ONLY: everything here runs in the browser and is saved on the phone.
+-// The real version moves these functions to the server so a buyer cannot cheat. The screens stay the same.
++// Spins, streaks, rewards and winners are decided on the server (see lib/play.ts and supabase/migrations/0006_rewards.sql).
++// The functions below only read the last copy the server sent, so the screens can stay simple.
+ export const MAX_SPINS = 2, REST_DAYS = 2, PITY_AT = 20, ROUNDS_BEFORE_PAUSE = 3, PAUSE_DAYS = 7, MIN_DELIVERY = 5000, WINNER_CAP = 3000, WINNER_MIN = 5000
+-export const CAP: Record<Tier, number> = { common: 99, rare: 2, epic: 2, legendary: 1 } // most of each tier in one pack
+ export const listValue = (cards: Sticker[]) => cards.reduce((n, c) => n + LIST_PRICE[c.tier], 0)
+ export const digits = (s: string) => s.replace(/\D/g, "")
+ 
+-// ---------- spins ----------
+-const used = (size: number) => read<number>(`spins.${size}.${day()}`, 0)
+-export const restUntil = (size: number) => read<number>(`rest.${size}`, 0)
+-export const restLeft = (size: number) => Math.max(0, restUntil(size) - dayNo())
+-export const bonusSpins = () => read<number>("bonus", 0)
+-// 3 days with spins and no order: spinning pauses for a week. A day with spins is a "round".
+-const rounds = () => { const r = read("rounds", { n: 0, last: 0 }); return r.n >= ROUNDS_BEFORE_PAUSE && dayNo() >= r.last + 1 + PAUSE_DAYS ? { n: 0, last: 0 } : r }
+-export const pausedUntil = () => { const r = rounds(); return r.n >= ROUNDS_BEFORE_PAUSE && dayNo() > r.last ? r.last + 1 + PAUSE_DAYS : 0 }
+-export const roundsSinceOrder = () => rounds().n
+-export const spinsLeft = (size: number) => (pausedUntil() ? 0 : (restLeft(size) ? 0 : Math.max(0, MAX_SPINS - used(size))) + bonusSpins())
+-export const liftPauses = () => { write("rounds", { n: 0, last: 0 }); write("rest.5", 0); write("rest.10", 0) }
+-
+-// ---------- streaks ----------
+-export const streakInfo = () => { const s = read("streak", { d: 0, n: 0, best: 0 }); return { n: dayNo() - s.d <= 1 ? s.n : 0, best: Math.max(s.best ?? 0, s.n), today: s.d === dayNo(), last: s.d } }
++// ---------- spins, streaks, rewards: the last copy the server sent ----------
++export type Reward = { id: string; text: string; used: boolean }
++export type Play = {
++  today: string; bonus: number; pity: number; paused: string | null; left5: number; left10: number; rest5: string | null; rest10: string | null
++  streak: { n: number; best: number; today: boolean; last: string | null }; orders: { n: number; start: number }
++  claimed: string[]; rewards: Reward[]; month: { total: number; ranked: boolean }; named_ok: boolean
++}
++const NONE: Play = { today: "", bonus: 0, pity: 0, paused: null, left5: 0, left10: 0, rest5: null, rest10: null, streak: { n: 0, best: 0, today: false, last: null }, orders: { n: 0, start: 0 }, claimed: [], rewards: [], month: { total: 0, ranked: false }, named_ok: false }
++export const getPlay = (): Play => read<Play | null>("play", null) ?? NONE
++// Days are counted from the server's date (Malawi time), so a changed phone clock changes nothing.
++const dn = (s: string | null) => (s ? Math.floor(Date.parse(s + "T00:00:00Z") / 86400000) : 0)
++export const playDay = () => dn(getPlay().today) || dayNo()
++const later = (s: string | null) => { const d = dn(s); return d > playDay() ? d : 0 }
++export const restUntil = (size: number) => later(size === 5 ? getPlay().rest5 : getPlay().rest10)
++export const pausedUntil = () => dn(getPlay().paused)
++export const bonusSpins = () => getPlay().bonus
++export const spinsLeft = (size: number) => (size === 5 ? getPlay().left5 : getPlay().left10)
++export const streakInfo = () => { const s = getPlay().streak; return { n: s.n, best: s.best, today: s.today, last: dn(s.last) } }
+ export const streak = () => streakInfo().n
+-export const pity = () => read<number>("pity", 0)
++export const pity = () => getPlay().pity
+ export const savedNumber = () => read<string>("number", "")
+ export const saveNumber = (n: string) => write("number", n)
+-
+-// ---------- the draw ----------
+-const pickTier = (): Tier => { let r = Math.random(); for (const t of TIERS) { if (r < t.chance) return t.tier; r -= t.chance } return "common" }
+-export type PackMode = "random" | "favourites"
+ export const favouritesReady = () => favTop3(getTaste()).length > 0
+-export function spin(size: 5 | 10, mode: PackMode = "random"): { cards: Sticker[]; pityHit: boolean } {
+-  if (used(size) < MAX_SPINS) { write(`spins.${size}.${day()}`, used(size) + 1); if (used(size) >= MAX_SPINS) write(`rest.${size}`, dayNo() + 1 + REST_DAYS) }
+-  else write("bonus", Math.max(0, bonusSpins() - 1))
+-  const r = rounds(); if (r.last !== dayNo()) write("rounds", { n: r.n + 1, last: dayNo() })
+-  const sk = read("streak", { d: 0, n: 0, best: 0 })
+-  if (sk.d !== dayNo()) { const n = (dayNo() - sk.d <= 1 ? sk.n : 0) + 1; write("streak", { d: dayNo(), n, best: Math.max(sk.best ?? 0, n) }) }
+-  const all = liveStickers(), fav = mode === "favourites" ? favTop3(getTaste()) : [], w = [0.5, 0.3, 0.2].slice(0, fav.length)
+-  const pickAnime = () => { let x = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return fav[i] } return fav[0] }
+-  const pityHit = pity() >= PITY_AT, slot = pityHit ? Math.floor(Math.random() * size) : -1, out: Sticker[] = []
+-  for (let i = 0; i < size; i++) {
+-    let t: Tier = i === slot ? "legendary" : pickTier()
+-    const count = out.filter((c) => c.tier === t).length + (t === "legendary" && slot > i ? 1 : 0)
+-    if (i !== slot && count >= CAP[t]) t = "common"
+-    if (t === "legendary") { out.push(customCard(i)); continue }
+-    let pool = all.filter((s) => s.tier === t && !out.includes(s))
+-    if (fav.length) { const a = pickAnime(), sub = pool.filter((s) => s.anime === a || s.topic === a); if (sub.length) pool = sub }
+-    if (!pool.length) pool = all.filter((s) => !out.includes(s))
+-    out.push(pool[Math.floor(Math.random() * pool.length)])
+-  }
+-  return { cards: out, pityHit }
+-}
++export type PackMode = "random" | "favourites"
+ 
+ // ---------- cart ----------
+ export type CartPack = { key: string; size: number; ids: string[] }
+ export const getCart = (): CartPack[] => read<CartPack[]>("cart", [])
+-export const addToCart = (cards: Sticker[]) => {
+-  write("cart", [...getCart(), { key: Math.random().toString(36).slice(2, 8), size: cards.length, ids: cards.map((c) => c.id) }])
+-  write("pity", cards.some((c) => c.tier === "legendary") ? 0 : pity() + 1)
+-}
++export const putInCart = (draw: string, cards: Sticker[]) => write("cart", [...getCart().filter((p) => p.key !== draw), { key: draw, size: cards.length, ids: cards.map((c) => c.id) }])
+ export const removeFromCart = (key: string) => write("cart", getCart().filter((p) => p.key !== key))
+ export type Single = { id: string; size: string; qty: number }
+ export const getSingles = () => read<Single[]>("singles", [])
+@@ -83,31 +59,16 @@ export const PLACES = [{ id: "mubas", label: "Hand over at MUBAS", cts: false },
+ export const getOrders = (): Order[] => read<Order[]>("orders", [])
+ export const getOrder = (id: string) => getOrders().find((o) => o.id === id)
+ export const afterOrder = (keepCart: boolean) => {
+-  write("rounds", { n: 0, last: 0 })
+-  // A custom-only order keeps the cart, so it must not use up cart rewards.
+-  if (!keepCart) { write("rewards", getRewards().map((r) => (r.used ? r : { ...r, used: true }))); write("cart", []); write("singles", []) }
++  // A custom-only order keeps the cart. The server marks the packs and rewards it used.
++  if (!keepCart) { write("cart", []); write("singles", []) }
+ }
+ 
+ // ---------- order streak and rewards: paid orders within 30 days of each other ----------
+ export const REWARD_STEPS = [{ at: 2, label: "1 extra spin" }, { at: 3, label: "1 free random sticker" }, { at: 5, label: "1 free custom sticker" }]
+-const DAY30 = 30 * 86400000
+-export const orderStreak = (): { n: number; start: number } => {
+-  const paid = getOrders().filter((o) => o.status === "Paid" || o.status === "Delivered").map((o) => o.paidAt ?? o.date).sort((a, b) => b - a)
+-  if (!paid.length || Date.now() - paid[0] > DAY30) return { n: 0, start: 0 }
+-  let n = 1; while (n < paid.length && paid[n - 1] - paid[n] <= DAY30) n++
+-  return { n, start: paid[n - 1] }
+-}
+-export type Reward = { id: string; text: string; used: boolean }
+-export const getRewards = () => read<Reward[]>("rewards", [])
+-export const claims = () => read<string[]>("claims", [])
++export const orderStreak = (): { n: number; start: number } => getPlay().orders
++export const getRewards = (): Reward[] => getPlay().rewards
++export const claims = () => getPlay().claimed
+ export const claimKey = (at: number, start: number) => `${at}:${start}`
+-export const claimReward = (at: number) => {
+-  const { n, start } = orderStreak(), step = REWARD_STEPS.find((s) => s.at === at)
+-  if (!step || n < at || claims().includes(claimKey(at, start))) return
+-  write("claims", [...claims(), claimKey(at, start)])
+-  if (at === 2) write("bonus", bonusSpins() + 1)
+-  else write("rewards", [...getRewards(), { id: claimKey(at, start), text: step.label.replace("1 ", "Free "), used: false }])
+-}
+ 
+ // ---------- number check by WhatsApp ----------
+ export type Verify = { code: string; status: "none" | "sent" | "verified"; number: string }
+@@ -138,18 +99,9 @@ export const getAnimeRequests = () => read<AnimeRequest[]>("animeReq", [])
+ export const requestAnime = (name: string) => { const n = name.trim(); if (n.length > 1 && !getAnimeRequests().some((r) => r.name.toLowerCase() === n.toLowerCase())) write("animeReq", [{ name: n, number: digits(savedNumber()), date: Date.now() }, ...getAnimeRequests()]) }
+ export const markRequestAdded = (name: string) => write("animeReq", getAnimeRequests().map((r) => (r.name === name ? { ...r, added: true } : r)))
+ 
+-// ---------- monthly winners: top 2 by paid total, above the minimum, tie goes to whoever got there first ----------
+-export type Candidate = { number: string; name: string; total: number; reachedAt: number }
+-export const monthCandidates = (list: Order[] = getOrders()): Candidate[] => {
+-  const now = new Date(), m = now.getFullYear() * 12 + now.getMonth(), by: Record<string, Candidate> = {}
+-  const paid = list.filter((o) => (o.status === "Paid" || o.status === "Delivered") && (() => { const d = new Date(o.paidAt ?? o.date); return d.getFullYear() * 12 + d.getMonth() === m })()).sort((a, b) => (a.paidAt ?? a.date) - (b.paidAt ?? b.date))
+-  for (const o of paid) { const k = digits(o.number), c = by[k] ?? { number: k, name: o.name, total: 0, reachedAt: 0 }; c.total += o.total; c.reachedAt = o.paidAt ?? o.date; by[k] = c }
+-  return Object.values(by).filter((c) => c.total > WINNER_MIN).sort((a, b) => b.total - a.total || a.reachedAt - b.reachedAt).slice(0, 2)
+-}
++// ---------- monthly winners: the server ranks the top 2 by paid total, above the minimum, tie goes to whoever got there first ----------
+ export type Winner = { id: string; month: string; name: string; prize: string }
+ export const getWinners = () => read<Winner[]>("winners", [])
+-export const publishWinner = (w: Omit<Winner, "id">) => write("winners", [{ ...w, id: Date.now().toString(36) }, ...getWinners()])
+-export const removeWinner = (id: string) => write("winners", getWinners().filter((w) => w.id !== id))
+-export const monthName = () => new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" })
++export const prizeText = (p: string) => `Prize: ${p}, up to MK ${WINNER_CAP.toLocaleString("en-US")} at list price`
+ 
+ export { dateOf, findSticker }
+diff --git a/src/pages/Account.tsx b/src/pages/Account.tsx
+index 8747ef2..f699c53 100644
+--- a/src/pages/Account.tsx
++++ b/src/pages/Account.tsx
+@@ -2,13 +2,14 @@ import { useState, type ReactNode } from "react"
+ import { Btn, Page } from "../app/ui"
+ import { Rewards, Week } from "../components/Streak"
+ import { toggleTheme, isDark } from "../app/Shell"
+-import { consent, digits, getRewards, getVerify, getOrders, isVerified, monthCandidates, savedName, saveName, savedNumber, saveNumber, setConsent, startVerify, streakInfo, useTick, WINNER_MIN } from "../lib/server"
++import { consent, digits, getPlay, getRewards, getVerify, getOrders, isVerified, savedName, saveName, savedNumber, saveNumber, startVerify, streakInfo, useTick, WINNER_MIN } from "../lib/server"
+ import { getTaste, saveTaste } from "../lib/taste"
+ import { findSticker } from "../lib/catalog"
+ import { mk } from "../data/sizes"
+ import { STATUS_STYLE } from "./Orders"
+ import { currentUser, logOut, refreshUser } from "../lib/auth"
+ import { setPhone } from "../lib/orders"
++import { saveConsent } from "../lib/play"
+ import { waLink } from "../lib/wa"
+ import { live } from "../lib/supabase"
+ const TABS = ["Overview", "Orders", "Wishlist", "Settings"] as const
+@@ -17,9 +18,8 @@ const Card = ({ title, children }: { title: string; children: ReactNode }) => <s
+ export default function Account() {
+   useTick(); const [tab, setTab] = useState<(typeof TABS)[number]>("Overview")
+   const v = getVerify(), ok = isVerified(), num = savedNumber(), name = savedName(), s = streakInfo(), orders = getOrders(), taste = getTaste(), rewards = getRewards().filter((r) => !r.used)
+-  const paid = orders.filter((o) => o.status === "Paid" || o.status === "Delivered"), now = new Date()
+-  const month = paid.filter((o) => { const d = new Date(o.paidAt ?? o.date); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear() }).reduce((n, o) => n + o.total, 0)
+-  const hasNum = digits(num).length >= 9, waiting = v.status === "sent" && v.number === digits(num), ranked = monthCandidates().some((c) => c.number === digits(num))
++  const paid = orders.filter((o) => o.status === "Paid" || o.status === "Delivered"), month = getPlay().month.total
++  const hasNum = digits(num).length >= 9, waiting = v.status === "sent" && v.number === digits(num), ranked = getPlay().month.ranked
+   const stats: [string, ReactNode][] = [["Orders", orders.length], ["Paid so far", mk(paid.reduce((n, o) => n + o.total, 0))], ...(currentUser() ? [["Day streak", s.n] as [string, ReactNode]] : []), ["Wishlist", taste.wish.length]]
+   return (<Page title="Profile" lead="Your streaks, rewards, orders, wishlist and details in one place. You can order as a guest, or log in with email or Google.">
+     <header className="flex flex-wrap items-center gap-4 border border-border p-4">
+@@ -55,7 +55,7 @@ export default function Account() {
+             }}>Verify on WhatsApp</Btn>}</Card>
+         <Card title="Preferences"><Btn variant="secondary" onClick={toggleTheme}>Switch to {isDark() ? "light" : "dark"} theme</Btn>
+           <p className="mt-3"><a href="#/interests" className="font-semibold text-accent underline">Change what you are into</a></p>
+-          <label className="mt-3 flex gap-2"><input type="checkbox" checked={consent()} onChange={(e) => setConsent(e.target.checked)} />If I win, my first name may appear on the Winners page.</label></Card>
++          <label className="mt-3 flex gap-2"><input type="checkbox" checked={consent()} onChange={(e) => saveConsent(e.target.checked)} />If I win, my first name may appear on the Winners page.</label></Card>
+         <Card title="Your data"><p className="text-muted-foreground">We keep your name, number, orders and choices to run your orders.</p>
+           <Btn variant="secondary" className="mt-3" onClick={() => { if (confirm("Delete everything saved on this phone?")) { Object.keys(localStorage).filter((k) => k.startsWith("ps.")).forEach((k) => localStorage.removeItem(k)); location.hash = "/"; location.reload() } }}>Delete everything on this phone</Btn></Card></div>}
+     </div></Page>)
+diff --git a/src/pages/Admin.tsx b/src/pages/Admin.tsx
+index 9bc9732..031508b 100644
+--- a/src/pages/Admin.tsx
++++ b/src/pages/Admin.tsx
+@@ -4,7 +4,8 @@ import { AdminLogin } from "../components/AdminLogin"
+ import { Btn, Page } from "../app/ui"
+ import { mk } from "../data/sizes"
+ import { allAnime, addAnimeExtra, allStickers, editSticker, loadStickers, newSticker } from "../lib/catalog"
+-import { adminVerify, getAnimeRequests, getVerify, getWinners, liftPauses, markRequestAdded, monthCandidates, monthName, publishWinner, removeWinner, WINNER_CAP, useTick } from "../lib/server"
++import { adminVerify, getAnimeRequests, getVerify, markRequestAdded, prizeText, WINNER_CAP, useTick } from "../lib/server"
++import { adminRanking, adminWinners, liftPauses, pickWinner, removeWinner, type Rank, type WinnerRow } from "../lib/play"
+ import { shrink } from "../lib/img"
+ import { AdminOrders } from "../components/AdminOrders"
+ import { adminOrders, editOrder, type AdminOrder } from "../lib/orders"
+@@ -25,7 +26,7 @@ export default function Admin() {
+     <input type="password" aria-label="Passcode" value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 flex-1 border border-border bg-card px-3" /><Btn type="submit">Enter</Btn></form></Page>)
+   return (<Page title="Admin" lead={live ? "Orders, payments, payment details and number checks are live. Stickers are live too. Suggestions too. Anime requests still save on this phone." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
+     <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); adminDb?.auth.signOut({ scope: "local" }); setOk(false) }}>Lock</Btn></div>
+-    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Payments" ? <Payments /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners orders={orders} /> : <Posts orders={orders} reload={reload} />}</div></Page>)
++    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Payments" ? <Payments /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts orders={orders} reload={reload} />}</div></Page>)
+ }
+ function Payments() {
+   const [list, setList] = useState<PayMethod[]>(getPayMethods), [msg, setMsg] = useState("")
+@@ -73,7 +74,7 @@ function Numbers() {
+   const v = getVerify()
+   return (<div className="max-w-[560px] space-y-6"><section><h2 className="t-section">Number checks</h2>
+     {live ? <LiveNumbers /> : v.status === "sent" ? <p className="mt-2">Number ending {v.number.slice(-3)} sent code <b className="mono">{v.code}</b>. <Btn className="ml-2" onClick={adminVerify}>Mark verified</Btn></p> : <p className="mt-2 text-muted-foreground">{v.status === "verified" ? `Verified: number ending ${v.number.slice(-3)}.` : "No check waiting."}</p>}</section>
+-    <section><h2 className="t-section">Spin pauses</h2><p className="mt-2 text-muted-foreground">Clears the 2-day rests and the one-week pause.</p><Btn className="mt-2" variant="secondary" onClick={liftPauses}>Lift all pauses</Btn></section></div>)
++    <section><h2 className="t-section">Spin pauses</h2><p className="mt-2 text-muted-foreground">Clears the 2-day rests and the one-week pause.</p><Btn className="mt-2" variant="secondary" onClick={() => liftPauses().then(() => alert("Done. Everyone can spin again."), (x) => alert((x as Error).message))}>Lift all pauses</Btn></section></div>)
+ }
+ function LiveNumbers() {
+   type Row = { id: string; name: string; phone: string; verify_code: string }
+@@ -92,14 +93,24 @@ function LiveNumbers() {
+     {rows?.length === 0 && <p>Nobody is waiting.</p>}
+     {rows?.map((r) => <div key={r.id} className="flex flex-wrap items-center gap-3 border border-border p-3"><span className="flex-1"><b>{r.name}</b><br />+{r.phone}, code <b className="mono">{r.verify_code}</b></span><Btn onClick={() => mark(r.id)}>Mark verified</Btn></div>)}</div>)
+ }
+-function Winners({ orders }: { orders: AdminOrder[] }) {
+-  const cand = monthCandidates(orders), won = getWinners(), [prize, setPrize] = useState<Record<string, string>>({}), [agreed, setAgreed] = useState<Record<string, boolean>>({})
+-  return (<div className="max-w-[640px] space-y-6"><section><h2 className="t-section">Top 2 for {monthName()}</h2>
+-    {!cand.length ? <p className="mt-2 text-muted-foreground">Nobody is above the minimum yet.</p> : <ul className="mt-3 space-y-3">{cand.map((c) => <li key={c.number} className="border border-border p-3"><p><b>{c.name}</b>, ends {c.number.slice(-3)}, paid {mk(c.total)}</p>
+-      <label className="mt-2 block"><span className="eyebrow">Prize (up to {mk(WINNER_CAP)} list value)</span><select value={prize[c.number] ?? "Stock stickers"} onChange={(e) => setPrize({ ...prize, [c.number]: e.target.value })} className={`${sel} mt-1 w-full`}><option>Stock stickers</option><option>One custom sticker</option></select></label>
+-      <label className="mt-2 flex gap-2"><input type="checkbox" checked={!!agreed[c.number]} onChange={(e) => setAgreed({ ...agreed, [c.number]: e.target.checked })} />Buyer agreed to appear</label>
+-      <Btn className="mt-2" disabled={!agreed[c.number]} onClick={() => publishWinner({ month: monthName(), name: c.name.split(" ")[0], prize: `Prize: ${prize[c.number] ?? "Stock stickers"}, up to ${mk(WINNER_CAP)}` })}>Show on Winners page</Btn></li>)}</ul>}</section>
+-    {won.length > 0 && <section><h2 className="t-section">On the Winners page</h2><ul className="mt-2 space-y-2">{won.map((w) => <li key={w.id} className="flex items-center gap-3 border border-border p-3"><span className="flex-1">{w.month}: {w.name}</span><Btn variant="secondary" onClick={() => removeWinner(w.id)}>Remove</Btn></li>)}</ul></section>}</div>)
++function Winners() {
++  const [back, setBack] = useState(0), [rows, setRows] = useState<Rank[] | null>(null), [won, setWon] = useState<WinnerRow[]>([]), [prize, setPrize] = useState<Record<string, string>>({}), [msg, setMsg] = useState("")
++  const load = async () => {
++    try { const [r, w] = await Promise.all([adminRanking(back), adminWinners()]); setRows(r); setWon(w); setMsg("") } catch (x) { setMsg((x as Error).message) }
++  }
++  useEffect(() => { setRows(null); load() }, [back])
++  const act = async (f: () => Promise<void>) => { try { await f(); await load() } catch (x) { setMsg((x as Error).message) } }
++  const label = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })
++  return (<div className="max-w-[640px] space-y-6"><section><div className="flex flex-wrap items-center gap-3"><h2 className="t-section mr-auto">Top 2 account holders</h2>
++      <select aria-label="Month" value={back} onChange={(e) => setBack(Number(e.target.value))} className={sel}><option value={0}>This month</option><option value={1}>Last month</option></select></div>
++    <p className="mt-1 text-muted-foreground">Worked out by the server from paid orders. Guests do not count.</p>
++    {msg && <p role="alert" className="mt-2 text-destructive">{msg}</p>}
++    {rows && !rows.length ? <p className="mt-2 text-muted-foreground">Nobody is above the minimum yet.</p> : <ul className="mt-3 space-y-3">{rows?.map((c) => <li key={c.user} className="border border-border p-3"><p><b>{c.name}</b>{c.ends ? `, number ends ${c.ends}` : ""}, paid {mk(c.total)}</p>
++      <p className="text-[13px] text-muted-foreground">{c.named_ok ? "Agreed to be named on the Winners page." : "Has not agreed to be named. The win is saved, but the name stays hidden."}</p>
++      {c.picked ? <p className="mt-2 font-semibold">Picked as winner</p> : <>
++        <label className="mt-2 block"><span className="eyebrow">Prize (up to {mk(WINNER_CAP)} list value)</span><select value={prize[c.user] ?? "Stock stickers"} onChange={(e) => setPrize({ ...prize, [c.user]: e.target.value })} className={`${sel} mt-1 w-full`}><option>Stock stickers</option><option>One custom sticker</option></select></label>
++        <Btn className="mt-2" onClick={() => act(() => pickWinner(back, c.user, prize[c.user] ?? "Stock stickers"))}>Pick as winner</Btn></>}</li>)}</ul>}</section>
++    {won.length > 0 && <section><h2 className="t-section">Winners picked</h2><ul className="mt-2 space-y-2">{won.map((w) => <li key={w.id} className="flex flex-wrap items-center gap-3 border border-border p-3"><span className="flex-1">{label(w.month)}: <b>{w.name}</b>, paid {mk(w.total)}<br /><span className="text-[13px] text-muted-foreground">{prizeText(w.prize)}. {w.show ? "Shown on the Winners page." : "Not shown (no permission)."} Claim by {fmtDate(Date.parse(w.claim_by))}.</span></span><Btn variant="secondary" onClick={() => { if (confirm("Remove this winner?")) act(() => removeWinner(w.id)) }}>Remove</Btn></li>)}</ul></section>}</div>)
+ }
+ function Posts({ orders, reload }: { orders: AdminOrder[]; reload: () => Promise<void> }) {
+   const reviews = orders.filter((o) => o.review)
+diff --git a/src/pages/Cart.tsx b/src/pages/Cart.tsx
+index 1b01a79..8ba1194 100644
+--- a/src/pages/Cart.tsx
++++ b/src/pages/Cart.tsx
+@@ -23,8 +23,8 @@ export default function Cart() {
+       saveNumber(num); saveName(name.trim())
+       const o = await placeOrder({ buyer_name: name.trim(), buyer_phone: num, place, branch: pl.cts ? branch.trim() : "", items: {
+         singles: singles.map((x) => ({ id: x.id, name: findSticker(x.id)?.name ?? x.id, size: x.size, qty: x.qty })),
+-        packs: packs.map((p) => ({ size: p.size, ids: p.ids, names: p.ids.map((i) => findSticker(i)?.name ?? "Custom sticker (Legendary)") })),
+-        rewards: rewards.map((r) => r.text), custom: hasCustom ? { size: "4 x 6", text: "", in_pack: true } : undefined } })
++        packs: packs.map((p) => ({ draw: p.key })),
++        rewards: rewards.map((r) => r.id), custom: hasCustom ? { size: "4 x 6", text: "", in_pack: true } : undefined } })
+       if (chat) chat.location.href = waLink(orderMessage(o))
+       location.hash = "/order/" + o.id
+     } catch (x) { chat?.close(); setErr((x as Error).message) }
+diff --git a/src/pages/Faq.tsx b/src/pages/Faq.tsx
+index 685f144..5cec58b 100644
+--- a/src/pages/Faq.tsx
++++ b/src/pages/Faq.tsx
+@@ -12,8 +12,9 @@ const QA = [
+   ["What is a Legendary?", "A custom sticker, up to 4 x 6 cm, included in the pack price. Send your picture on the order page after you order."],
+   ["How do I pay?", "Send your order on WhatsApp, then pay using the options shown on your order page. Unpaid orders cancel after 1 week."],
+   ["How does delivery work?", `Hand over at MUBAS or KUHES, or send by CTS only. Delivery outside MUBAS and KUHES starts at ${mk(MIN_DELIVERY)}. We agree the fee on WhatsApp.`],
++  ["Do I need an account to spin?", "Yes. Spins, streaks and rewards are saved to your account, so they cannot be reset or copied. You can still order stickers as a guest."],
+   ["What do streaks give?", "Paid orders within 30 days of each other: 2 orders gives 1 extra spin, 3 gives 1 free random sticker, 5 gives 1 free custom sticker."],
+-  ["Can I win a prize?", `Each month the top two customers (above ${mk(WINNER_MIN)} paid) win a prize worth up to ${mk(WINNER_CAP)} at list price: stock stickers or a custom sticker.`],
++  ["Can I win a prize?", `Each month the top two account holders (above ${mk(WINNER_MIN)} paid) win a prize worth up to ${mk(WINNER_CAP)} at list price: stock stickers or a custom sticker.`],
+   ["Is it only anime?", "No. There are stickers for memes, coding, engineering, finance, accounting, business, health and anime. Missing your thing? Post it in Suggestions."],
+   ["Is this the final shop?", "This is a demo. Results are saved on your phone only."],
+ ]
+diff --git a/src/pages/Packs.tsx b/src/pages/Packs.tsx
+index ee4af30..c24116b 100644
+--- a/src/pages/Packs.tsx
++++ b/src/pages/Packs.tsx
+@@ -3,28 +3,41 @@ import FlipCardJs from "../vendor/FlipCard"
+ import "../vendor/FlipCard.css"
+ import { Btn, Page } from "../app/ui"
+ import { LIST_PRICE, PACK_PRICE, PACK_SIZE, TIERS, type Sticker } from "../data/stickers"
+-import { addToCart, bonusSpins, favouritesReady, listValue, MAX_SPINS, pausedUntil, pity, PITY_AT, restUntil, saveNumber, savedNumber, sharePack, spin, spinsLeft, useTick, type PackMode, digits } from "../lib/server"
++import { bonusSpins, favouritesReady, listValue, MAX_SPINS, pausedUntil, pity, PITY_AT, restUntil, sharePack, spinsLeft, useTick, type PackMode } from "../lib/server"
++import { heldDraw, keepPack, spinPack, type Draw } from "../lib/play"
++import { currentUser } from "../lib/auth"
++import { live } from "../lib/supabase"
+ import { dateOf } from "../lib/store"
+ import { favTop3, getTaste } from "../lib/taste"
+ import { mk } from "../data/sizes"
+ const FlipCard: any = FlipCardJs
+ export default function Packs() {
+   useTick()
+-  const [size, setSize] = useState<5 | 10>(5), [mode, setMode] = useState<PackMode>("random"), [num, setNum] = useState(savedNumber()), [cards, setCards] = useState<Sticker[] | null>(null)
++  const [size, setSize] = useState<5 | 10>(5), [mode, setMode] = useState<PackMode>("random"), [cards, setCards] = useState<Sticker[] | null>(null), [draw, setDraw] = useState<Draw | null>(null), [err, setErr] = useState(""), [wait, setWait] = useState(false)
+   const [flip, setFlip] = useState<boolean[]>([]), [done, setDone] = useState(false), [flash, setFlash] = useState(false), [added, setAdded] = useState(false), [pityHit, setPityHit] = useState(false)
+   const timers = useRef<number[]>([]); const clear = () => { timers.current.forEach(clearTimeout); timers.current = [] }
+   useEffect(() => clear, [])
+-  const ok = digits(num).length >= 9, left = spinsLeft(size), busy = !!cards && !done, paused = pausedUntil(), rest = restUntil(size), fav = favouritesReady(), top3 = favTop3(getTaste())
+-  const open = () => {
+-    if (!ok || left <= 0 || busy) return
+-    clear(); saveNumber(num); const r = spin(size, fav ? mode : "random"); setCards(r.cards); setPityHit(r.pityHit); setFlip(r.cards.map(() => false)); setDone(false); setAdded(false)
++  const me = currentUser(), ok = live && !!me, left = spinsLeft(size), busy = (!!cards && !done) || wait, paused = pausedUntil(), rest = restUntil(size), fav = favouritesReady(), top3 = favTop3(getTaste())
++  // The server draws the pack and saves it before the cards flip. These timers only play the flip.
++  const show = (r: Draw, instant = false) => {
++    clear(); setDraw(r); setCards(r.cards); setPityHit(r.pityHit); setAdded(false)
++    if (instant) { setFlip(r.cards.map(() => true)); setDone(true); return }
++    setFlip(r.cards.map(() => false)); setDone(false)
+     r.cards.forEach((_, i) => { const last = i === r.cards.length - 1; timers.current.push(window.setTimeout(() => {
+       setFlip((f) => f.map((v, j) => (j === i ? true : v)))
+       if (last) { setDone(true); if (r.cards.some((c) => c.tier === "legendary")) { setFlash(true); timers.current.push(window.setTimeout(() => setFlash(false), 1400)) } }
+     }, 700 + i * 450 + (last ? 700 : 0))) })
+   }
++  const open = async () => {
++    if (!ok || left <= 0 || busy || paused) return
++    setWait(true); setErr("")
++    try { show(await spinPack(size, fav ? mode : "random")) } catch (x) { setErr((x as Error).message) }
++    setWait(false)
++  }
++  // A spin that was cut off (page closed, phone died) comes back for 24 hours.
++  useEffect(() => { if (ok) heldDraw().then((r) => { if (r) { setSize(r.size as 5 | 10); show(r, true) } }) }, [ok])
+   const legend = cards?.some((c) => c.tier === "legendary"), worth = cards ? listValue(cards) : 0
+-  const why = !ok ? "Enter your number first" : paused ? `Paused until ${dateOf(paused)}` : left <= 0 ? (rest > 0 ? `Next spins ${dateOf(rest)}` : "No spins left") : cards ? "Spin again" : "Open pack"
++  const why = !ok ? "Log in to spin" : paused ? `Paused until ${dateOf(paused)}` : left <= 0 ? (rest > 0 ? `Next spins ${dateOf(rest)}` : "No spins left") : cards ? "Spin again" : "Open pack"
+   return (<Page title="Packs" lead={`A surprise set of 5 or 10 stickers, always worth at least what you pay. You get ${MAX_SPINS} spins a day; keep the one you like.`} steps={["Choose a size, a type and enter your number.", "Spin and watch the cards flip. Spin once more if you like.", "Add the pack to your cart and order on WhatsApp."]}>
+     {flash && <div className="legend-flash" aria-hidden="true" />}
+     <div className="grid gap-8 md:grid-cols-[320px_1fr]">
+@@ -34,19 +47,20 @@ export default function Packs() {
+           <Btn variant={mode === "random" || !fav ? "primary" : "secondary"} aria-pressed={mode === "random" || !fav} onClick={() => !busy && setMode("random")}>Pure random</Btn>
+           <Btn variant={mode === "favourites" && fav ? "primary" : "secondary"} aria-pressed={mode === "favourites" && fav} disabled={!fav} onClick={() => !busy && setMode("favourites")}>My favourites</Btn></div>
+           <p className="mt-2 text-[12px] text-muted-foreground">{fav ? (mode === "favourites" ? `Weighted to your top ${top3.length}: ${top3.map((a, i) => `${a} ${["50", "30", "20"][i]}%`).join(", ")}.` : "Any topic. Your interests are ignored.") : <>Pick what you like in <a href="#/interests" className="underline">My interests</a> to unlock this.</>}</p></fieldset>
+-        <label className="block"><span className="eyebrow">Your WhatsApp number</span><input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="e.g. 0999 123 456" className="mt-1 block h-11 w-full border-0 border-b border-foreground/40 bg-transparent text-[16px] focus:border-foreground focus:outline-none" /></label>
++        {!ok && <p className="border border-border p-3">{live ? <>Spins are saved to your account. <a href="#/login" className="font-semibold underline">Log in</a> or <a href="#/signup" className="font-semibold underline">create an account</a> to spin.</> : "Spins need the database. See SETUP.md."}</p>}
+         <div><span className="eyebrow">Spins left</span><div className="mt-2 flex items-center gap-2" aria-label={`${left} spins left`}>{Array.from({ length: Math.max(MAX_SPINS, left) }, (_, i) => <span key={i} className={`size-4 rounded-full border-2 border-foreground ${i < left ? "bg-[var(--flame)]" : ""}`} />)}
+           {bonusSpins() > 0 && <span className="text-[12px] font-semibold">{bonusSpins()} bonus</span>}</div>
+           <p className="mt-1 text-[12px] text-muted-foreground">{MAX_SPINS} spins a day, then a 2-day rest.{rest > 0 && left === 0 ? ` Next spins on ${dateOf(rest)}.` : ""}{paused ? ` Spinning is paused until ${dateOf(paused)}: three spin days without an order.` : ""}</p></div>
+         <div><span className="eyebrow">Guaranteed Legendary</span><div className="mt-2 h-2 bg-muted"><div className="h-2 bg-[var(--flame)] transition-all" style={{ width: `${Math.min(100, (pity() / PITY_AT) * 100)}%` }} /></div><a href="#/faq" className="mt-1 inline-block text-[12px] underline">{pity()} of {PITY_AT} packs</a></div>
+-        <Btn variant="flame" className="w-full" disabled={!ok || left <= 0 || busy || !!paused} onClick={open}>{why}</Btn>
++        <Btn variant="flame" className="w-full" disabled={!ok || left <= 0 || busy || !!paused} onClick={open}>{wait ? "Drawing..." : why}</Btn>
++        {err && <p role="alert" className="text-destructive">{err}</p>}
+       </div>
+       <div className="min-w-0">{!cards ? <div className="grid min-h-[280px] place-items-center border border-dashed border-border"><button className="pack" onClick={open} disabled={!ok || left <= 0 || !!paused} aria-label="Open pack">Open<br />me</button></div> : <>
+         <ul className="flex flex-wrap justify-center gap-3 md:justify-start">{cards.map((c, i) => (<li key={c.id} className={`r-${c.tier}`}><FlipCard width={size === 10 ? 104 : 148} height={size === 10 ? 144 : 206} radius={4} background="transparent" flipped={flip[i]} onFlipChange={(v: boolean) => setFlip((f) => f.map((x, j) => (j === i ? v : x)))}
+           front={<div className="cover" data-hint={c.tier === "common" ? "" : c.tier}>P</div>} back={<div className="pcard">{c.src ? <img src={c.src} alt={c.name} /> : <b className="p-2 text-center">Custom sticker</b>}<span className="badge">{c.tier}<br />{PACK_SIZE[c.tier]} cm</span></div>} /></li>))}</ul>
+         {done && <div className="mt-6 border border-border bg-muted p-4"><p className="t-card">{legend ? "Legendary! That is a rare find." : "Pack opened."}{pityHit ? " This pack had your guaranteed Legendary." : ""}</p>
+           <p className="mt-1">Worth {mk(worth)} at list price. You pay {mk(PACK_PRICE[size])}.</p>
+-          <div className="mt-3 flex flex-wrap gap-2"><Btn disabled={added} onClick={() => { addToCart(cards); setAdded(true) }}>{added ? "Added to cart" : "Add to cart"}</Btn><Btn variant="secondary" onClick={() => { sharePack(cards); location.hash = "/board" }}>Share to board</Btn>{added && <a href="#/cart" className="inline-flex h-11 items-center px-3 font-semibold text-accent underline">Go to cart</a>}</div>
++          <div className="mt-3 flex flex-wrap gap-2"><Btn disabled={added || !draw} onClick={async () => { try { await keepPack(draw!); setAdded(true) } catch (x) { setErr((x as Error).message) } }}>{added ? "Added to cart" : "Add to cart"}</Btn><Btn variant="secondary" onClick={() => { sharePack(cards); location.hash = "/board" }}>Share to board</Btn>{added && <a href="#/cart" className="inline-flex h-11 items-center px-3 font-semibold text-accent underline">Go to cart</a>}</div>
+           {legend && <p className="mt-3 text-[13px]">Your Legendary is a custom sticker (up to 4 x 6 cm). After you order, send your picture on the order page.</p>}</div>}</>}
+         <section aria-label="Chances" className="mt-10"><h2 className="t-section">Your chances</h2>
+           <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[420px] text-left"><thead className="border-b border-border text-muted-foreground"><tr><th className="py-2 pr-4 font-semibold">Tier</th><th className="pr-4 font-semibold">Size</th><th className="pr-4 font-semibold">List price</th><th className="font-semibold">Chance per card</th></tr></thead>
+diff --git a/src/pages/Winners.tsx b/src/pages/Winners.tsx
+index 8601f02..21c788e 100644
+--- a/src/pages/Winners.tsx
++++ b/src/pages/Winners.tsx
+@@ -1,14 +1,16 @@
++import { useEffect } from "react"
+ import { Page } from "../app/ui"
+ import { mk } from "../data/sizes"
+-import { getWinners, WINNER_CAP, WINNER_MIN, useTick } from "../lib/server"
++import { getWinners, prizeText, WINNER_CAP, WINNER_MIN, useTick } from "../lib/server"
++import { loadWinners } from "../lib/play"
+ export default function Winners() {
+-  useTick(); const list = getWinners()
++  useTick(); const list = getWinners(); useEffect(() => { loadWinners() }, [])
+   return (<Page title="Winners" lead="Every month the two customers who paid the most win a free prize. Winners who agree to be named appear here.">
+     <section aria-label="The prize" className="deep-panel relative overflow-hidden"><div className="absolute inset-0" style={{ background: "radial-gradient(circle at 50% 0%, rgba(255,177,98,.45), transparent 60%)" }} />
+       <div className="relative px-6 py-12 text-center md:py-16"><p className="eyebrow !text-[var(--flame)]">This could be you</p>
+         <h2 className="display mt-3 !text-[clamp(32px,6vw,64px)]">You are our<br /><span className="text-[var(--flame)]">Customer of the Month</span></h2>
+         <p className="mx-auto mt-4 max-w-[46ch] text-[var(--oat)]">Thank you for being part of Prince's Store. Pick your prize: stock stickers, or one custom sticker, worth up to {mk(WINNER_CAP)} at list price.</p></div></section>
+-    <ul className="mt-8 grid gap-3 text-muted-foreground md:grid-cols-3"><li className="border border-border p-4">The two customers with the highest paid total in the month win.</li><li className="border border-border p-4">Your total must be above {mk(WINNER_MIN)}. A tie goes to whoever got there first.</li><li className="border border-border p-4">Claim within 30 days or the prize expires.</li></ul>
++    <ul className="mt-8 grid gap-3 text-muted-foreground md:grid-cols-3"><li className="border border-border p-4">The two account holders with the highest paid total in the month win.</li><li className="border border-border p-4">Your total must be above {mk(WINNER_MIN)}. A tie goes to whoever got there first.</li><li className="border border-border p-4">Claim within 30 days or the prize expires.</li></ul>
+     {!list.length ? <div className="mt-8 border border-dashed border-border p-8"><p className="t-card">No winners yet</p><p className="mt-1 text-muted-foreground">The first two will be picked at the end of the month.</p></div> :
+-      <ul className="mt-8 grid gap-3 md:grid-cols-2">{list.map((w) => <li key={w.id} className="border border-border p-4"><p className="eyebrow">{w.month}</p><p className="t-section mt-1">{w.name}</p><p className="text-muted-foreground">{w.prize}</p></li>)}</ul>}</Page>)
++      <ul className="mt-8 grid gap-3 md:grid-cols-2">{list.map((w) => <li key={w.id} className="border border-border p-4"><p className="eyebrow">{w.month}</p><p className="t-section mt-1">{w.name}</p><p className="text-muted-foreground">{prizeText(w.prize)}</p></li>)}</ul>}</Page>)
+ }
+diff --git a/supabase/migrations/0006_rewards.sql b/supabase/migrations/0006_rewards.sql
+new file mode 100644
+index 0000000..f102d60
+--- /dev/null
++++ b/supabase/migrations/0006_rewards.sql
+@@ -0,0 +1,351 @@
++-- Step 4: spins, streaks, rewards and monthly winners, kept on the server. Run once, after 0005.
++-- The phone only asks. The server draws the stickers, counts the spins, checks the rewards and ranks the winners.
++
++-- Today in Malawi, so a changed phone clock changes nothing.
++create function public.today() returns date language sql stable set search_path = '' as
++$$ select (now() at time zone 'Africa/Blantyre')::date $$;
++
++create table public.play (
++  user_id uuid primary key references auth.users on delete cascade,
++  spin_day date, spun5 int not null default 0, spun10 int not null default 0,
++  rest5 date, rest10 date,
++  rounds int not null default 0, rounds_last date,
++  bonus int not null default 0, pity int not null default 0,
++  streak int not null default 0, streak_best int not null default 0, streak_last date
++);
++-- Every pack that was drawn. Saved before the cards flip, so an interrupted spin is not lost.
++create table public.draws (
++  id uuid primary key default gen_random_uuid(),
++  user_id uuid not null references auth.users on delete cascade,
++  size int not null check (size in (5, 10)),
++  ids jsonb not null, pity_hit boolean not null default false,
++  kept boolean not null default false, ordered boolean not null default false,
++  created_at timestamptz not null default now()
++);
++create index on public.draws (user_id, created_at desc);
++create table public.rewards (
++  id uuid primary key default gen_random_uuid(),
++  user_id uuid not null references auth.users on delete cascade,
++  text text not null, used boolean not null default false, created_at timestamptz not null default now()
++);
++create table public.claims (
++  user_id uuid not null references auth.users on delete cascade, step int not null, started timestamptz not null,
++  primary key (user_id, step, started)
++);
++create table public.winners (
++  id uuid primary key default gen_random_uuid(),
++  month date not null, user_id uuid references auth.users on delete set null,
++  name text not null, total int not null, prize text not null,
++  show boolean not null default false,
++  claim_by timestamptz not null default now() + interval '30 days',
++  created_at timestamptz not null default now(),
++  unique (month, user_id)
++);
++alter table public.profiles add column named_ok boolean not null default false;
++
++alter table public.play enable row level security;
++alter table public.draws enable row level security;
++alter table public.rewards enable row level security;
++alter table public.claims enable row level security;
++alter table public.winners enable row level security;
++-- Customers never read these tables directly; they use the functions below. The admin can look and fix.
++create policy "admin reads play" on public.play for select using (public.is_admin());
++create policy "admin reads draws" on public.draws for select using (public.is_admin());
++create policy "admin reads rewards" on public.rewards for select using (public.is_admin());
++create policy "admin reads claims" on public.claims for select using (public.is_admin());
++create policy "admin reads winners" on public.winners for select using (public.is_admin());
++create policy "admin removes winners" on public.winners for delete using (public.is_admin());
++grant select on public.play, public.draws, public.rewards, public.claims, public.winners to authenticated;
++grant delete on public.winners to authenticated;
++
++-- The row that holds a person's spin counts. A new day starts the day's count again, a finished pause starts fresh.
++create function public.play_row(uid uuid) returns public.play language plpgsql security definer set search_path = '' as
++$$
++declare p public.play; t date := public.today();
++begin
++  insert into public.play (user_id) values (uid) on conflict do nothing;
++  select * into p from public.play where user_id = uid for update;
++  if p.spin_day is distinct from t then p.spun5 := 0; p.spun10 := 0; p.spin_day := t; end if;
++  if p.rounds >= 3 and t >= p.rounds_last + 8 then p.rounds := 0; p.rounds_last := null; end if;
++  return p;
++end $$;
++
++-- Paid orders within 30 days of each other, newest first. n is the length of the chain, started is its first order.
++create function public.order_chain(uid uuid, out n int, out started timestamptz) language plpgsql stable security definer set search_path = '' as
++$$
++declare prev timestamptz; t timestamptz; is_first boolean := true;
++begin
++  n := 0; started := null;
++  for t in select coalesce(o.paid_at, o.created_at) from public.orders o where o.user_id = uid and o.status in ('Paid', 'Delivered') order by 1 desc loop
++    if is_first then
++      if now() - t > interval '30 days' then return; end if;
++      is_first := false;
++    elsif prev - t > interval '30 days' then exit;
++    end if;
++    n := n + 1; started := t; prev := t;
++  end loop;
++end $$;
++
++-- The two customers who paid the most in a month, above MK 5,000. A tie goes to whoever got there first.
++create function public.month_ranking(m date) returns table (user_id uuid, name text, total int, reached timestamptz)
++language sql stable security definer set search_path = '' as
++$$
++  select o.user_id, coalesce((select p.name from public.profiles p where p.id = o.user_id), min(o.name)),
++         sum(o.total)::int, max(coalesce(o.paid_at, o.created_at))
++  from public.orders o
++  where o.user_id is not null and o.status in ('Paid', 'Delivered')
++    and (coalesce(o.paid_at, o.created_at) at time zone 'Africa/Blantyre')::date >= m
++    and (coalesce(o.paid_at, o.created_at) at time zone 'Africa/Blantyre')::date < (m + interval '1 month')::date
++  group by o.user_id having sum(o.total) > 5000
++  order by 3 desc, 4 asc limit 2
++$$;
++
++revoke execute on function public.play_row(uuid), public.order_chain(uuid), public.month_ranking(date) from public, anon, authenticated;
++
++-- Everything the screens need about the signed-in person, in one go.
++create function public.my_play() returns jsonb language plpgsql security definer set search_path = '' as
++$$
++declare
++  me uuid := auth.uid(); p public.play; t date := public.today(); m date := date_trunc('month', public.today())::date;
++  paused date; c record; month_total int;
++begin
++  if me is null then return null; end if;
++  p := public.play_row(me);
++  paused := case when p.rounds >= 3 and t > p.rounds_last then p.rounds_last + 8 end;
++  select * into c from public.order_chain(me);
++  select coalesce(sum(o.total), 0) into month_total from public.orders o
++    where o.user_id = me and o.status in ('Paid', 'Delivered')
++      and (coalesce(o.paid_at, o.created_at) at time zone 'Africa/Blantyre')::date >= m
++      and (coalesce(o.paid_at, o.created_at) at time zone 'Africa/Blantyre')::date < (m + interval '1 month')::date;
++  return jsonb_build_object(
++    'today', t, 'bonus', p.bonus, 'pity', p.pity,
++    'paused', paused,
++    'left5', case when paused is not null then 0 else (case when coalesce(p.rest5, t) > t then 0 else greatest(0, 2 - p.spun5) end) + p.bonus end,
++    'left10', case when paused is not null then 0 else (case when coalesce(p.rest10, t) > t then 0 else greatest(0, 2 - p.spun10) end) + p.bonus end,
++    'rest5', p.rest5, 'rest10', p.rest10,
++    'streak', jsonb_build_object(
++      'n', case when p.streak_last is not null and t - p.streak_last <= 1 then p.streak else 0 end,
++      'best', greatest(p.streak_best, p.streak), 'today', p.streak_last = t, 'last', p.streak_last),
++    'orders', jsonb_build_object('n', coalesce(c.n, 0), 'start', case when c.started is null then 0 else floor(extract(epoch from c.started) * 1000) end),
++    'claimed', (select coalesce(jsonb_agg(k.step || ':' || floor(extract(epoch from k.started) * 1000)::bigint), '[]') from public.claims k where k.user_id = me),
++    'rewards', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'text', r.text, 'used', false) order by r.created_at), '[]')
++                from public.rewards r where r.user_id = me and not r.used),
++    'month', jsonb_build_object('total', month_total, 'ranked', exists (select 1 from public.month_ranking(m) r where r.user_id = me)),
++    'named_ok', (select named_ok from public.profiles where id = me));
++end $$;
++
++-- The draw. Chances, limits per pack, the guaranteed Legendary and the daily rules are all decided here.
++create function public.spin_pack(size int, mode text default 'random', fav jsonb default '[]')
++returns jsonb language plpgsql security definer set search_path = '' as
++$$
++declare
++  me uuid := auth.uid(); p public.play; t date := public.today(); used int; rest date;
++  chance numeric[] := array[0.65, 0.23, 0.10, 0.02]; names text[] := array['common', 'rare', 'epic', 'legendary'];
++  caps int[] := array[99, 2, 2, 1]; weights numeric[] := array[0.5, 0.3, 0.2];
++  pityhit boolean; slot int; out_ids text[] := '{}'; out_tiers text[] := '{}';
++  i int; k int; r numeric; want text; cnt int; pool text[]; sub text[]; favs text[] := '{}'; pick_anime text; total_w numeric; pick text; got text; draw_id uuid;
++begin
++  if me is null then raise exception 'Log in to spin a pack.'; end if;
++  if size not in (5, 10) then raise exception 'Choose a pack of 5 or 10.'; end if;
++  p := public.play_row(me);
++
++  if p.rounds >= 3 and t > p.rounds_last then
++    raise exception 'Spinning is paused until %. Place an order to start again.', to_char(p.rounds_last + 8, 'DD Mon');
++  end if;
++  used := case size when 5 then p.spun5 else p.spun10 end;
++  rest := case size when 5 then p.rest5 else p.rest10 end;
++  if coalesce(rest, t) <= t and used < 2 then
++    used := used + 1;
++    if size = 5 then p.spun5 := used; if used >= 2 then p.rest5 := t + 3; end if;
++    else p.spun10 := used; if used >= 2 then p.rest10 := t + 3; end if; end if;
++  elsif p.bonus > 0 then
++    p.bonus := p.bonus - 1;
++  else
++    raise exception 'No spins left for a pack of %.', size;
++  end if;
++  if p.rounds_last is distinct from t then p.rounds := p.rounds + 1; p.rounds_last := t; end if;
++  if p.streak_last is distinct from t then
++    p.streak := case when p.streak_last is not null and t - p.streak_last <= 1 then p.streak else 0 end + 1;
++    p.streak_best := greatest(p.streak_best, p.streak); p.streak_last := t;
++  end if;
++
++  -- Favourites only steer which anime come up; the price and the worth of a pack never change.
++  if mode = 'favourites' and jsonb_typeof(fav) = 'array' then
++    select coalesce(array_agg(left(v, 60)), '{}') into favs from (select v from jsonb_array_elements_text(fav) v limit 3) q;
++  end if;
++  pityhit := p.pity >= 20;
++  slot := case when pityhit then floor(random() * size)::int else -1 end;
++
++  for i in 0 .. size - 1 loop
++    if i = slot then want := 'legendary';
++    else
++      r := random(); want := 'common';
++      for k in 1 .. 4 loop
++        if r < chance[k] then want := names[k]; exit; end if;
++        r := r - chance[k];
++      end loop;
++      select count(*) into cnt from unnest(out_tiers) x where x = want;
++      if want = 'legendary' and slot > i then cnt := cnt + 1; end if;
++      if cnt >= caps[array_position(names, want)] then want := 'common'; end if;
++    end if;
++    if want = 'legendary' then out_ids := out_ids || ('custom-' || i); out_tiers := out_tiers || 'legendary'::text; continue; end if;
++
++    select array_agg(s.id) into pool from public.stickers s
++      where s.tier = want and not s.off and not (s.source = 'ordered' and s.stock <= 0) and s.id <> all (out_ids);
++    if coalesce(array_length(favs, 1), 0) > 0 and pool is not null then
++      total_w := 0; for k in 1 .. array_length(favs, 1) loop total_w := total_w + weights[k]; end loop;
++      r := random() * total_w; pick_anime := favs[1];
++      for k in 1 .. array_length(favs, 1) loop r := r - weights[k]; if r <= 0 then pick_anime := favs[k]; exit; end if; end loop;
++      select array_agg(s.id) into sub from public.stickers s where s.id = any (pool) and (s.anime = pick_anime or s.topic = pick_anime);
++      if sub is not null then pool := sub; end if;
++    end if;
++    if pool is null then
++      select array_agg(s.id) into pool from public.stickers s
++        where not s.off and not (s.source = 'ordered' and s.stock <= 0) and s.id <> all (out_ids);
++    end if;
++    if pool is null then raise exception 'No stickers are available to spin right now.'; end if;
++    pick := pool[1 + floor(random() * array_length(pool, 1))::int];
++    select s.tier into got from public.stickers s where s.id = pick;
++    out_ids := out_ids || pick; out_tiers := out_tiers || got;
++  end loop;
++
++  -- A second spin replaces the first one that was not kept.
++  delete from public.draws where user_id = me and not kept;
++  insert into public.draws (user_id, size, ids, pity_hit) values (me, size, to_jsonb(out_ids), pityhit) returning id into draw_id;
++  update public.play set spin_day = p.spin_day, spun5 = p.spun5, spun10 = p.spun10, rest5 = p.rest5, rest10 = p.rest10,
++    rounds = p.rounds, rounds_last = p.rounds_last, bonus = p.bonus,
++    streak = p.streak, streak_best = p.streak_best, streak_last = p.streak_last where user_id = me;
++  return jsonb_build_object('draw', draw_id, 'ids', to_jsonb(out_ids), 'size', size, 'pityHit', pityhit);
++end $$;
++
++-- A spin that was cut off (page closed, phone died) can be opened again for 24 hours.
++create function public.held_draw() returns jsonb language sql stable security definer set search_path = '' as
++$$
++  select jsonb_build_object('draw', d.id, 'ids', d.ids, 'size', d.size, 'pityHit', d.pity_hit) from public.draws d
++  where d.user_id = auth.uid() and not d.kept and d.created_at > now() - interval '24 hours'
++  order by d.created_at desc limit 1
++$$;
++
++-- Keeping a pack puts it in the cart, and moves the guaranteed-Legendary counter.
++create function public.keep_pack(draw uuid) returns int language plpgsql security definer set search_path = '' as
++$$
++declare me uuid := auth.uid(); d public.draws; n int;
++begin
++  if me is null then raise exception 'Log in to keep a pack.'; end if;
++  select * into d from public.draws where id = draw and user_id = me for update;
++  if not found then raise exception 'That pack is gone. Spin again.'; end if;
++  perform public.play_row(me);
++  if not d.kept then
++    if d.created_at < now() - interval '24 hours' then raise exception 'That pack expired. Spin again.'; end if;
++    update public.draws set kept = true where id = d.id;
++    update public.play set pity = case when exists (select 1 from jsonb_array_elements_text(d.ids) v where v like 'custom-%') then 0 else pity + 1 end where user_id = me;
++  end if;
++  select pity into n from public.play where user_id = me;
++  return n;
++end $$;
++
++-- Order-streak rewards: 2 paid orders in a row gives a spin, 3 a free sticker, 5 a free custom sticker. Each can be claimed once per streak.
++create function public.claim_reward(which int) returns void language plpgsql security definer set search_path = '' as
++$$
++declare me uuid := auth.uid(); c record; rows int;
++begin
++  if me is null then raise exception 'Log in to claim rewards.'; end if;
++  if which not in (2, 3, 5) then raise exception 'There is no such reward.'; end if;
++  select * into c from public.order_chain(me);
++  if c.started is null or c.n < which then raise exception 'You have not reached that reward yet.'; end if;
++  insert into public.claims (user_id, step, started) values (me, which, c.started) on conflict do nothing;
++  get diagnostics rows = row_count;
++  if rows = 0 then return; end if;
++  if which = 2 then
++    perform public.play_row(me);
++    update public.play set bonus = bonus + 1 where user_id = me;
++  else
++    insert into public.rewards (user_id, text) values (me, case which when 3 then 'Free random sticker' else 'Free custom sticker' end);
++  end if;
++end $$;
++
++-- Placing an order. Packs and rewards are taken from the server's own records, never from what the phone says.
++create function public.order_now(request uuid, buyer_name text, buyer_phone text, place text, branch text, items jsonb)
++returns jsonb language plpgsql security definer set search_path = '' as
++$$
++declare
++  me uuid := auth.uid(); x jsonb; d public.draws; rw public.rewards; res jsonb;
++  packs jsonb := '[]'; texts jsonb := '[]'; draw_ids uuid[] := '{}'; reward_ids uuid[] := '{}'; names jsonb;
++begin
++  if exists (select 1 from public.orders where request_key = request) then
++    return public.order_with_stock(request, buyer_name, buyer_phone, place, branch, items);
++  end if;
++  if jsonb_array_length(coalesce(items->'packs', '[]')) > 20 or jsonb_array_length(coalesce(items->'rewards', '[]')) > 5 then
++    raise exception 'That order is too big.';
++  end if;
++  if me is null and (jsonb_array_length(coalesce(items->'packs', '[]')) > 0 or jsonb_array_length(coalesce(items->'rewards', '[]')) > 0) then
++    raise exception 'Log in to order packs and use rewards.';
++  end if;
++  for x in select * from jsonb_array_elements(coalesce(items->'packs', '[]')) loop
++    select * into d from public.draws where id = nullif(x->>'draw', '')::uuid and user_id = me for update;
++    if not found or not d.kept or d.ordered or d.id = any (draw_ids) then
++      raise exception 'A pack in your cart cannot be used. Remove it and spin again.';
++    end if;
++    draw_ids := draw_ids || d.id;
++    select jsonb_agg(case when v like 'custom-%' then 'Custom sticker (Legendary)' else coalesce((select s.name from public.stickers s where s.id = v), 'Sticker') end order by o)
++      into names from jsonb_array_elements_text(d.ids) with ordinality as t(v, o);
++    packs := packs || jsonb_build_object('size', d.size, 'ids', d.ids, 'names', names);
++  end loop;
++  for x in select * from jsonb_array_elements(coalesce(items->'rewards', '[]')) loop
++    select * into rw from public.rewards where id = nullif(x #>> '{}', '')::uuid and user_id = me and not used for update;
++    if not found or rw.id = any (reward_ids) then raise exception 'A reward in your cart was already used.'; end if;
++    reward_ids := reward_ids || rw.id; texts := texts || to_jsonb(rw.text);
++  end loop;
++  res := public.order_with_stock(request, buyer_name, buyer_phone, place, branch, jsonb_set(jsonb_set(items, '{packs}', packs), '{rewards}', texts));
++  update public.draws set ordered = true where id = any (draw_ids);
++  update public.rewards set used = true where id = any (reward_ids);
++  -- Any order starts the three-spin-days count again.
++  if me is not null then update public.play set rounds = 0, rounds_last = null where user_id = me; end if;
++  return res;
++end $$;
++-- The old entry point would let a phone invent its own pack, so only order_now may call it.
++revoke execute on function public.order_with_stock(uuid, text, text, text, text, jsonb) from public, anon, authenticated;
++
++-- "If I win, my first name may appear on the Winners page."
++create function public.set_consent(v boolean) returns void language sql security definer set search_path = '' as
++$$ update public.profiles set named_ok = v where id = auth.uid() $$;
++
++-- ---------- admin ----------
++-- back = 0 is this month, 1 is last month. The month comes from the server's clock.
++create function public.admin_ranking(back int default 0) returns jsonb language plpgsql security definer set search_path = '' as
++$$
++declare first_day date := date_trunc('month', public.today() - back * interval '1 month')::date;
++begin
++  if not public.is_admin() then raise exception 'not allowed' using errcode = '42501'; end if;
++  return (select coalesce(jsonb_agg(jsonb_build_object('user', r.user_id, 'name', r.name, 'ends', right(pr.phone, 3), 'total', r.total, 'named_ok', pr.named_ok,
++      'picked', exists (select 1 from public.winners w where w.month = first_day and w.user_id = r.user_id)) order by r.total desc, r.reached), '[]')
++    from public.month_ranking(first_day) r join public.profiles pr on pr.id = r.user_id);
++end $$;
++
++create function public.pick_winner(back int, who uuid, prize text) returns void language plpgsql security definer set search_path = '' as
++$$
++declare first_day date := date_trunc('month', public.today() - back * interval '1 month')::date; r record; pr public.profiles;
++begin
++  if not public.is_admin() then raise exception 'not allowed' using errcode = '42501'; end if;
++  if prize not in ('Stock stickers', 'One custom sticker') then raise exception 'Choose a prize.'; end if;
++  select * into r from public.month_ranking(first_day) x where x.user_id = who;
++  if not found then raise exception 'That customer is not in the top two for the month.'; end if;
++  select * into pr from public.profiles where id = who;
++  insert into public.winners (month, user_id, name, total, prize, show)
++  values (first_day, who, split_part(trim(r.name), ' ', 1), r.total, prize, pr.named_ok) on conflict do nothing;
++end $$;
++
++-- The Winners page: first names only, and only people who agreed.
++create function public.public_winners() returns jsonb language sql stable security definer set search_path = '' as
++$$
++  select coalesce(jsonb_agg(jsonb_build_object('id', w.id, 'month', to_char(w.month, 'FMMonth YYYY'), 'name', w.name, 'prize', w.prize) order by w.month desc, w.created_at), '[]')
++  from public.winners w where w.show
++$$;
++
++-- Lifts every rest and pause for one person, or for everybody.
++create function public.admin_lift_pauses() returns void language plpgsql security definer set search_path = '' as
++$$
++begin
++  if not public.is_admin() then raise exception 'not allowed' using errcode = '42501'; end if;
++  update public.play set rounds = 0, rounds_last = null, rest5 = null, rest10 = null where true;
++end $$;

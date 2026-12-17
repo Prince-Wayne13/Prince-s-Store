@@ -1,67 +1,43 @@
-import { customCard, LIST_PRICE, PACK_PRICE, TIERS, type Sticker, type Tier } from "../data/stickers"
-import { findSticker, liveStickers } from "./catalog"
-import { dateOf, dayNo, day, read, write } from "./store"
+import { LIST_PRICE, PACK_PRICE, type Sticker, type Tier } from "../data/stickers"
+import { findSticker } from "./catalog"
+import { dateOf, dayNo, read, write } from "./store"
 import { favTop3, getTaste } from "./taste"
 export { useTick } from "./store"
-// DEMO ONLY: everything here runs in the browser and is saved on the phone.
-// The real version moves these functions to the server so a buyer cannot cheat. The screens stay the same.
+// Spins, streaks, rewards and winners are decided on the server (see lib/play.ts and supabase/migrations/0006_rewards.sql).
+// The functions below only read the last copy the server sent, so the screens can stay simple.
 export const MAX_SPINS = 2, REST_DAYS = 2, PITY_AT = 20, ROUNDS_BEFORE_PAUSE = 3, PAUSE_DAYS = 7, MIN_DELIVERY = 5000, WINNER_CAP = 3000, WINNER_MIN = 5000
-export const CAP: Record<Tier, number> = { common: 99, rare: 2, epic: 2, legendary: 1 } // most of each tier in one pack
 export const listValue = (cards: Sticker[]) => cards.reduce((n, c) => n + LIST_PRICE[c.tier], 0)
 export const digits = (s: string) => s.replace(/\D/g, "")
 
-// ---------- spins ----------
-const used = (size: number) => read<number>(`spins.${size}.${day()}`, 0)
-export const restUntil = (size: number) => read<number>(`rest.${size}`, 0)
-export const restLeft = (size: number) => Math.max(0, restUntil(size) - dayNo())
-export const bonusSpins = () => read<number>("bonus", 0)
-// 3 days with spins and no order: spinning pauses for a week. A day with spins is a "round".
-const rounds = () => { const r = read("rounds", { n: 0, last: 0 }); return r.n >= ROUNDS_BEFORE_PAUSE && dayNo() >= r.last + 1 + PAUSE_DAYS ? { n: 0, last: 0 } : r }
-export const pausedUntil = () => { const r = rounds(); return r.n >= ROUNDS_BEFORE_PAUSE && dayNo() > r.last ? r.last + 1 + PAUSE_DAYS : 0 }
-export const roundsSinceOrder = () => rounds().n
-export const spinsLeft = (size: number) => (pausedUntil() ? 0 : (restLeft(size) ? 0 : Math.max(0, MAX_SPINS - used(size))) + bonusSpins())
-export const liftPauses = () => { write("rounds", { n: 0, last: 0 }); write("rest.5", 0); write("rest.10", 0) }
-
-// ---------- streaks ----------
-export const streakInfo = () => { const s = read("streak", { d: 0, n: 0, best: 0 }); return { n: dayNo() - s.d <= 1 ? s.n : 0, best: Math.max(s.best ?? 0, s.n), today: s.d === dayNo(), last: s.d } }
+// ---------- spins, streaks, rewards: the last copy the server sent ----------
+export type Reward = { id: string; text: string; used: boolean }
+export type Play = {
+  today: string; bonus: number; pity: number; paused: string | null; left5: number; left10: number; rest5: string | null; rest10: string | null
+  streak: { n: number; best: number; today: boolean; last: string | null }; orders: { n: number; start: number }
+  claimed: string[]; rewards: Reward[]; month: { total: number; ranked: boolean }; named_ok: boolean
+}
+const NONE: Play = { today: "", bonus: 0, pity: 0, paused: null, left5: 0, left10: 0, rest5: null, rest10: null, streak: { n: 0, best: 0, today: false, last: null }, orders: { n: 0, start: 0 }, claimed: [], rewards: [], month: { total: 0, ranked: false }, named_ok: false }
+export const getPlay = (): Play => read<Play | null>("play", null) ?? NONE
+// Days are counted from the server's date (Malawi time), so a changed phone clock changes nothing.
+const dn = (s: string | null) => (s ? Math.floor(Date.parse(s + "T00:00:00Z") / 86400000) : 0)
+export const playDay = () => dn(getPlay().today) || dayNo()
+const later = (s: string | null) => { const d = dn(s); return d > playDay() ? d : 0 }
+export const restUntil = (size: number) => later(size === 5 ? getPlay().rest5 : getPlay().rest10)
+export const pausedUntil = () => dn(getPlay().paused)
+export const bonusSpins = () => getPlay().bonus
+export const spinsLeft = (size: number) => (size === 5 ? getPlay().left5 : getPlay().left10)
+export const streakInfo = () => { const s = getPlay().streak; return { n: s.n, best: s.best, today: s.today, last: dn(s.last) } }
 export const streak = () => streakInfo().n
-export const pity = () => read<number>("pity", 0)
+export const pity = () => getPlay().pity
 export const savedNumber = () => read<string>("number", "")
 export const saveNumber = (n: string) => write("number", n)
-
-// ---------- the draw ----------
-const pickTier = (): Tier => { let r = Math.random(); for (const t of TIERS) { if (r < t.chance) return t.tier; r -= t.chance } return "common" }
-export type PackMode = "random" | "favourites"
 export const favouritesReady = () => favTop3(getTaste()).length > 0
-export function spin(size: 5 | 10, mode: PackMode = "random"): { cards: Sticker[]; pityHit: boolean } {
-  if (used(size) < MAX_SPINS) { write(`spins.${size}.${day()}`, used(size) + 1); if (used(size) >= MAX_SPINS) write(`rest.${size}`, dayNo() + 1 + REST_DAYS) }
-  else write("bonus", Math.max(0, bonusSpins() - 1))
-  const r = rounds(); if (r.last !== dayNo()) write("rounds", { n: r.n + 1, last: dayNo() })
-  const sk = read("streak", { d: 0, n: 0, best: 0 })
-  if (sk.d !== dayNo()) { const n = (dayNo() - sk.d <= 1 ? sk.n : 0) + 1; write("streak", { d: dayNo(), n, best: Math.max(sk.best ?? 0, n) }) }
-  const all = liveStickers(), fav = mode === "favourites" ? favTop3(getTaste()) : [], w = [0.5, 0.3, 0.2].slice(0, fav.length)
-  const pickAnime = () => { let x = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return fav[i] } return fav[0] }
-  const pityHit = pity() >= PITY_AT, slot = pityHit ? Math.floor(Math.random() * size) : -1, out: Sticker[] = []
-  for (let i = 0; i < size; i++) {
-    let t: Tier = i === slot ? "legendary" : pickTier()
-    const count = out.filter((c) => c.tier === t).length + (t === "legendary" && slot > i ? 1 : 0)
-    if (i !== slot && count >= CAP[t]) t = "common"
-    if (t === "legendary") { out.push(customCard(i)); continue }
-    let pool = all.filter((s) => s.tier === t && !out.includes(s))
-    if (fav.length) { const a = pickAnime(), sub = pool.filter((s) => s.anime === a || s.topic === a); if (sub.length) pool = sub }
-    if (!pool.length) pool = all.filter((s) => !out.includes(s))
-    out.push(pool[Math.floor(Math.random() * pool.length)])
-  }
-  return { cards: out, pityHit }
-}
+export type PackMode = "random" | "favourites"
 
 // ---------- cart ----------
 export type CartPack = { key: string; size: number; ids: string[] }
 export const getCart = (): CartPack[] => read<CartPack[]>("cart", [])
-export const addToCart = (cards: Sticker[]) => {
-  write("cart", [...getCart(), { key: Math.random().toString(36).slice(2, 8), size: cards.length, ids: cards.map((c) => c.id) }])
-  write("pity", cards.some((c) => c.tier === "legendary") ? 0 : pity() + 1)
-}
+export const putInCart = (draw: string, cards: Sticker[]) => write("cart", [...getCart().filter((p) => p.key !== draw), { key: draw, size: cards.length, ids: cards.map((c) => c.id) }])
 export const removeFromCart = (key: string) => write("cart", getCart().filter((p) => p.key !== key))
 export type Single = { id: string; size: string; qty: number }
 export const getSingles = () => read<Single[]>("singles", [])
@@ -83,31 +59,16 @@ export const PLACES = [{ id: "mubas", label: "Hand over at MUBAS", cts: false },
 export const getOrders = (): Order[] => read<Order[]>("orders", [])
 export const getOrder = (id: string) => getOrders().find((o) => o.id === id)
 export const afterOrder = (keepCart: boolean) => {
-  write("rounds", { n: 0, last: 0 })
-  // A custom-only order keeps the cart, so it must not use up cart rewards.
-  if (!keepCart) { write("rewards", getRewards().map((r) => (r.used ? r : { ...r, used: true }))); write("cart", []); write("singles", []) }
+  // A custom-only order keeps the cart. The server marks the packs and rewards it used.
+  if (!keepCart) { write("cart", []); write("singles", []) }
 }
 
 // ---------- order streak and rewards: paid orders within 30 days of each other ----------
 export const REWARD_STEPS = [{ at: 2, label: "1 extra spin" }, { at: 3, label: "1 free random sticker" }, { at: 5, label: "1 free custom sticker" }]
-const DAY30 = 30 * 86400000
-export const orderStreak = (): { n: number; start: number } => {
-  const paid = getOrders().filter((o) => o.status === "Paid" || o.status === "Delivered").map((o) => o.paidAt ?? o.date).sort((a, b) => b - a)
-  if (!paid.length || Date.now() - paid[0] > DAY30) return { n: 0, start: 0 }
-  let n = 1; while (n < paid.length && paid[n - 1] - paid[n] <= DAY30) n++
-  return { n, start: paid[n - 1] }
-}
-export type Reward = { id: string; text: string; used: boolean }
-export const getRewards = () => read<Reward[]>("rewards", [])
-export const claims = () => read<string[]>("claims", [])
+export const orderStreak = (): { n: number; start: number } => getPlay().orders
+export const getRewards = (): Reward[] => getPlay().rewards
+export const claims = () => getPlay().claimed
 export const claimKey = (at: number, start: number) => `${at}:${start}`
-export const claimReward = (at: number) => {
-  const { n, start } = orderStreak(), step = REWARD_STEPS.find((s) => s.at === at)
-  if (!step || n < at || claims().includes(claimKey(at, start))) return
-  write("claims", [...claims(), claimKey(at, start)])
-  if (at === 2) write("bonus", bonusSpins() + 1)
-  else write("rewards", [...getRewards(), { id: claimKey(at, start), text: step.label.replace("1 ", "Free "), used: false }])
-}
 
 // ---------- number check by WhatsApp ----------
 export type Verify = { code: string; status: "none" | "sent" | "verified"; number: string }
@@ -138,18 +99,9 @@ export const getAnimeRequests = () => read<AnimeRequest[]>("animeReq", [])
 export const requestAnime = (name: string) => { const n = name.trim(); if (n.length > 1 && !getAnimeRequests().some((r) => r.name.toLowerCase() === n.toLowerCase())) write("animeReq", [{ name: n, number: digits(savedNumber()), date: Date.now() }, ...getAnimeRequests()]) }
 export const markRequestAdded = (name: string) => write("animeReq", getAnimeRequests().map((r) => (r.name === name ? { ...r, added: true } : r)))
 
-// ---------- monthly winners: top 2 by paid total, above the minimum, tie goes to whoever got there first ----------
-export type Candidate = { number: string; name: string; total: number; reachedAt: number }
-export const monthCandidates = (list: Order[] = getOrders()): Candidate[] => {
-  const now = new Date(), m = now.getFullYear() * 12 + now.getMonth(), by: Record<string, Candidate> = {}
-  const paid = list.filter((o) => (o.status === "Paid" || o.status === "Delivered") && (() => { const d = new Date(o.paidAt ?? o.date); return d.getFullYear() * 12 + d.getMonth() === m })()).sort((a, b) => (a.paidAt ?? a.date) - (b.paidAt ?? b.date))
-  for (const o of paid) { const k = digits(o.number), c = by[k] ?? { number: k, name: o.name, total: 0, reachedAt: 0 }; c.total += o.total; c.reachedAt = o.paidAt ?? o.date; by[k] = c }
-  return Object.values(by).filter((c) => c.total > WINNER_MIN).sort((a, b) => b.total - a.total || a.reachedAt - b.reachedAt).slice(0, 2)
-}
+// ---------- monthly winners: the server ranks the top 2 by paid total, above the minimum, tie goes to whoever got there first ----------
 export type Winner = { id: string; month: string; name: string; prize: string }
 export const getWinners = () => read<Winner[]>("winners", [])
-export const publishWinner = (w: Omit<Winner, "id">) => write("winners", [{ ...w, id: Date.now().toString(36) }, ...getWinners()])
-export const removeWinner = (id: string) => write("winners", getWinners().filter((w) => w.id !== id))
-export const monthName = () => new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" })
+export const prizeText = (p: string) => `Prize: ${p}, up to MK ${WINNER_CAP.toLocaleString("en-US")} at list price`
 
 export { dateOf, findSticker }

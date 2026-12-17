@@ -8,6 +8,7 @@ Until you do this the site stays in test mode (everything saved on one phone). A
    Then run `supabase/migrations/0003_orders.sql` the same way. It adds orders, payments and the private upload folder.
    Then run `supabase/migrations/0004_stickers.sql` (stickers, stock, likes).
    Then run `supabase/migrations/0005_posts.sql` (shared suggestions and reviews).
+   Then run `supabase/migrations/0006_rewards.sql` (spins, streaks, rewards and monthly winners kept on the server).
 4. **Make yourself admin.** *Authentication → Users → Add user*: your real email, a strong password, auto-confirm on. Then in *SQL Editor* run this with your email:
    ```sql
    insert into public.admins select id from auth.users where email = 'you@example.com';
@@ -22,10 +23,18 @@ Until you do this the site stays in test mode (everything saved on one phone). A
 - [ ] In Supabase *Table Editor*, all three tables show RLS enabled.
 
 ## Still to do
-- Stickers, likes, streaks and taste still save on the phone.
+- Taste (what a person is into) still saves on the phone.
 
 ## Check orders (after 0003)
 - [ ] Order as a guest on your phone. It appears in Admin → Orders on another device.
 - [ ] Record a part payment, then the rest. The order turns Paid on the buyer's phone.
 - [ ] Send a custom order with a picture and voice note, and open both in Admin.
 - [ ] Log out and log in as someone else on the same phone. The first person's orders are gone.
+
+## Check spins, rewards and winners (after 0006)
+- [ ] Log in and open Packs. Spin a pack of 5 twice. The third try says no spins are left, and the same on another phone with the same login.
+- [ ] Spin, close the page before the cards flip, open Packs again. The same pack is there (held for 24 hours).
+- [ ] Keep a pack, add it to the cart and order. In Admin → Orders the pack lists the same stickers you saw.
+- [ ] Log out. Packs asks you to log in. A guest can still order single stickers.
+- [ ] Mark two orders Paid for one account within 30 days. The streak meter shows 2, and Claim gives one extra spin. Claim again: nothing more is added.
+- [ ] Admin → Winners shows the top two account holders for the month. Pick one. If they ticked the name box in their profile, the name shows on Winners.

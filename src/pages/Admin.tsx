@@ -4,7 +4,8 @@ import { AdminLogin } from "../components/AdminLogin"
 import { Btn, Page } from "../app/ui"
 import { mk } from "../data/sizes"
 import { allAnime, addAnimeExtra, allStickers, editSticker, loadStickers, newSticker } from "../lib/catalog"
-import { adminVerify, getAnimeRequests, getVerify, getWinners, liftPauses, markRequestAdded, monthCandidates, monthName, publishWinner, removeWinner, WINNER_CAP, useTick } from "../lib/server"
+import { adminVerify, getAnimeRequests, getVerify, markRequestAdded, prizeText, WINNER_CAP, useTick } from "../lib/server"
+import { adminRanking, adminWinners, liftPauses, pickWinner, removeWinner, type Rank, type WinnerRow } from "../lib/play"
 import { shrink } from "../lib/img"
 import { AdminOrders } from "../components/AdminOrders"
 import { adminOrders, editOrder, type AdminOrder } from "../lib/orders"
@@ -25,7 +26,7 @@ export default function Admin() {
     <input type="password" aria-label="Passcode" value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 flex-1 border border-border bg-card px-3" /><Btn type="submit">Enter</Btn></form></Page>)
   return (<Page title="Admin" lead={live ? "Orders, payments, payment details and number checks are live. Stickers are live too. Suggestions too. Anime requests still save on this phone." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
     <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); adminDb?.auth.signOut({ scope: "local" }); setOk(false) }}>Lock</Btn></div>
-    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Payments" ? <Payments /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners orders={orders} /> : <Posts orders={orders} reload={reload} />}</div></Page>)
+    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Payments" ? <Payments /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts orders={orders} reload={reload} />}</div></Page>)
 }
 function Payments() {
   const [list, setList] = useState<PayMethod[]>(getPayMethods), [msg, setMsg] = useState("")
@@ -73,7 +74,7 @@ function Numbers() {
   const v = getVerify()
   return (<div className="max-w-[560px] space-y-6"><section><h2 className="t-section">Number checks</h2>
     {live ? <LiveNumbers /> : v.status === "sent" ? <p className="mt-2">Number ending {v.number.slice(-3)} sent code <b className="mono">{v.code}</b>. <Btn className="ml-2" onClick={adminVerify}>Mark verified</Btn></p> : <p className="mt-2 text-muted-foreground">{v.status === "verified" ? `Verified: number ending ${v.number.slice(-3)}.` : "No check waiting."}</p>}</section>
-    <section><h2 className="t-section">Spin pauses</h2><p className="mt-2 text-muted-foreground">Clears the 2-day rests and the one-week pause.</p><Btn className="mt-2" variant="secondary" onClick={liftPauses}>Lift all pauses</Btn></section></div>)
+    <section><h2 className="t-section">Spin pauses</h2><p className="mt-2 text-muted-foreground">Clears the 2-day rests and the one-week pause.</p><Btn className="mt-2" variant="secondary" onClick={() => liftPauses().then(() => alert("Done. Everyone can spin again."), (x) => alert((x as Error).message))}>Lift all pauses</Btn></section></div>)
 }
 function LiveNumbers() {
   type Row = { id: string; name: string; phone: string; verify_code: string }
@@ -92,14 +93,24 @@ function LiveNumbers() {
     {rows?.length === 0 && <p>Nobody is waiting.</p>}
     {rows?.map((r) => <div key={r.id} className="flex flex-wrap items-center gap-3 border border-border p-3"><span className="flex-1"><b>{r.name}</b><br />+{r.phone}, code <b className="mono">{r.verify_code}</b></span><Btn onClick={() => mark(r.id)}>Mark verified</Btn></div>)}</div>)
 }
-function Winners({ orders }: { orders: AdminOrder[] }) {
-  const cand = monthCandidates(orders), won = getWinners(), [prize, setPrize] = useState<Record<string, string>>({}), [agreed, setAgreed] = useState<Record<string, boolean>>({})
-  return (<div className="max-w-[640px] space-y-6"><section><h2 className="t-section">Top 2 for {monthName()}</h2>
-    {!cand.length ? <p className="mt-2 text-muted-foreground">Nobody is above the minimum yet.</p> : <ul className="mt-3 space-y-3">{cand.map((c) => <li key={c.number} className="border border-border p-3"><p><b>{c.name}</b>, ends {c.number.slice(-3)}, paid {mk(c.total)}</p>
-      <label className="mt-2 block"><span className="eyebrow">Prize (up to {mk(WINNER_CAP)} list value)</span><select value={prize[c.number] ?? "Stock stickers"} onChange={(e) => setPrize({ ...prize, [c.number]: e.target.value })} className={`${sel} mt-1 w-full`}><option>Stock stickers</option><option>One custom sticker</option></select></label>
-      <label className="mt-2 flex gap-2"><input type="checkbox" checked={!!agreed[c.number]} onChange={(e) => setAgreed({ ...agreed, [c.number]: e.target.checked })} />Buyer agreed to appear</label>
-      <Btn className="mt-2" disabled={!agreed[c.number]} onClick={() => publishWinner({ month: monthName(), name: c.name.split(" ")[0], prize: `Prize: ${prize[c.number] ?? "Stock stickers"}, up to ${mk(WINNER_CAP)}` })}>Show on Winners page</Btn></li>)}</ul>}</section>
-    {won.length > 0 && <section><h2 className="t-section">On the Winners page</h2><ul className="mt-2 space-y-2">{won.map((w) => <li key={w.id} className="flex items-center gap-3 border border-border p-3"><span className="flex-1">{w.month}: {w.name}</span><Btn variant="secondary" onClick={() => removeWinner(w.id)}>Remove</Btn></li>)}</ul></section>}</div>)
+function Winners() {
+  const [back, setBack] = useState(0), [rows, setRows] = useState<Rank[] | null>(null), [won, setWon] = useState<WinnerRow[]>([]), [prize, setPrize] = useState<Record<string, string>>({}), [msg, setMsg] = useState("")
+  const load = async () => {
+    try { const [r, w] = await Promise.all([adminRanking(back), adminWinners()]); setRows(r); setWon(w); setMsg("") } catch (x) { setMsg((x as Error).message) }
+  }
+  useEffect(() => { setRows(null); load() }, [back])
+  const act = async (f: () => Promise<void>) => { try { await f(); await load() } catch (x) { setMsg((x as Error).message) } }
+  const label = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })
+  return (<div className="max-w-[640px] space-y-6"><section><div className="flex flex-wrap items-center gap-3"><h2 className="t-section mr-auto">Top 2 account holders</h2>
+      <select aria-label="Month" value={back} onChange={(e) => setBack(Number(e.target.value))} className={sel}><option value={0}>This month</option><option value={1}>Last month</option></select></div>
+    <p className="mt-1 text-muted-foreground">Worked out by the server from paid orders. Guests do not count.</p>
+    {msg && <p role="alert" className="mt-2 text-destructive">{msg}</p>}
+    {rows && !rows.length ? <p className="mt-2 text-muted-foreground">Nobody is above the minimum yet.</p> : <ul className="mt-3 space-y-3">{rows?.map((c) => <li key={c.user} className="border border-border p-3"><p><b>{c.name}</b>{c.ends ? `, number ends ${c.ends}` : ""}, paid {mk(c.total)}</p>
+      <p className="text-[13px] text-muted-foreground">{c.named_ok ? "Agreed to be named on the Winners page." : "Has not agreed to be named. The win is saved, but the name stays hidden."}</p>
+      {c.picked ? <p className="mt-2 font-semibold">Picked as winner</p> : <>
+        <label className="mt-2 block"><span className="eyebrow">Prize (up to {mk(WINNER_CAP)} list value)</span><select value={prize[c.user] ?? "Stock stickers"} onChange={(e) => setPrize({ ...prize, [c.user]: e.target.value })} className={`${sel} mt-1 w-full`}><option>Stock stickers</option><option>One custom sticker</option></select></label>
+        <Btn className="mt-2" onClick={() => act(() => pickWinner(back, c.user, prize[c.user] ?? "Stock stickers"))}>Pick as winner</Btn></>}</li>)}</ul>}</section>
+    {won.length > 0 && <section><h2 className="t-section">Winners picked</h2><ul className="mt-2 space-y-2">{won.map((w) => <li key={w.id} className="flex flex-wrap items-center gap-3 border border-border p-3"><span className="flex-1">{label(w.month)}: <b>{w.name}</b>, paid {mk(w.total)}<br /><span className="text-[13px] text-muted-foreground">{prizeText(w.prize)}. {w.show ? "Shown on the Winners page." : "Not shown (no permission)."} Claim by {fmtDate(Date.parse(w.claim_by))}.</span></span><Btn variant="secondary" onClick={() => { if (confirm("Remove this winner?")) act(() => removeWinner(w.id)) }}>Remove</Btn></li>)}</ul></section>}</div>)
 }
 function Posts({ orders, reload }: { orders: AdminOrder[]; reload: () => Promise<void> }) {
   const reviews = orders.filter((o) => o.review)

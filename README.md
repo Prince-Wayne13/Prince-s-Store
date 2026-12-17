@@ -15,7 +15,7 @@ Sticker shop for every interest (anime, memes, coding, money, health and more). 
 ## What is real and what is pretend
 - The look, pages, pack opening and flip are real.
 - Onboarding (search, ranking, swipe deck that adapts), My anime, Account, Order page, Custom with a 2-minute voice note, and the Admin screens are built.
-- Spins, rests, pauses, streaks, the Legendary meter, the cart, orders and admin changes are saved on the phone only. They are pretend until a real server is added.
+- Spins, rests, pauses, streaks, the Legendary meter, rewards, orders and monthly winners are decided and saved on the server (run migrations 0001 to 0006). The cart and taste are still saved on the phone.
 - The admin passcode ("admin") sits in the page code. It is a demo gate, not security.
 - Sticker pictures are your placeholders in `public/stickers`. Tiers (Common to Legendary) are handed out by position for now.
 

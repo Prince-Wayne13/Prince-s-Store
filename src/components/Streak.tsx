@@ -1,16 +1,16 @@
-import { claimKey, claimReward, claims, orderStreak, pity, PITY_AT, REWARD_STEPS, streakInfo } from "../lib/server"
-import { dayNo } from "../lib/store"
+import { claimKey, claims, orderStreak, pity, PITY_AT, playDay, REWARD_STEPS, streakInfo } from "../lib/server"
+import { claimReward } from "../lib/play"
 import { Btn } from "../app/ui"
 // Order streak ladder with claim buttons. Used by the nav meter and the profile.
 export function Rewards() {
   const os = orderStreak()
   return (<ul className="space-y-2">{REWARD_STEPS.map((r) => { const got = os.n > 0 && claims().includes(claimKey(r.at, os.start)), can = os.n >= r.at && !got
     return <li key={r.at} className="border border-border p-3"><div className="flex items-center gap-3"><span className="flex-1"><b>{r.label}</b><br /><span className="text-[12px] text-muted-foreground">at {r.at} paid orders</span></span>
-      {got ? <b>Claimed</b> : can ? <Btn variant="flame" onClick={() => claimReward(r.at)}>Claim</Btn> : <span className="mono text-[12px]">{r.at - os.n} to go</span>}</div>
+      {got ? <b>Claimed</b> : can ? <Btn variant="flame" onClick={() => claimReward(r.at).catch((x) => alert((x as Error).message))}>Claim</Btn> : <span className="mono text-[12px]">{r.at - os.n} to go</span>}</div>
       <div className="mt-2 h-1.5 bg-muted"><div className="h-1.5 bg-[var(--flame)]" style={{ width: `${Math.min(100, (os.n / r.at) * 100)}%` }} /></div></li> })}</ul>)
 }
 export function Week() {
-  const s = streakInfo(), today = dayNo()
+  const s = streakInfo(), today = playDay()
   return (<ol aria-label="Last 7 days" className="grid grid-cols-7 gap-1">{Array.from({ length: 7 }, (_, i) => { const d = today - 6 + i, lit = s.n > 0 && d <= s.last && d > s.last - s.n
     return <li key={d} aria-label={lit ? "spun" : "no spin"} className={`grid h-8 place-items-center border text-[11px] font-semibold ${lit ? "border-[var(--flame)] bg-[var(--flame)] text-[var(--deep)]" : "border-border text-muted-foreground"}`}>{"TFSSMTW"[((d % 7) + 7) % 7]}</li> })}</ol>)
 }
