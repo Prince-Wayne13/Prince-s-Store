@@ -1,0 +1,206 @@
+diff --git a/SETUP.md b/SETUP.md
+index f27ef75..bca823f 100644
+--- a/SETUP.md
++++ b/SETUP.md
+@@ -9,6 +9,7 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+    Then run `supabase/migrations/0004_stickers.sql` (stickers, stock, likes).
+    Then run `supabase/migrations/0005_posts.sql` (shared suggestions and reviews).
+    Then run `supabase/migrations/0006_rewards.sql` (spins, streaks, rewards and monthly winners kept on the server).
++   Then run `supabase/migrations/0007_money.sql` (expenses and the money screen in Admin).
+ 4. **Make yourself admin.** *Authentication → Users → Add user*: your real email, a strong password, auto-confirm on. Then in *SQL Editor* run this with your email:
+    ```sql
+    insert into public.admins select id from auth.users where email = 'you@example.com';
+@@ -38,3 +39,8 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+ - [ ] Log out. Packs asks you to log in. A guest can still order single stickers.
+ - [ ] Mark two orders Paid for one account within 30 days. The streak meter shows 2, and Claim gives one extra spin. Claim again: nothing more is added.
+ - [ ] Admin → Winners shows the top two account holders for the month. Pick one. If they ticked the name box in their profile, the name shows on Winners.
++
++## Check money (after 0007)
++- [ ] Admin → Money shows Today, This month and All time. Received matches the payments you recorded.
++- [ ] Add an expense. Spending and Left over change, and Remove takes it away.
++- [ ] Download cash book gives a file that opens in a spreadsheet, with a running balance.
+diff --git a/src/components/AdminMoney.tsx b/src/components/AdminMoney.tsx
+new file mode 100644
+index 0000000..bbdc5b9
+--- /dev/null
++++ b/src/components/AdminMoney.tsx
+@@ -0,0 +1,49 @@
++import { useEffect, useState, type FormEvent } from "react"
++import { Btn } from "../app/ui"
++import { mk } from "../data/sizes"
++import { fmtDate } from "../lib/cx"
++import { addExpense, cashBook, CATEGORIES, expenses, removeExpense, summary, type Expense, type Period, type Summary } from "../lib/money"
++
++const box = "h-11 border border-border bg-card px-3"
++const PERIODS: [Period, string][] = [["day", "Today"], ["month", "This month"], ["all", "All time"]]
++const Stat = ({ k, v, note }: { k: string; v: string; note?: string }) => <div className="border border-border p-4"><dt className="eyebrow">{k}</dt><dd className="mt-1 text-[22px] font-semibold">{v}</dd>{note && <p className="text-[12px] text-muted-foreground">{note}</p>}</div>
++
++export function AdminMoney() {
++  const [period, setPeriod] = useState<Period>("month"), [s, setS] = useState<Summary | null>(null), [list, setList] = useState<Expense[]>([]), [msg, setMsg] = useState("")
++  const [cat, setCat] = useState<string>(CATEGORIES[0]), [amount, setAmount] = useState(""), [note, setNote] = useState("")
++  const load = async () => { try { const [a, b] = await Promise.all([summary(period), expenses()]); setS(a); setList(b); setMsg("") } catch (x) { setMsg((x as Error).message) } }
++  useEffect(() => { setS(null); load() }, [period])
++  const act = async (f: () => Promise<unknown>) => { try { await f(); await load() } catch (x) { setMsg((x as Error).message) } }
++  const add = (e: FormEvent) => {
++    e.preventDefault(); const n = Math.round(Number(amount))
++    if (!(n > 0)) return setMsg("Enter the amount spent.")
++    act(async () => { await addExpense(cat, n, note); setAmount(""); setNote("") })
++  }
++  const download = () => act(async () => {
++    const url = URL.createObjectURL(new Blob([await cashBook()], { type: "text/csv" })), a = document.createElement("a")
++    a.href = url; a.download = "cash-book.csv"; a.click(); URL.revokeObjectURL(url)
++  })
++  const spent = s?.spent.reduce((n, x) => n + x.total, 0) ?? 0, net = (s?.received ?? 0) - (s?.refunded ?? 0) - spent
++  const live = s?.orders.filter((o) => o.status !== "Cancelled") ?? []
++  return (<div className="max-w-[760px] space-y-8">
++    <div className="flex flex-wrap items-center gap-2"><div role="tablist" className="flex gap-2">{PERIODS.map(([p, l]) => <Btn key={p} role="tab" aria-selected={period === p} variant={period === p ? "primary" : "secondary"} onClick={() => setPeriod(p)}>{l}</Btn>)}</div>
++      <Btn variant="secondary" className="ml-auto" onClick={download}>Download cash book (CSV)</Btn></div>
++    {msg && <p role="alert" className="text-destructive">{msg}</p>}
++    {!s ? <p>Loading...</p> : <>
++      <section><h2 className="t-section">Cash book</h2><p className="text-muted-foreground">Money actually received and paid out. Delivery fees are inside what you received, and are not sales.</p>
++        <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4"><Stat k="Received" v={mk(s.received)} /><Stat k="Refunded" v={mk(s.refunded)} /><Stat k="Spent" v={mk(spent)} /><Stat k="Left over" v={mk(net)} note="Received less refunds and spending" /></dl></section>
++      <section><h2 className="t-section">Sales</h2><p className="text-muted-foreground">Orders made in this period, not counting delivery fees.</p>
++        {!s.orders.length ? <p className="mt-2">No orders yet.</p> : <ul className="mt-3 grid gap-3 md:grid-cols-2">{s.orders.map((o) => <li key={o.status} className="flex items-center gap-3 border border-border p-3"><b className="flex-1">{o.status}</b><span>{o.n} {o.n === 1 ? "order" : "orders"}</span><b>{mk(o.total)}</b></li>)}</ul>}
++        {live.length > 0 && <p className="mt-2 text-muted-foreground">Delivery fees to pass on to CTS: {mk(s.delivery_fees)}.</p>}</section>
++      <section><h2 className="t-section">Deliveries</h2><p className="text-muted-foreground">Where orders go, cancelled ones left out.</p>
++        {!s.places.length ? <p className="mt-2">Nothing yet.</p> : <ul className="mt-3 space-y-2">{s.places.map((p, i) => <li key={i} className="flex gap-3 border border-border p-3"><span className="flex-1">{p.place}{p.branch ? `, ${p.branch}` : ""}</span><b>{p.n}</b></li>)}</ul>}</section>
++      <section><h2 className="t-section">Spending</h2>
++        {s.spent.length > 0 && <ul className="mt-2 grid gap-2 md:grid-cols-2">{s.spent.map((x) => <li key={x.category} className="flex gap-3 border border-border p-3"><span className="flex-1">{x.category}</span><b>{mk(x.total)}</b></li>)}</ul>}</section></>}
++    <section><h2 className="t-section">Add something you spent</h2>
++      <form onSubmit={add} className="mt-3 flex flex-wrap gap-2"><select aria-label="Category" value={cat} onChange={(e) => setCat(e.target.value)} className={box}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
++        <input aria-label="Amount in kwacha" inputMode="numeric" placeholder="Amount (MK)" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${box} w-36`} />
++        <input aria-label="Note" placeholder="What for (optional)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} className={`${box} min-w-[200px] flex-1`} /><Btn type="submit">Add</Btn></form>
++      {list.length > 0 && <ul className="mt-4 space-y-2">{list.slice(0, 30).map((x) => <li key={x.id} className="flex flex-wrap items-center gap-3 border border-border p-3"><span className="flex-1">{fmtDate(x.spent_on)}: {x.category}{x.note ? `, ${x.note}` : ""}</span><b>{mk(x.amount)}</b>
++        <Btn variant="secondary" onClick={() => { if (confirm("Remove this entry?")) act(() => removeExpense(x.id)) }}>Remove</Btn></li>)}</ul>}</section>
++  </div>)
++}
+diff --git a/src/lib/money.ts b/src/lib/money.ts
+new file mode 100644
+index 0000000..50168d9
+--- /dev/null
++++ b/src/lib/money.ts
+@@ -0,0 +1,49 @@
++import { adminDb } from "./supabase"
++
++// Admin only. The database refuses all of this without the authenticator code.
++const need = () => { if (!adminDb) throw new Error("This needs the database. See SETUP.md."); return adminDb }
++const fail = (e: { message: string; code?: string }) => new Error(e.code === "P0001" ? e.message : "That did not work. Check your internet, or log in to admin again.")
++
++export const CATEGORIES = ["Paper and ink", "Delivery", "Packaging", "Marketing", "Tools", "Other"] as const
++export type Period = "day" | "month" | "all"
++export type Summary = {
++  from: string; delivery_fees: number; received: number; refunded: number
++  orders: { status: string; n: number; total: number }[]; places: { place: string; branch: string; n: number }[]; spent: { category: string; total: number }[]
++}
++export type Expense = { id: string; spent_on: string; category: string; amount: number; note: string }
++
++export async function summary(period: Period): Promise<Summary> {
++  const { data, error } = await need().rpc("money_summary", { period })
++  if (error) throw fail(error)
++  return data
++}
++export async function expenses(): Promise<Expense[]> {
++  const { data, error } = await need().from("expenses").select("id,spent_on,category,amount,note").order("spent_on", { ascending: false }).order("created_at", { ascending: false }).limit(500)
++  if (error) throw fail(error)
++  return data
++}
++export async function addExpense(category: string, amount: number, note: string) {
++  const { error } = await need().from("expenses").insert({ category, amount, note: note.trim().slice(0, 200) })
++  if (error) throw fail(error)
++}
++export async function removeExpense(id: string) {
++  const { error } = await need().from("expenses").delete().eq("id", id)
++  if (error) throw fail(error)
++}
++
++// The cash book: money actually received and paid out, oldest first, with a running balance.
++export async function cashBook(): Promise<string> {
++  const db = need()
++  const [p, e] = await Promise.all([
++    db.from("payments").select("created_at,amount,method,reference,order_id").order("created_at"),
++    db.from("expenses").select("spent_on,category,amount,note,created_at").order("created_at"),
++  ])
++  if (p.error || e.error) throw fail((p.error ?? e.error)!)
++  const rows = [
++    ...p.data.map((x) => ({ at: x.created_at as string, what: `${x.amount < 0 ? "Refund" : "Payment"} ${x.order_id}, ${x.method}${x.reference ? ", ref " + x.reference : ""}`, amount: x.amount as number })),
++    ...e.data.map((x) => ({ at: x.created_at as string, what: `${x.category}${x.note ? ": " + x.note : ""}`, amount: -(x.amount as number) })),
++  ].sort((a, b) => a.at.localeCompare(b.at))
++  let bal = 0
++  const q = (s: string) => `"${s.replace(/"/g, '""')}"`
++  return ["Date,What,In or out (MK),Balance (MK)", ...rows.map((r) => { bal += r.amount; return [r.at.slice(0, 10), q(r.what), r.amount, bal].join(",") })].join("\n")
++}
+diff --git a/src/pages/Admin.tsx b/src/pages/Admin.tsx
+index 031508b..7d3db30 100644
+--- a/src/pages/Admin.tsx
++++ b/src/pages/Admin.tsx
+@@ -8,13 +8,14 @@ import { adminVerify, getAnimeRequests, getVerify, markRequestAdded, prizeText,
+ import { adminRanking, adminWinners, liftPauses, pickWinner, removeWinner, type Rank, type WinnerRow } from "../lib/play"
+ import { shrink } from "../lib/img"
+ import { AdminOrders } from "../components/AdminOrders"
++import { AdminMoney } from "../components/AdminMoney"
+ import { adminOrders, editOrder, type AdminOrder } from "../lib/orders"
+ import { getPayMethods, savePayMethods, type PayMethod } from "../lib/payments"
+ import { cx, fmtDate } from "../lib/cx"
+ import { TOPICS, type Tier } from "../data/stickers"
+ // DEMO GATE: this passcode sits in the page code, so it is not security. The backend replaces it with a real login.
+ const PASS = "admin"
+-const TABS = ["Orders", "Payments", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
++const TABS = ["Orders", "Payments", "Money", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
+ const sel = "h-11 border border-border bg-card px-2"
+ export default function Admin() {
+   useTick(); const [ok, setOk] = useState(() => !live && sessionStorage.getItem("ps.admin") === "1"), [pw, setPw] = useState(""), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
+@@ -26,7 +27,7 @@ export default function Admin() {
+     <input type="password" aria-label="Passcode" value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 flex-1 border border-border bg-card px-3" /><Btn type="submit">Enter</Btn></form></Page>)
+   return (<Page title="Admin" lead={live ? "Orders, payments, payment details and number checks are live. Stickers are live too. Suggestions too. Anime requests still save on this phone." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
+     <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); adminDb?.auth.signOut({ scope: "local" }); setOk(false) }}>Lock</Btn></div>
+-    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Payments" ? <Payments /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts orders={orders} reload={reload} />}</div></Page>)
++    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Payments" ? <Payments /> : tab === "Money" ? (live ? <AdminMoney /> : <p>Money needs the database. See SETUP.md.</p>) : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts orders={orders} reload={reload} />}</div></Page>)
+ }
+ function Payments() {
+   const [list, setList] = useState<PayMethod[]>(getPayMethods), [msg, setMsg] = useState("")
+diff --git a/supabase/migrations/0007_money.sql b/supabase/migrations/0007_money.sql
+new file mode 100644
+index 0000000..020a5d0
+--- /dev/null
++++ b/supabase/migrations/0007_money.sql
+@@ -0,0 +1,40 @@
++-- Step 5a: expenses, a money summary and the cash book. Run once, after 0006. Everything here is admin only.
++create table public.expenses (
++  id uuid primary key default gen_random_uuid(),
++  spent_on date not null default public.today(),
++  category text not null check (category in ('Paper and ink', 'Delivery', 'Packaging', 'Marketing', 'Tools', 'Other')),
++  amount int not null check (amount > 0),
++  note text not null default '' check (char_length(note) <= 200),
++  created_at timestamptz not null default now()
++);
++alter table public.expenses enable row level security;
++create policy "admin reads expenses" on public.expenses for select using (public.is_admin());
++create policy "admin adds expenses" on public.expenses for insert with check (public.is_admin());
++create policy "admin removes expenses" on public.expenses for delete using (public.is_admin());
++grant select, insert, delete on public.expenses to authenticated;
++
++-- period: 'day', 'month' or 'all'. Days are Malawi days. Sales are counted by the day the order was made.
++create function public.money_summary(period text default 'month') returns jsonb language plpgsql security definer set search_path = '' as
++$$
++declare t date := public.today(); a date; b date := public.today() + 1;
++begin
++  if not public.is_admin() then raise exception 'not allowed' using errcode = '42501'; end if;
++  if period not in ('day', 'month', 'all') then raise exception 'Choose day, month or all.'; end if;
++  a := case period when 'day' then t when 'month' then date_trunc('month', t)::date else date '2000-01-01' end;
++  return jsonb_build_object(
++    'from', a,
++    'orders', (select coalesce(jsonb_agg(jsonb_build_object('status', q.status, 'n', q.n, 'total', q.total)), '[]') from (
++      select o.status, count(*) n, sum(o.total)::int total from public.orders o
++      where (o.created_at at time zone 'Africa/Blantyre')::date >= a and (o.created_at at time zone 'Africa/Blantyre')::date < b group by o.status) q),
++    'places', (select coalesce(jsonb_agg(jsonb_build_object('place', q.place, 'branch', q.branch, 'n', q.n) order by q.n desc), '[]') from (
++      select o.place, coalesce(o.branch, '') branch, count(*) n from public.orders o
++      where o.status <> 'Cancelled' and (o.created_at at time zone 'Africa/Blantyre')::date >= a and (o.created_at at time zone 'Africa/Blantyre')::date < b group by 1, 2) q),
++    'delivery_fees', (select coalesce(sum(o.delivery_fee), 0) from public.orders o
++      where o.status <> 'Cancelled' and (o.created_at at time zone 'Africa/Blantyre')::date >= a and (o.created_at at time zone 'Africa/Blantyre')::date < b),
++    'received', (select coalesce(sum(p.amount) filter (where p.amount > 0), 0) from public.payments p
++      where (p.created_at at time zone 'Africa/Blantyre')::date >= a and (p.created_at at time zone 'Africa/Blantyre')::date < b),
++    'refunded', (select coalesce(-sum(p.amount) filter (where p.amount < 0), 0) from public.payments p
++      where (p.created_at at time zone 'Africa/Blantyre')::date >= a and (p.created_at at time zone 'Africa/Blantyre')::date < b),
++    'spent', (select coalesce(jsonb_agg(jsonb_build_object('category', q.category, 'total', q.total) order by q.total desc), '[]') from (
++      select e.category, sum(e.amount)::int total from public.expenses e where e.spent_on >= a and e.spent_on < b group by 1) q));
++end $$;

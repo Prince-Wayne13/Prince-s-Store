@@ -9,6 +9,7 @@ Until you do this the site stays in test mode (everything saved on one phone). A
    Then run `supabase/migrations/0004_stickers.sql` (stickers, stock, likes).
    Then run `supabase/migrations/0005_posts.sql` (shared suggestions and reviews).
    Then run `supabase/migrations/0006_rewards.sql` (spins, streaks, rewards and monthly winners kept on the server).
+   Then run `supabase/migrations/0007_money.sql` (expenses and the money screen in Admin).
 4. **Make yourself admin.** *Authentication → Users → Add user*: your real email, a strong password, auto-confirm on. Then in *SQL Editor* run this with your email:
    ```sql
    insert into public.admins select id from auth.users where email = 'you@example.com';
@@ -38,3 +39,8 @@ Until you do this the site stays in test mode (everything saved on one phone). A
 - [ ] Log out. Packs asks you to log in. A guest can still order single stickers.
 - [ ] Mark two orders Paid for one account within 30 days. The streak meter shows 2, and Claim gives one extra spin. Claim again: nothing more is added.
 - [ ] Admin → Winners shows the top two account holders for the month. Pick one. If they ticked the name box in their profile, the name shows on Winners.
+
+## Check money (after 0007)
+- [ ] Admin → Money shows Today, This month and All time. Received matches the payments you recorded.
+- [ ] Add an expense. Spending and Left over change, and Remove takes it away.
+- [ ] Download cash book gives a file that opens in a spreadsheet, with a running balance.
