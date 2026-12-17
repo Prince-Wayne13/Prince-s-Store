@@ -7,5 +7,5 @@ export function CursorGrid() {
     addEventListener("pointermove", mv); addEventListener("pointerdown", mv)
     return () => { removeEventListener("pointermove", mv); removeEventListener("pointerdown", mv); cancelAnimationFrame(raf) }
   }, [])
-  return <div aria-hidden="true" className="cgrid"><div className="cgrid-base" /><div className="cgrid-glow" /><div className="cgrid-hi" /></div>
+  return <div aria-hidden="true" className="cgrid"><div className="cgrid-wash" /><div className="cgrid-base" /><div className="cgrid-glow" /><div className="cgrid-hi" /></div>
 }

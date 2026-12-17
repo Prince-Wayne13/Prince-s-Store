@@ -3,18 +3,18 @@
 /* ---------- Semantic tokens (shadcn names). Source of truth: deliverables/02-token-sheet.md ---------- */
 :root {
   --background: #EEE9DF;      /* page */
-  --foreground: #1B2632;      /* text */
+  --foreground: #0F1822;      /* text, 15:1 on paper */
   --card: #F5F2EB;            /* paper */
-  --card-foreground: #1B2632;
+  --card-foreground: #0F1822;
   --muted: #E3DDD0;           /* surface 2 */
-  --muted-foreground: #4A5666;
+  --muted-foreground: #36414F;
   --primary: #2C3B4D;         /* near-black: buttons, footer */
   --primary-foreground: #EEE9DF;
-  --accent: #A35139;          /* ONE accent per screen: links, focus, active tick */
+  --accent: #8A3B24;          /* ONE accent per screen: links, focus, active tick */
   --accent-foreground: #EEE9DF;
   --border: #C9C1B1;          /* 1px hairlines */
-  --ring: #A35139;
-  --destructive: #A35139;     /* destructive modal primary and error text only */
+  --ring: #8A3B24;
+  --destructive: #8A3B24;     /* destructive modal primary and error text only */
   --destructive-foreground: #EEE9DF;
   --footer: #1B2632;
   --footer-line: #2C3B4D;
@@ -185,15 +185,17 @@ h1:focus, h1:focus-visible { outline: none; }
 .slide{position:absolute;inset:0;opacity:0;transition:opacity .9s}.slide[data-on="true"]{opacity:1}.slide img{width:100%;height:100%;object-fit:cover}
 
 /* ---------- dark theme: same palette, roles swapped ---------- */
-:root { color-scheme: light; --grid-line: rgba(27,38,50,.08); --grid-hi: rgba(163,81,57,.7); --glow: rgba(255,177,98,.28); }
+:root { color-scheme: light; --wash: #D5E1EC; --grid-line: rgba(15,24,34,.15); --grid-hi: rgba(138,59,36,.75); --glow: rgba(255,177,98,.3); }
 :root[data-theme="dark"] { color-scheme: dark;
-  --background: #1B2632; --foreground: #EEE9DF; --card: #22303F; --card-foreground: #EEE9DF; --muted: #2C3B4D; --muted-foreground: #C9C1B1;
+  --background: #1B2632; --foreground: #EEE9DF; --card: #22303F; --card-foreground: #EEE9DF; --muted: #2C3B4D; --muted-foreground: #DAD3C4;
   --primary: #EEE9DF; --primary-foreground: #1B2632; --accent: #FFB162; --accent-foreground: #1B2632; --border: #3B4C61; --ring: #FFB162;
   --destructive: #F09A80; --destructive-foreground: #1B2632; --footer: #131B24; --footer-line: #2C3B4D;
-  --grid-line: rgba(238,233,223,.065); --grid-hi: rgba(255,177,98,.65); --glow: rgba(255,177,98,.13); }
+  --wash: #2A4058; --grid-line: rgba(238,233,223,.12); --grid-hi: rgba(255,177,98,.7); --glow: rgba(255,177,98,.16); }
 /* ---------- cursor grid behind every page ---------- */
 .cgrid, .cgrid > div { position: fixed; inset: 0; pointer-events: none; }
 .cgrid { z-index: -1; }
+/* One cool colour covers 60% of the backdrop so the grid and the dark text read clearly */
+.cgrid-wash { background: var(--wash); opacity: .6; }
 .cgrid-base, .cgrid-hi { background-image: linear-gradient(to right, var(--line) 1px, transparent 1px), linear-gradient(to bottom, var(--line) 1px, transparent 1px); background-size: 28px 28px; }
 .cgrid-base { --line: var(--grid-line); } .cgrid-hi { --line: var(--grid-hi); -webkit-mask-image: radial-gradient(200px 200px at var(--mx,-999px) var(--my,-999px), #000, transparent); mask-image: radial-gradient(200px 200px at var(--mx,-999px) var(--my,-999px), #000, transparent); }
 .cgrid-glow { background: radial-gradient(260px 260px at var(--mx,-999px) var(--my,-999px), var(--glow), transparent); }
