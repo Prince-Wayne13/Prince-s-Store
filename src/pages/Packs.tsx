@@ -52,7 +52,7 @@ export default function Packs() {
           {bonusSpins() > 0 && <span className="text-[12px] font-semibold">{bonusSpins()} bonus</span>}</div>
           {((rest > 0 && left === 0) || paused) && <p className="mt-1 text-[12px] text-muted-foreground">{rest > 0 && left === 0 ? `Next spins on ${dateOf(rest)}.` : ""}{paused ? ` Spinning is paused until ${dateOf(paused)}: three spin days without an order.` : ""}</p>}</div>
         <div><span className="eyebrow">Guaranteed Legendary</span><div className="mt-2 h-2 bg-muted"><div className="h-2 bg-[var(--flame)] transition-all" style={{ width: `${Math.min(100, (pity() / PITY_AT) * 100)}%` }} /></div><a href="#/faq" className="mt-1 inline-block text-[12px] underline">{pity()} of {PITY_AT} packs</a></div>
-        <Btn variant="flame" className="w-full" disabled={!ok || left <= 0 || busy || !!paused} onClick={open}>{wait ? "Drawing..." : why}</Btn>
+        <Btn variant="flame" data-tour="spin" className="w-full" disabled={!ok || left <= 0 || busy || !!paused} onClick={open}>{wait ? "Drawing..." : why}</Btn>
         {err && <p role="alert" className="text-destructive">{err}</p>}
       </div>
       <div className="min-w-0">{!cards ? <div className="grid min-h-[280px] place-items-center border border-dashed border-border"><button className="pack" onClick={open} disabled={!ok || left <= 0 || !!paused} aria-label="Open pack">Open<br />me</button></div> : <>

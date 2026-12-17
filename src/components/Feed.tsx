@@ -32,6 +32,6 @@ function Post({ s, open }: { s: Sticker; open: (s: Sticker) => void }) {
     <div className="mt-2 flex flex-wrap gap-2">
       <Btn variant="secondary" className="react" aria-pressed={liked} onClick={() => like(!liked)}>{liked ? "♥ Liked" : "♡ Like"}</Btn>
       <Btn variant="secondary" className="react" aria-pressed={wished} onClick={() => { saveTaste({ ...taste, wish: wished ? taste.wish.filter((x) => x !== s.id) : [...taste.wish, s.id] }); if (!wished) learn(s, "wish") }}>{wished ? "Saved" : "Save"}</Btn>
-      <Btn variant="flame" onClick={() => open(s)}>Choose size</Btn></div>
+      <Btn variant="flame" data-tour="choose" onClick={() => open(s)}>Choose size</Btn></div>
     {err && <p role="alert" className="text-destructive">{err}</p>}</li>)
 }
