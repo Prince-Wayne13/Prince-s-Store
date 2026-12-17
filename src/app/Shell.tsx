@@ -1,12 +1,12 @@
 import { useState } from "react"
 import { cx } from "../lib/cx"
 import { useRoute } from "./router"
-import { getCart, useTick } from "../lib/server"
+import { cartCount, useTick } from "../lib/server"
 import { Icon, type IconName } from "../ui/icons"
-const LINKS: [string, string, IconName][] = [["Home", "/", "home"], ["Packs", "/packs", "box"], ["Winners", "/winners", "file"], ["FAQ", "/faq", "receipt"], ["Cart", "/cart", "truck"]]
+const LINKS: [string, string, IconName][] = [["Home", "/", "home"], ["Shop", "/shop", "box"], ["Packs", "/packs", "box"], ["Sizes", "/sizes", "file"], ["Custom", "/custom", "file"], ["Orders", "/orders", "receipt"], ["Winners", "/winners", "file"], ["FAQ", "/faq", "receipt"], ["Cart", "/cart", "truck"]]
 const Name = () => <a href="#/" className="display !text-[20px] !leading-none">Prince's</a>
 export function Nav() {
-  const r = useRoute(); useTick(); const n = getCart().length; const [min, setMin] = useState(false)
+  const r = useRoute(); useTick(); const n = cartCount(); const [min, setMin] = useState(false)
   const on = (p: string) => (p === "/" ? r.path === "/" : r.path.startsWith(p))
   return (<>
     {min && <header className="sticky top-0 z-40 hidden h-16 justify-center pt-3 md:flex"><nav aria-label="Main (minimised)" className="nav-in flex items-center gap-1 rounded-ctl border border-border bg-card p-1 shadow-lg">
@@ -16,7 +16,7 @@ export function Nav() {
       <nav aria-label="Main" className="mx-auto hidden gap-1 md:flex">{LINKS.map(([l, p, i]) => <a key={p} href={"#" + p} aria-current={on(p) ? "page" : undefined} className={cx("relative inline-flex h-9 items-center gap-2 px-3.5 font-semibold", on(p) ? "text-foreground" : "text-muted-foreground")}><Icon name={i} size={16} />{l}{p === "/cart" && n > 0 && ` (${n})`}{on(p) && <span className="absolute inset-x-3 -bottom-[13px] h-[2px] bg-accent" />}</a>)}</nav>
       <button aria-label="Minimise the menu" onClick={() => setMin(true)} className="hidden size-9 place-items-center md:grid"><Icon name="collapse" size={18} /></button></div></header>
     <nav aria-label="Main (phone)" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
-      {LINKS.map(([l, p, i]) => <a key={p} href={"#" + p} className={cx("relative flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on(p) ? "text-foreground" : "text-muted-foreground")}><Icon name={i} size={18} />{l}{on(p) && <span className="absolute inset-x-4 top-0 h-[3px] bg-accent" />}</a>)}
+      {LINKS.filter(([l]) => ["Home", "Shop", "Packs", "Orders", "Cart"].includes(l)).map(([l, p, i]) => <a key={p} href={"#" + p} className={cx("relative flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on(p) ? "text-foreground" : "text-muted-foreground")}><Icon name={i} size={18} />{l}{on(p) && <span className="absolute inset-x-4 top-0 h-[3px] bg-accent" />}</a>)}
     </nav></>)
 }
 export const Footer = () => (<footer className="mt-24 bg-footer text-[var(--palladian)]"><div className="wrap pb-10 pt-16">
