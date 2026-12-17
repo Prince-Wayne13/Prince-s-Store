@@ -1,0 +1,1104 @@
+diff --git a/README.md b/README.md
+index 60aca3c..b46cc76 100644
+--- a/README.md
++++ b/README.md
+@@ -14,7 +14,9 @@ Sticker pack shop. Built with Vite and React, in the T-Tech look with the new co
+ 
+ ## What is real and what is pretend
+ - The look, pages, pack opening and flip are real.
+-- Spins, the Legendary meter and the cart are saved on the phone only. They are pretend until a real server is added.
++- Onboarding (search, ranking, swipe deck that adapts), My anime, Account, Order page, Custom with a 2-minute voice note, and the Admin screens are built.
++- Spins, rests, pauses, streaks, the Legendary meter, the cart, orders and admin changes are saved on the phone only. They are pretend until a real server is added.
++- The admin passcode ("admin") sits in the page code. It is a demo gate, not security.
+ - Sticker pictures are your placeholders in `public/stickers`. Tiers (Common to Legendary) are handed out by position for now.
+ 
+ ## Before going public
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index a98fa08..b84e05b 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -13,12 +13,15 @@ import Custom from "../pages/Custom"
+ import Board from "../pages/Board"
+ import Ideas from "../pages/Ideas"
+ import Welcome from "../pages/Welcome"
+-import { getTaste } from "../lib/server"
++import MyAnime from "../pages/MyAnime"
++import Account from "../pages/Account"
++import OrderPage from "../pages/Order"
++import Admin from "../pages/Admin"
++import { getTaste } from "../lib/taste"
+ import { Page } from "./ui"
+ export default function App() {
+   const r = useRoute(); useEffect(() => { window.scrollTo(0, 0); if (r.path === "/" && !getTaste().done) location.hash = "/welcome" }, [r.path])
+   const k = r.segs[0] ?? ""
+-  const soon: Record<string, string> = { sizes: "Sizes", "my-anime": "My anime", custom: "Custom stickers", order: "Your order", admin: "Admin" }
+-  const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : <Page title={soon[k] ?? "Not found"} lead={soon[k] ? "This page comes next." : "That page does not exist."}><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
++    const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "my-anime" ? <MyAnime /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
+   return (<div className="min-h-dvh pb-14 md:pb-0"><Nav />{page}<Footer /></div>)
+ }
+diff --git a/src/app/Shell.tsx b/src/app/Shell.tsx
+index 12c1e2a..c94b848 100644
+--- a/src/app/Shell.tsx
++++ b/src/app/Shell.tsx
+@@ -3,8 +3,8 @@ import { cx } from "../lib/cx"
+ import { useRoute } from "./router"
+ import { cartCount, useTick } from "../lib/server"
+ import { Icon, type IconName } from "../ui/icons"
+-const LINKS: [string, string, IconName][] = [["Home", "/", "home"], ["Shop", "/shop", "box"], ["Packs", "/packs", "box"], ["Sizes", "/sizes", "file"], ["Custom", "/custom", "file"], ["Orders", "/orders", "receipt"], ["Winners", "/winners", "file"], ["FAQ", "/faq", "receipt"], ["Cart", "/cart", "truck"], ["Board", "/board", "file"], ["Ideas", "/ideas", "receipt"], ["My taste", "/welcome", "home"]]
+-const TOP = ["Home", "Shop", "Packs", "Board", "Orders", "Cart"]
++const LINKS: [string, string, IconName][] = [["Home", "/", "home"], ["Shop", "/shop", "box"], ["Packs", "/packs", "box"], ["Sizes", "/sizes", "file"], ["Custom", "/custom", "file"], ["Orders", "/orders", "receipt"], ["Winners", "/winners", "file"], ["FAQ", "/faq", "receipt"], ["Cart", "/cart", "truck"], ["Board", "/board", "file"], ["Ideas", "/ideas", "receipt"], ["My anime", "/my-anime", "user"], ["Account", "/account", "user"], ["Pick your style", "/welcome", "home"]]
++const TOP = ["Home", "Shop", "Packs", "My anime", "Orders", "Account", "Cart"]
+ const Name = () => <a href="#/" className="display !text-[20px] !leading-none">Prince's</a>
+ export function Nav() {
+   const r = useRoute(); useTick(); const n = cartCount(); const [min, setMin] = useState(false)
+@@ -17,10 +17,10 @@ export function Nav() {
+       <nav aria-label="Main" className="mx-auto hidden gap-1 md:flex">{LINKS.filter(([l]) => TOP.includes(l)).map(([l, p, i]) => <a key={p} href={"#" + p} aria-current={on(p) ? "page" : undefined} className={cx("relative inline-flex h-9 items-center gap-2 px-3.5 font-semibold", on(p) ? "text-foreground" : "text-muted-foreground")}><Icon name={i} size={16} />{l}{p === "/cart" && n > 0 && ` (${n})`}{on(p) && <span className="absolute inset-x-3 -bottom-[13px] h-[2px] bg-accent" />}</a>)}</nav>
+       <button aria-label="Minimise the menu" onClick={() => setMin(true)} className="hidden size-9 place-items-center md:grid"><Icon name="collapse" size={18} /></button></div></header>
+     <nav aria-label="Main (phone)" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
+-      {LINKS.filter(([l]) => ["Home", "Shop", "Packs", "Board", "Cart"].includes(l)).map(([l, p, i]) => <a key={p} href={"#" + p} className={cx("relative flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on(p) ? "text-foreground" : "text-muted-foreground")}><Icon name={i} size={18} />{l}{on(p) && <span className="absolute inset-x-4 top-0 h-[3px] bg-accent" />}</a>)}
++      {LINKS.filter(([l]) => ["Home", "Shop", "Packs", "Account", "Cart"].includes(l)).map(([l, p, i]) => <a key={p} href={"#" + p} className={cx("relative flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on(p) ? "text-foreground" : "text-muted-foreground")}><Icon name={i} size={18} />{l}{on(p) && <span className="absolute inset-x-4 top-0 h-[3px] bg-accent" />}</a>)}
+     </nav></>)
+ }
+ export const Footer = () => (<footer className="mt-24 bg-footer text-[var(--palladian)]"><div className="wrap pb-10 pt-16">
+   <p aria-hidden="true" className="display select-none !text-[clamp(56px,15vw,200px)] !leading-[0.8]">Prince's</p>
+-  <div className="mt-12 flex flex-wrap gap-x-10 gap-y-3 border-t border-footer-line pt-6">{LINKS.map(([l, p]) => <a key={p} href={"#" + p} className="hover:underline">{l}</a>)}</div>
++  <div className="mt-12 flex flex-wrap gap-x-10 gap-y-3 border-t border-footer-line pt-6">{[...LINKS, ["Admin", "/admin"]].map(([l, p]) => <a key={p} href={"#" + p} className="hover:underline">{l}</a>)}</div>
+   <p className="mt-6 text-[12px] text-footer-muted">© {new Date().getFullYear()} Prince's Store</p></div></footer>)
+diff --git a/src/components/AnimeSearch.tsx b/src/components/AnimeSearch.tsx
+new file mode 100644
+index 0000000..e2c9904
+--- /dev/null
++++ b/src/components/AnimeSearch.tsx
+@@ -0,0 +1,20 @@
++import { useMemo, useState } from "react"
++import { searchIn } from "../data/anime"
++import { allAnime } from "../lib/catalog"
++import { requestAnime, getAnimeRequests } from "../lib/server"
++import { cx } from "../lib/cx"
++// Search box plus tappable titles, famous first. `ordered` numbers the picks (for the ranking step).
++export function AnimeSearch({ selected, onToggle, ordered = false, placeholder = "Search anime" }: { selected: string[]; onToggle: (name: string) => void; ordered?: boolean; placeholder?: string }) {
++  const [q, setQ] = useState(""), [more, setMore] = useState(1), [asked, setAsked] = useState("")
++  const list = useMemo(() => allAnime(), [])
++  const hits = searchIn(list, q, 24 * more + 1), shown = hits.slice(0, 24 * more)
++  const requested = (n: string) => asked === n || getAnimeRequests().some((r) => r.name.toLowerCase() === n.toLowerCase())
++  return (<div>
++    <input type="search" aria-label="Search anime" placeholder={placeholder} value={q} onChange={(e) => { setQ(e.target.value); setMore(1) }} className="block h-11 w-full border border-border bg-card px-3 text-[16px]" />
++    <ul className="mt-3 flex flex-wrap gap-2">{shown.map((a) => { const at = selected.indexOf(a.name), on = at >= 0
++      return <li key={a.name}><button aria-pressed={on} onClick={() => onToggle(a.name)} className={cx("min-h-11 rounded-ctl border px-3 text-left text-[14px] font-semibold", on ? "border-primary bg-primary text-primary-foreground" : "border-foreground/50 hover:bg-muted")}>{ordered && on ? `${at + 1}. ` : on ? "✓ " : ""}{a.name}</button></li> })}</ul>
++    {hits.length > shown.length && <button onClick={() => setMore(more + 1)} className="mt-3 h-11 font-semibold underline">Show more</button>}
++    {!hits.length && q.trim().length > 1 && <div className="mt-3 border border-dashed border-border p-4"><p>No anime called "{q.trim()}" in the list.</p>
++      {requested(q.trim()) ? <p className="mt-2 font-semibold">Requested. We will add it.</p> : <button onClick={() => { requestAnime(q); setAsked(q.trim()) }} className="mt-2 h-11 font-semibold text-accent underline">Ask us to add "{q.trim()}"</button>}</div>}
++  </div>)
++}
+diff --git a/src/components/SwipeCard.tsx b/src/components/SwipeCard.tsx
+new file mode 100644
+index 0000000..23635f7
+--- /dev/null
++++ b/src/components/SwipeCard.tsx
+@@ -0,0 +1,17 @@
++import { useRef, useState, type PointerEvent } from "react"
++import type { Sticker } from "../data/stickers"
++export type Act = "like" | "less" | "wish"
++// Pinterest-style card: drag right to like, left for see less, up for wishlist. Buttons do the same for keyboard and tap.
++export function SwipeCard({ s, onAct }: { s: Sticker; onAct: (a: Act) => void }) {
++  const [d, setD] = useState({ x: 0, y: 0 }), from = useRef<{ x: number; y: number } | null>(null)
++  const down = (e: PointerEvent) => { from.current = { x: e.clientX, y: e.clientY }; (e.currentTarget as Element).setPointerCapture?.(e.pointerId) }
++  const move = (e: PointerEvent) => { if (from.current) setD({ x: e.clientX - from.current.x, y: e.clientY - from.current.y }) }
++  const up = () => { const { x, y } = d; from.current = null; setD({ x: 0, y: 0 }); if (x > 90) onAct("like"); else if (x < -90) onAct("less"); else if (y < -90) onAct("wish") }
++  const hint: Act | null = d.x > 40 ? "like" : d.x < -40 ? "less" : d.y < -40 ? "wish" : null
++  return (<div role="img" aria-label={`${s.name}. Drag right to like, left to see less, up to wishlist.`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
++    style={{ transform: `translate(${d.x}px, ${d.y}px) rotate(${d.x / 24}deg)`, transition: from.current ? "none" : "transform 200ms cubic-bezier(.2,0,0,1)", touchAction: "none" }}
++    className={`r-${s.tier} pcard relative mx-auto aspect-[3/4] h-[38dvh] max-h-[400px] cursor-grab select-none active:cursor-grabbing`}>
++    <img src={s.src} alt="" draggable={false} />
++    {hint && <span className="absolute left-3 top-3 bg-[var(--flame)] px-3 py-1 text-[14px] font-semibold text-[var(--deep)]">{hint === "like" ? "Like" : hint === "less" ? "See less" : "Wishlist"}</span>}
++  </div>)
++}
+diff --git a/src/components/VoiceNote.tsx b/src/components/VoiceNote.tsx
+new file mode 100644
+index 0000000..9e94cc1
+--- /dev/null
++++ b/src/components/VoiceNote.tsx
+@@ -0,0 +1,28 @@
++import { useEffect, useRef, useState } from "react"
++import { Btn } from "../app/ui"
++import { clock } from "../lib/cx"
++import { Icon } from "../ui/icons"
++export const MAX_MS = 120000
++// Record up to 2 minutes, play it back, delete it. The audio stays on this device; the buyer attaches it in the WhatsApp chat.
++export function VoiceNote({ onChange }: { onChange?: (has: boolean) => void }) {
++  const [state, setState] = useState<"idle" | "rec" | "done">("idle"), [ms, setMs] = useState(0), [url, setUrl] = useState(""), [err, setErr] = useState("")
++  const rec = useRef<MediaRecorder | null>(null), chunks = useRef<Blob[]>([]), t0 = useRef(0), tick = useRef(0)
++  useEffect(() => () => { clearInterval(tick.current); rec.current?.state === "recording" && rec.current.stop() }, [])
++  const stop = () => { clearInterval(tick.current); if (rec.current?.state === "recording") rec.current.stop() }
++  const start = async () => {
++    setErr("")
++    try {
++      const stream = await navigator.mediaDevices.getUserMedia({ audio: true }), r = new MediaRecorder(stream); chunks.current = []
++      r.ondataavailable = (e) => chunks.current.push(e.data)
++      r.onstop = () => { stream.getTracks().forEach((x) => x.stop()); const u = URL.createObjectURL(new Blob(chunks.current, { type: r.mimeType || "audio/webm" })); setUrl(u); setState("done"); onChange?.(true) }
++      rec.current = r; r.start(); t0.current = Date.now(); setMs(0); setState("rec")
++      tick.current = window.setInterval(() => { const m = Date.now() - t0.current; setMs(Math.min(m, MAX_MS)); if (m >= MAX_MS) stop() }, 250)
++    } catch { setErr("The microphone is blocked. Allow it in your browser, or describe your sticker in writing.") }
++  }
++  const del = () => { if (url) URL.revokeObjectURL(url); setUrl(""); setMs(0); setState("idle"); onChange?.(false) }
++  return (<div className="border border-border p-3"><div className="flex flex-wrap items-center gap-3">
++    {state === "idle" && <Btn variant="secondary" onClick={start}><Icon name="mic" />Record a voice note</Btn>}
++    {state === "rec" && <><Btn onClick={stop}><Icon name="stop" />Stop</Btn><span className="mono" aria-live="off">{clock(ms)} / {clock(MAX_MS)}</span></>}
++    {state === "done" && <><audio controls src={url} className="max-w-full" /><Btn variant="secondary" onClick={del}><Icon name="trash" />Delete</Btn></>}
++  </div><p className="mt-2 text-[12px] text-muted-foreground">Up to 2 minutes. Attach it in the WhatsApp chat after it opens.</p>{err && <p role="alert" className="mt-2 text-destructive">{err}</p>}</div>)
++}
+diff --git a/src/data/anime.ts b/src/data/anime.ts
+new file mode 100644
+index 0000000..6429554
+--- /dev/null
++++ b/src/data/anime.ts
+@@ -0,0 +1,47 @@
++// Anime list, famous first (order follows the big streaming and listing sites). Aliases make search forgiving.
++// Naruto and Naruto Shippuden are ONE entry on purpose. Admin can add requested titles; those are saved on the phone for now.
++export type Anime = { name: string; alias?: string[] }
++const A = (name: string, ...alias: string[]): Anime => ({ name, alias })
++export const ANIME_LIST: Anime[] = [
++  A("Naruto", "Naruto Shippuden", "Shippuden", "Boruto", "Naruto Shippuuden"), A("One Piece", "OP", "Luffy"), A("Attack on Titan", "AoT", "Shingeki no Kyojin", "SNK"),
++  A("Demon Slayer", "Kimetsu no Yaiba", "KNY"), A("Jujutsu Kaisen", "JJK"), A("Dragon Ball", "Dragon Ball Z", "DBZ", "Dragon Ball Super", "DBS", "Dragon Ball GT", "Goku"),
++  A("Bleach", "Bleach Thousand-Year Blood War", "TYBW"), A("My Hero Academia", "Boku no Hero Academia", "MHA", "BNHA"), A("Death Note"),
++  A("Fullmetal Alchemist: Brotherhood", "FMA", "FMAB", "Fullmetal Alchemist"), A("Hunter x Hunter", "HxH", "HunterXHunter"), A("One Punch Man", "OPM"),
++  A("Tokyo Ghoul"), A("Chainsaw Man", "CSM"), A("Spy x Family", "SpyxFamily", "Spy Family"), A("Solo Leveling", "Ore dake Level Up na Ken"),
++  A("Sword Art Online", "SAO"), A("Fairy Tail"), A("Black Clover"), A("Haikyu!!", "Haikyuu"), A("Dr. Stone", "Dr Stone"), A("Vinland Saga"),
++  A("Berserk"), A("Cowboy Bebop"), A("Neon Genesis Evangelion", "Evangelion", "NGE", "EVA"), A("Steins;Gate", "Steins Gate"), A("Code Geass"),
++  A("Mob Psycho 100", "Mob Psycho"), A("Gintama"), A("Fire Force", "Enen no Shouboutai"), A("The Seven Deadly Sins", "Nanatsu no Taizai", "7DS"),
++  A("Blue Lock"), A("Frieren: Beyond Journey's End", "Frieren", "Sousou no Frieren"), A("The Apothecary Diaries", "Apothecary Diaries", "Kusuriya no Hitorigoto"),
++  A("Dandadan"), A("Kaiju No. 8", "Kaiju No 8"), A("Re:Zero", "Re Zero", "Rezero"), A("KonoSuba", "Konosuba"), A("Overlord"),
++  A("That Time I Got Reincarnated as a Slime", "Tensura", "Slime"), A("Mushoku Tensei", "Jobless Reincarnation"), A("JoJo's Bizarre Adventure", "JoJo", "Jojos"),
++  A("Your Name", "Kimi no Na wa"), A("Violet Evergarden"), A("Toradora!", "Toradora"), A("Clannad"), A("Fruits Basket"), A("Ouran High School Host Club", "Ouran"),
++  A("Cardcaptor Sakura"), A("Sailor Moon"), A("Pokemon", "Pokémon"), A("Digimon"), A("Yu-Gi-Oh!", "Yugioh", "Yu Gi Oh"), A("Beyblade"), A("Inuyasha"),
++  A("Rurouni Kenshin", "Samurai X"), A("Yu Yu Hakusho"), A("Saint Seiya", "Knights of the Zodiac"), A("Slam Dunk"), A("Initial D"),
++  A("Classroom of the Elite", "Youkoso Jitsuryoku"), A("Horimiya"), A("Oshi no Ko", "[Oshi no Ko]"), A("Bocchi the Rock!", "Bocchi"), A("Cyberpunk: Edgerunners", "Edgerunners"),
++  A("Parasyte: The Maxim", "Parasyte", "Kiseijuu"), A("The Promised Neverland", "Yakusoku no Neverland"), A("Made in Abyss"), A("Noragami"), A("Soul Eater"),
++  A("Blue Exorcist", "Ao no Exorcist"), A("D.Gray-man", "D Gray man"), A("Akame ga Kill!", "Akame ga Kill"), A("Assassination Classroom", "Ansatsu Kyoushitsu"),
++  A("Food Wars!", "Shokugeki no Soma", "Food Wars"), A("Kuroko's Basketball", "Kuroko no Basket"), A("Tokyo Revengers"), A("Hell's Paradise", "Jigokuraku"),
++  A("Mashle: Magic and Muscles", "Mashle"), A("Black Butler", "Kuroshitsuji"), A("Bungo Stray Dogs"), A("Great Teacher Onizuka", "GTO"), A("Hajime no Ippo", "Fighting Spirit"),
++  A("Baki", "Baki Hanma"), A("Kengan Ashura"), A("Record of Ragnarok", "Shuumatsu no Valkyrie"), A("Kaguya-sama: Love Is War", "Kaguya sama"),
++  A("Lycoris Recoil"), A("Link Click", "Shiguang Dailiren"), A("Sakamoto Days"), A("Wind Breaker"), A("Your Lie in April", "Shigatsu wa Kimi no Uso"),
++  A("A Silent Voice", "Koe no Katachi"), A("Weathering with You", "Tenki no Ko"), A("Studio Ghibli", "Spirited Away", "My Neighbor Totoro", "Princess Mononoke", "Howl's Moving Castle", "Ghibli"),
++  A("Ranking of Kings", "Ousama Ranking"), A("Vivy: Fluorite Eye's Song", "Vivy"), A("Tower of God", "Kami no Tou"), A("The Rising of the Shield Hero", "Shield Hero"),
++  A("No Game No Life"), A("Date A Live"), A("Highschool of the Dead", "HOTD"), A("High School DxD", "DxD"), A("Ajin: Demi-Human", "Ajin"),
++  A("Gurren Lagann", "Tengen Toppa Gurren Lagann"), A("Kill la Kill"), A("FLCL", "Fooly Cooly"), A("Samurai Champloo"), A("Trigun"),
++  A("Ghost in the Shell"), A("Akira"), A("Psycho-Pass", "Psycho Pass"), A("Monster"), A("Hellsing Ultimate", "Hellsing"), A("Dororo"), A("Zom 100: Bucket List of the Dead", "Zom 100"),
++  A("Rascal Does Not Dream of Bunny Girl Senpai", "Bunny Girl Senpai", "Seishun Buta Yarou"), A("The Quintessential Quintuplets", "Gotoubun no Hanayome", "5-toubun"),
++  A("Angel Beats!", "Angel Beats"), A("Anohana", "Anohana: The Flower We Saw That Day"), A("Death Parade"), A("Erased", "Boku dake ga Inai Machi"),
++  A("Elfen Lied"), A("Great Pretender"), A("Mushishi"), A("March Comes in Like a Lion", "Sangatsu no Lion"), A("Natsume's Book of Friends", "Natsume Yuujinchou"),
++  A("Little Witch Academia"), A("The Eminence in Shadow", "Kage no Jitsuryokusha"), A("86: Eighty-Six", "86", "Eighty Six"),
++  A("Spice and Wolf", "Ookami to Koushinryou"), A("Madoka Magica", "Puella Magi Madoka Magica"), A("Fate/stay night", "Fate", "Fate Zero", "Fate/Zero"),
++  A("Ao Ashi"), A("Shaman King"), A("Yona of the Dawn", "Akatsuki no Yona"), A("Ranma 1/2", "Ranma"), A("Lupin the Third", "Lupin III"), A("Detective Conan", "Case Closed", "Meitantei Conan"),
++  A("Doraemon"), A("Crayon Shin-chan", "Shin Chan"), A("Gachiakuta"),
++]
++export const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
++// Search by name or alias. Starts-with first, then contains; the list order (famous first) breaks ties.
++export function searchIn(list: Anime[], q: string, limit = 24): Anime[] {
++  const n = norm(q)
++  if (!n) return list.slice(0, limit)
++  const rank = (a: Anime) => { const names = [a.name, ...(a.alias ?? [])].map(norm); return names.some((x) => x === n) ? 0 : names.some((x) => x.startsWith(n)) ? 1 : names.some((x) => x.includes(n)) ? 2 : 9 }
++  return list.map((a, i) => ({ a, r: rank(a), i })).filter((x) => x.r < 9).sort((x, y) => x.r - y.r || x.i - y.i).slice(0, limit).map((x) => x.a)
++}
+diff --git a/src/data/stickers.ts b/src/data/stickers.ts
+index f71663e..d5e3960 100644
+--- a/src/data/stickers.ts
++++ b/src/data/stickers.ts
+@@ -1,19 +1,20 @@
+ export type Tier = "common" | "rare" | "epic" | "legendary"
+-export type Sticker = { id: string; src: string; tier: Tier; name: string; anime: string }
++export type Sticker = { id: string; src: string; tier: Tier; name: string; anime: string; off?: boolean }
+ // Demo only: tiers are handed out by position until you tag each sticker in the admin area.
+ const COUNT = 52
+ const tierOf = (i: number): Tier => (i % 6 === 0 ? "epic" : i % 3 === 0 ? "rare" : "common")
+ const GROUPS: Record<string, number[]> = {
+   "Attack on Titan": [3, 8, 10, 12, 13, 36, 37, 52], Bleach: [11, 30, 31, 32, 33, 34, 35], Naruto: [22, 23, 24, 25], "One Piece": [39, 43, 44, 45, 46, 51],
+-  Frieren: [18, 19, 20, 21], Berserk: [15, 26, 27], "Apothecary Diaries": [28, 29], Quotes: [1, 5, 7, 47, 50],
++  "Frieren: Beyond Journey's End": [18, 19, 20, 21], Berserk: [15, 26, 27], "The Apothecary Diaries": [28, 29], Quotes: [1, 5, 7, 47, 50],
+ }
+ const SKIP = [4, 17, 40, 41, 42] // repeats, and one picture that is not a sticker
+-export const ANIME = [...Object.keys(GROUPS), "Other"]
++const ANIME = [...Object.keys(GROUPS), "Other"]
+ export const STICKERS: Sticker[] = Array.from({ length: COUNT }, (_, k) => k + 1).filter((i) => !SKIP.includes(i)).map((i) => {
+   const id = "s" + String(i).padStart(2, "0"), anime = ANIME.find((a) => GROUPS[a]?.includes(i)) ?? "Other"
+   return { id, src: `/stickers/${id}.jpg`, tier: tierOf(i), anime, name: `${anime} ${String(i).padStart(2, "0")}` }
+ })
+ export const PACK_SIZE: Record<Tier, string> = { common: "3 x 5", rare: "4 x 4", epic: "4 x 6", legendary: "up to 4 x 6" }
++export const LIST_PRICE: Record<Tier, number> = { common: 800, rare: 800, epic: 950, legendary: 1425 }
+ export const PACK_PRICE: Record<number, number> = { 5: 4000, 10: 8000 }
+ // Legendary is never a stock sticker: it is a custom one
+ export const customCard = (n: number): Sticker => ({ id: "custom-" + n, src: "", tier: "legendary", anime: "Custom", name: "Custom sticker" })
+diff --git a/src/lib/catalog.ts b/src/lib/catalog.ts
+new file mode 100644
+index 0000000..4c197ee
+--- /dev/null
++++ b/src/lib/catalog.ts
+@@ -0,0 +1,15 @@
++import { STICKERS, type Sticker, type Tier } from "../data/stickers"
++import { ANIME_LIST, type Anime } from "../data/anime"
++import { read, write } from "./store"
++// Stickers the admin tagged or added, and anime the admin added from requests.
++export type Tag = { tier?: Tier; anime?: string; off?: boolean }
++export const getTags = () => read<Record<string, Tag>>("tags", {})
++export const setTag = (id: string, t: Tag) => write("tags", { ...getTags(), [id]: { ...getTags()[id], ...t } })
++export const getExtra = () => read<Sticker[]>("extra", [])
++export const addExtra = (s: Sticker) => write("extra", [...getExtra(), s])
++export const allStickers = (): Sticker[] => { const tags = getTags(); return [...STICKERS, ...getExtra()].map((s) => ({ ...s, ...(tags[s.id]?.tier ? { tier: tags[s.id].tier! } : {}), ...(tags[s.id]?.anime ? { anime: tags[s.id].anime! } : {}), off: !!tags[s.id]?.off })) }
++export const liveStickers = () => allStickers().filter((s) => !s.off)
++export const findSticker = (id: string) => allStickers().find((s) => s.id === id)
++export const getAnimeExtra = () => read<string[]>("animeExtra", [])
++export const addAnimeExtra = (name: string) => write("animeExtra", [...new Set([...getAnimeExtra(), name])])
++export const allAnime = (): Anime[] => [...ANIME_LIST, ...getAnimeExtra().filter((n) => !ANIME_LIST.some((a) => a.name.toLowerCase() === n.toLowerCase())).map((name) => ({ name }))]
+diff --git a/src/lib/img.ts b/src/lib/img.ts
+new file mode 100644
+index 0000000..7d363ef
+--- /dev/null
++++ b/src/lib/img.ts
+@@ -0,0 +1,6 @@
++// Shrink a picked image to a small JPEG data URL so it fits in phone storage (demo only; the server stores real files).
++export const shrink = (file: File, max = 640): Promise<string> => new Promise((res, rej) => {
++  const u = URL.createObjectURL(file), im = new Image()
++  im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d")!.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg", 0.8)) }
++  im.onerror = () => { URL.revokeObjectURL(u); rej(new Error("That file is not a picture.")) }; im.src = u
++})
+diff --git a/src/lib/server.ts b/src/lib/server.ts
+index 9a5b8de..2b5f057 100644
+--- a/src/lib/server.ts
++++ b/src/lib/server.ts
+@@ -1,35 +1,61 @@
+-import { useSyncExternalStore } from "react"
+-import { STICKERS, TIERS, customCard, type Sticker, type Tier } from "../data/stickers"
++import { customCard, LIST_PRICE, PACK_PRICE, TIERS, type Sticker, type Tier } from "../data/stickers"
++import { findSticker, liveStickers } from "./catalog"
++import { dateOf, dayNo, day, read, write } from "./store"
++import { favTop3, getTaste } from "./taste"
++export { useTick } from "./store"
+ // DEMO ONLY: everything here runs in the browser and is saved on the phone.
+ // The real version moves these functions to the server so a buyer cannot cheat. The screens stay the same.
+-export const MAX_SPINS = 2, PITY_AT = 10
++export const MAX_SPINS = 2, REST_DAYS = 2, PITY_AT = 20, ROUNDS_BEFORE_PAUSE = 3, PAUSE_DAYS = 7, MIN_DELIVERY = 5000, WINNER_CAP = 3000, WINNER_MIN = 5000
+ export const CAP: Record<Tier, number> = { common: 99, rare: 2, epic: 2, legendary: 1 } // most of each tier in one pack
+-const read = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem("ps." + k); return v ? JSON.parse(v) : d } catch { return d } }
+-const write = (k: string, v: unknown) => { try { localStorage.setItem("ps." + k, JSON.stringify(v)); window.dispatchEvent(new Event("ps")) } catch {} }
+-const day = () => new Date().toISOString().slice(0, 10)
+-export const spinsLeft = (size: number) => MAX_SPINS - read<number>(`spins.${size}.${day()}`, 0)
+-export const useTick = () => useSyncExternalStore((cb) => { window.addEventListener("ps", cb); return () => window.removeEventListener("ps", cb) }, () => (localStorage.getItem("ps.cart") ?? "") + (localStorage.getItem("ps.pity") ?? "") + (localStorage.getItem("ps.singles") ?? "") + (localStorage.getItem("ps.orders") ?? "") + ["board", "ideas", "taste"].map((k) => localStorage.getItem("ps." + k) ?? "").join("") + day())
+-const dayNo = () => Math.floor(Date.now() / 86400000)
+-export const streak = () => { const s = read("streak", { d: 0, n: 0 }); return dayNo() - s.d <= 1 ? s.n : 0 }
++export const listValue = (cards: Sticker[]) => cards.reduce((n, c) => n + LIST_PRICE[c.tier], 0)
++export const digits = (s: string) => s.replace(/\D/g, "")
++
++// ---------- spins ----------
++const used = (size: number) => read<number>(`spins.${size}.${day()}`, 0)
++export const restUntil = (size: number) => read<number>(`rest.${size}`, 0)
++export const restLeft = (size: number) => Math.max(0, restUntil(size) - dayNo())
++export const bonusSpins = () => read<number>("bonus", 0)
++// 3 days with spins and no order: spinning pauses for a week. A day with spins is a "round".
++const rounds = () => { const r = read("rounds", { n: 0, last: 0 }); return r.n >= ROUNDS_BEFORE_PAUSE && dayNo() >= r.last + 1 + PAUSE_DAYS ? { n: 0, last: 0 } : r }
++export const pausedUntil = () => { const r = rounds(); return r.n >= ROUNDS_BEFORE_PAUSE && dayNo() > r.last ? r.last + 1 + PAUSE_DAYS : 0 }
++export const roundsSinceOrder = () => rounds().n
++export const spinsLeft = (size: number) => (pausedUntil() ? 0 : (restLeft(size) ? 0 : Math.max(0, MAX_SPINS - used(size))) + bonusSpins())
++export const liftPauses = () => { write("rounds", { n: 0, last: 0 }); write("rest.5", 0); write("rest.10", 0) }
++
++// ---------- streaks ----------
++export const streakInfo = () => { const s = read("streak", { d: 0, n: 0, best: 0 }); return { n: dayNo() - s.d <= 1 ? s.n : 0, best: Math.max(s.best ?? 0, s.n), today: s.d === dayNo(), last: s.d } }
++export const streak = () => streakInfo().n
+ export const pity = () => read<number>("pity", 0)
+ export const savedNumber = () => read<string>("number", "")
+ export const saveNumber = (n: string) => write("number", n)
++
++// ---------- the draw ----------
+ const pickTier = (): Tier => { let r = Math.random(); for (const t of TIERS) { if (r < t.chance) return t.tier; r -= t.chance } return "common" }
+-export function spin(size: 5 | 10): { cards: Sticker[]; pityHit: boolean } {
+-  write(`spins.${size}.${day()}`, read<number>(`spins.${size}.${day()}`, 0) + 1)
+-  if (read("streak", { d: 0, n: 0 }).d !== dayNo()) write("streak", { d: dayNo(), n: streak() + 1 })
++export type PackMode = "random" | "favourites"
++export const favouritesReady = () => favTop3(getTaste()).length > 0
++export function spin(size: 5 | 10, mode: PackMode = "random"): { cards: Sticker[]; pityHit: boolean } {
++  if (used(size) < MAX_SPINS) { write(`spins.${size}.${day()}`, used(size) + 1); if (used(size) >= MAX_SPINS) write(`rest.${size}`, dayNo() + 1 + REST_DAYS) }
++  else write("bonus", Math.max(0, bonusSpins() - 1))
++  const r = rounds(); if (r.last !== dayNo()) write("rounds", { n: r.n + 1, last: dayNo() })
++  const sk = read("streak", { d: 0, n: 0, best: 0 })
++  if (sk.d !== dayNo()) { const n = (dayNo() - sk.d <= 1 ? sk.n : 0) + 1; write("streak", { d: dayNo(), n, best: Math.max(sk.best ?? 0, n) }) }
++  const all = liveStickers(), fav = mode === "favourites" ? favTop3(getTaste()) : [], w = [0.5, 0.3, 0.2].slice(0, fav.length)
++  const pickAnime = () => { let x = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) return fav[i] } return fav[0] }
+   const pityHit = pity() >= PITY_AT, slot = pityHit ? Math.floor(Math.random() * size) : -1, out: Sticker[] = []
+   for (let i = 0; i < size; i++) {
+     let t: Tier = i === slot ? "legendary" : pickTier()
+-    const used = out.filter((c) => c.tier === t).length + (t === "legendary" && slot > i ? 1 : 0)
+-    if (i !== slot && used >= CAP[t]) t = "common"
++    const count = out.filter((c) => c.tier === t).length + (t === "legendary" && slot > i ? 1 : 0)
++    if (i !== slot && count >= CAP[t]) t = "common"
+     if (t === "legendary") { out.push(customCard(i)); continue }
+-    const pool = STICKERS.filter((s) => s.tier === t && !out.includes(s))
+-    const any = pool.length ? pool : STICKERS.filter((s) => !out.includes(s))
+-    out.push(any[Math.floor(Math.random() * any.length)])
++    let pool = all.filter((s) => s.tier === t && !out.includes(s))
++    if (fav.length) { const a = pickAnime(), sub = pool.filter((s) => s.anime === a); if (sub.length) pool = sub }
++    if (!pool.length) pool = all.filter((s) => !out.includes(s))
++    out.push(pool[Math.floor(Math.random() * pool.length)])
+   }
+   return { cards: out, pityHit }
+ }
++
++// ---------- cart ----------
+ export type CartPack = { key: string; size: number; ids: string[] }
+ export const getCart = (): CartPack[] => read<CartPack[]>("cart", [])
+ export const addToCart = (cards: Sticker[]) => {
+@@ -37,7 +63,6 @@ export const addToCart = (cards: Sticker[]) => {
+   write("pity", cards.some((c) => c.tier === "legendary") ? 0 : pity() + 1)
+ }
+ export const removeFromCart = (key: string) => write("cart", getCart().filter((p) => p.key !== key))
+-export const clearCart = () => write("cart", [])
+ export type Single = { id: string; size: string; qty: number }
+ export const getSingles = () => read<Single[]>("singles", [])
+ export const addSingle = (id: string, size: string, by = 1) => {
+@@ -45,21 +70,89 @@ export const addSingle = (id: string, size: string, by = 1) => {
+   if (hit) hit.qty += by; else all.push({ id, size, qty: by })
+   write("singles", all.filter((x) => x.qty > 0))
+ }
+-export type Order = { id: string; date: number; lines: string[]; status: "Sent" | "Cancelled" }
+-export const getOrders = () => read<Order[]>("orders", []).map((o) => (o.status === "Sent" && Date.now() - o.date > 7 * 86400000 ? { ...o, status: "Cancelled" as const } : o))
+-export const saveOrder = (id: string, lines: string[]) => { write("orders", [{ id, date: Date.now(), lines, status: "Sent" }, ...getOrders()]); write("cart", []); write("singles", []) }
+ export const cartCount = () => getCart().length + getSingles().reduce((n, x) => n + x.qty, 0)
+ export const newOrderId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 12).toUpperCase()
++export const packTotal = () => getCart().reduce((n, p) => n + PACK_PRICE[p.size], 0)
+ 
++// ---------- orders ----------
++export type Status = "Sent" | "Paid" | "Delivered" | "Cancelled"
++export type CustomJob = { size: string; text: string; preview?: string; approval: "waiting" | "ready" | "approved" | "changes"; note?: string }
++export type Review = { stars: number; text: string; hidden?: boolean }
++export type Order = { id: string; date: number; paidAt?: number; lines: string[]; status: Status; total: number; name: string; number: string; place: string; branch?: string; custom?: CustomJob; review?: Review }
++export const PLACES = [{ id: "mubas", label: "Hand over at MUBAS", cts: false }, { id: "kuhes", label: "Hand over at KUHES", cts: false }, { id: "cts-bt", label: "CTS, in Blantyre", cts: true }, { id: "cts-other", label: "CTS, another town", cts: true }]
++export const getOrders = (): Order[] => read<Order[]>("orders", []).map((o) => (o.status === "Sent" && Date.now() - o.date > 7 * 86400000 ? { ...o, status: "Cancelled" as const } : o))
++export const getOrder = (id: string) => getOrders().find((o) => o.id === id)
++const putOrders = (list: Order[]) => write("orders", list)
++export const patchOrder = (id: string, p: Partial<Order>) => putOrders(getOrders().map((o) => (o.id === id ? { ...o, ...p } : o)))
++export const setStatus = (id: string, status: Status) => patchOrder(id, { status, ...(status === "Paid" ? { paidAt: Date.now() } : {}) })
++export const patchCustom = (id: string, p: Partial<CustomJob>) => { const o = getOrder(id); if (o?.custom) patchOrder(id, { custom: { ...o.custom, ...p } }) }
++export const saveOrder = (o: Omit<Order, "date" | "status">, keepCart = false) => {
++  putOrders([{ ...o, date: Date.now(), status: "Sent" }, ...getOrders()])
++  write("rounds", { n: 0, last: 0 })
++  write("rewards", getRewards().map((r) => (r.used ? r : { ...r, used: true })))
++  if (!keepCart) { write("cart", []); write("singles", []) }
++}
++
++// ---------- order streak and rewards: paid orders within 30 days of each other ----------
++export const REWARD_STEPS = [{ at: 2, label: "1 extra spin" }, { at: 3, label: "1 free random sticker" }, { at: 5, label: "1 free custom sticker" }]
++const DAY30 = 30 * 86400000
++export const orderStreak = (): { n: number; start: number } => {
++  const paid = getOrders().filter((o) => o.status === "Paid" || o.status === "Delivered").map((o) => o.paidAt ?? o.date).sort((a, b) => b - a)
++  if (!paid.length || Date.now() - paid[0] > DAY30) return { n: 0, start: 0 }
++  let n = 1; while (n < paid.length && paid[n - 1] - paid[n] <= DAY30) n++
++  return { n, start: paid[n - 1] }
++}
++export type Reward = { id: string; text: string; used: boolean }
++export const getRewards = () => read<Reward[]>("rewards", [])
++export const claims = () => read<string[]>("claims", [])
++export const claimKey = (at: number, start: number) => `${at}:${start}`
++export const claimReward = (at: number) => {
++  const { n, start } = orderStreak(), step = REWARD_STEPS.find((s) => s.at === at)
++  if (!step || n < at || claims().includes(claimKey(at, start))) return
++  write("claims", [...claims(), claimKey(at, start)])
++  if (at === 2) write("bonus", bonusSpins() + 1)
++  else write("rewards", [...getRewards(), { id: claimKey(at, start), text: step.label.replace("1 ", "Free "), used: false }])
++}
++
++// ---------- number check by WhatsApp ----------
++export type Verify = { code: string; status: "none" | "sent" | "verified"; number: string }
++export const getVerify = (): Verify => read<Verify>("verify", { code: "", status: "none", number: "" })
++export const startVerify = (number: string) => { const v = getVerify(); write("verify", { code: v.code || "PS-" + Math.random().toString(36).slice(2, 7).toUpperCase(), status: "sent", number: digits(number) }) }
++export const adminVerify = () => { const v = getVerify(); if (v.status === "sent") write("verify", { ...v, status: "verified" }) }
++export const isVerified = () => { const v = getVerify(); return v.status === "verified" && v.number === digits(savedNumber()) }
++export const consent = () => read<boolean>("consent", false)
++export const setConsent = (v: boolean) => write("consent", v)
++
++// ---------- board, ideas, anime requests ----------
+ export type Share = { id: string; ids: string[]; liked: boolean }
+ export const getShares = () => read<Share[]>("board", [])
+ export const sharePack = (cards: Sticker[]) => write("board", [{ id: Date.now().toString(36), ids: cards.map((c) => c.id), liked: false }, ...getShares()].slice(0, 30))
+ export const likeShare = (id: string) => write("board", getShares().map((p) => (p.id === id ? { ...p, liked: !p.liked } : p)))
+-export type Idea = { id: string; text: string; liked: boolean; comments: string[] }
+-export const getIdeas = () => read<Idea[]>("ideas", [])
+-export const addIdea = (text: string) => write("ideas", [{ id: Date.now().toString(36), text, liked: false, comments: [] }, ...getIdeas()])
+-export const likeIdea = (id: string) => write("ideas", getIdeas().map((i) => (i.id === id ? { ...i, liked: !i.liked } : i)))
+-export const commentIdea = (id: string, c: string) => write("ideas", getIdeas().map((i) => (i.id === id ? { ...i, comments: [...i.comments, c] } : i)))
+-export type Taste = { rank: string[]; watched: string[]; likes: string[]; less: string[]; wish: string[]; done: boolean }
+-export const getTaste = () => read<Taste>("taste", { rank: [], watched: [], likes: [], less: [], wish: [], done: false })
+-export const saveTaste = (t: Taste) => write("taste", t)
++export type IdeaState = "pending" | "posted" | "hidden"
++export type Idea = { id: string; text: string; liked: boolean; comments: string[]; state: IdeaState; mark?: "Planned" | "Added" }
++export const getIdeas = () => read<Idea[]>("ideas", []).map((i) => ({ ...i, state: i.state ?? "pending" }))
++const putIdeas = (l: Idea[]) => write("ideas", l)
++export const addIdea = (text: string) => putIdeas([{ id: Date.now().toString(36), text, liked: false, comments: [], state: isVerified() ? "posted" : "pending" }, ...getIdeas()])
++export const likeIdea = (id: string) => putIdeas(getIdeas().map((i) => (i.id === id ? { ...i, liked: !i.liked } : i)))
++export const commentIdea = (id: string, c: string) => putIdeas(getIdeas().map((i) => (i.id === id ? { ...i, comments: [...i.comments, c] } : i)))
++export const patchIdea = (id: string, p: Partial<Idea>) => putIdeas(getIdeas().map((i) => (i.id === id ? { ...i, ...p } : i)))
++export type AnimeRequest = { name: string; number: string; date: number; added?: boolean }
++export const getAnimeRequests = () => read<AnimeRequest[]>("animeReq", [])
++export const requestAnime = (name: string) => { const n = name.trim(); if (n.length > 1 && !getAnimeRequests().some((r) => r.name.toLowerCase() === n.toLowerCase())) write("animeReq", [{ name: n, number: digits(savedNumber()), date: Date.now() }, ...getAnimeRequests()]) }
++export const markRequestAdded = (name: string) => write("animeReq", getAnimeRequests().map((r) => (r.name === name ? { ...r, added: true } : r)))
++
++// ---------- monthly winners: top 2 by paid total, above the minimum, tie goes to whoever got there first ----------
++export type Candidate = { number: string; name: string; total: number; reachedAt: number }
++export const monthCandidates = (): Candidate[] => {
++  const now = new Date(), m = now.getFullYear() * 12 + now.getMonth(), by: Record<string, Candidate> = {}
++  const paid = getOrders().filter((o) => (o.status === "Paid" || o.status === "Delivered") && (() => { const d = new Date(o.paidAt ?? o.date); return d.getFullYear() * 12 + d.getMonth() === m })()).sort((a, b) => (a.paidAt ?? a.date) - (b.paidAt ?? b.date))
++  for (const o of paid) { const k = digits(o.number), c = by[k] ?? { number: k, name: o.name, total: 0, reachedAt: 0 }; c.total += o.total; c.reachedAt = o.paidAt ?? o.date; by[k] = c }
++  return Object.values(by).filter((c) => c.total > WINNER_MIN).sort((a, b) => b.total - a.total || a.reachedAt - b.reachedAt).slice(0, 2)
++}
++export type Winner = { id: string; month: string; name: string; prize: string }
++export const getWinners = () => read<Winner[]>("winners", [])
++export const publishWinner = (w: Omit<Winner, "id">) => write("winners", [{ ...w, id: Date.now().toString(36) }, ...getWinners()])
++export const removeWinner = (id: string) => write("winners", getWinners().filter((w) => w.id !== id))
++export const monthName = () => new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" })
++
++export { dateOf, findSticker }
+diff --git a/src/lib/store.ts b/src/lib/store.ts
+new file mode 100644
+index 0000000..02a2ba7
+--- /dev/null
++++ b/src/lib/store.ts
+@@ -0,0 +1,14 @@
++import { useSyncExternalStore } from "react"
++// Everything in the demo is saved on the phone. The real version swaps these two functions for server calls.
++let ver = 0
++export const read = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem("ps." + k); return v ? JSON.parse(v) : d } catch { return d } }
++export const write = (k: string, v: unknown): boolean => {
++  let ok = true
++  try { localStorage.setItem("ps." + k, JSON.stringify(v)) } catch { ok = false }
++  ver++; window.dispatchEvent(new Event("ps")); return ok
++}
++const pad = (n: number) => String(n).padStart(2, "0")
++export const day = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
++export const dayNo = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000)
++export const dateOf = (n: number) => new Date(n * 86400000 + new Date().getTimezoneOffset() * 60000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
++export const useTick = () => useSyncExternalStore((cb) => { window.addEventListener("ps", cb); return () => window.removeEventListener("ps", cb) }, () => ver + ":" + day())
+diff --git a/src/lib/taste.ts b/src/lib/taste.ts
+new file mode 100644
+index 0000000..92f9713
+--- /dev/null
++++ b/src/lib/taste.ts
+@@ -0,0 +1,30 @@
++import { read, write } from "./store"
++import { liveStickers } from "./catalog"
++import type { Sticker } from "../data/stickers"
++// Taste: what the buyer told us (ranking, watched) and what they reacted to (like, see less, wishlist, not sure).
++// Every reaction changes the weights, and the weights choose the next sticker shown, so the feed adapts while you feed it.
++export type Taste = { rank: string[]; watched: string[]; likes: string[]; less: string[]; wish: string[]; neutral: string[]; done: boolean }
++const EMPTY: Taste = { rank: [], watched: [], likes: [], less: [], wish: [], neutral: [], done: false }
++export const getTaste = (): Taste => ({ ...EMPTY, ...read<Partial<Taste>>("taste", {}) })
++export const saveTaste = (t: Taste) => write("taste", t)
++export const weights = (t: Taste): Record<string, number> => {
++  const w: Record<string, number> = {}, add = (a: string, n: number) => { if (a !== "Other" && a !== "Quotes") w[a] = (w[a] ?? 0) + n }
++  t.rank.slice(0, 10).forEach((a, i) => add(a, 3 - i * 0.25))
++  t.watched.forEach((a) => add(a, 0.6))
++  for (const s of liveStickers()) { if (t.likes.includes(s.id)) add(s.anime, 1); if (t.wish.includes(s.id)) add(s.anime, 1.5); if (t.less.includes(s.id)) add(s.anime, -1.25) }
++  return w
++}
++export const score = (w: Record<string, number>, s: Sticker) => w[s.anime] ?? 0
++export const topAnime = (t: Taste, n = 3) => Object.entries(weights(t)).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, n)
++// 25% of picks ignore the weights, so a neutral buyer still sees variety and the feed cannot lock in.
++export function nextCard(t: Taste, seen: string[]): Sticker | null {
++  const pool = liveStickers().filter((s) => !seen.includes(s.id))
++  if (!pool.length) return null
++  const w = weights(t)
++  if (Math.random() < 0.25 || !Object.keys(w).length) return pool[Math.floor(Math.random() * pool.length)]
++  const ws = pool.map((s) => Math.exp(0.7 * score(w, s)))
++  let r = Math.random() * ws.reduce((a, b) => a + b, 0)
++  for (let i = 0; i < pool.length; i++) { r -= ws[i]; if (r <= 0) return pool[i] }
++  return pool[pool.length - 1]
++}
++export const favTop3 = (t: Taste) => t.rank.slice(0, 3)
+diff --git a/src/pages/Account.tsx b/src/pages/Account.tsx
+new file mode 100644
+index 0000000..8fb33ba
+--- /dev/null
++++ b/src/pages/Account.tsx
+@@ -0,0 +1,30 @@
++import { Btn, Page } from "../app/ui"
++import { claimKey, claimReward, claims, consent, digits, getRewards, getVerify, isVerified, orderStreak, REWARD_STEPS, savedNumber, setConsent, startVerify, streakInfo, useTick, getOrders } from "../lib/server"
++import { dateOf } from "../lib/store"
++import { mk } from "../data/sizes"
++export default function Account() {
++  useTick(); const v = getVerify(), ok = isVerified(), num = savedNumber(), s = streakInfo(), os = orderStreak(), rewards = getRewards().filter((r) => !r.used), orders = getOrders()
++  const spent = orders.filter((o) => o.status === "Paid" || o.status === "Delivered").reduce((n, o) => n + o.total, 0)
++  const need = digits(num).length >= 9
++  return (<Page title="Account" lead="No password. Your number is your account once we check it."><div className="grid max-w-[900px] gap-10 md:grid-cols-2">
++    <section aria-label="Your number"><h2 className="t-section">Your number</h2>
++      <p className="mt-1 text-muted-foreground">{need ? `Saved: ${"•".repeat(Math.max(0, digits(num).length - 3))}${digits(num).slice(-3)}` : "Enter your number on the Packs or Cart page first."}</p>
++      {need && (ok ? <p className="mt-2 font-semibold">Verified. Your streak, orders and suggestions are linked to this number.</p> :
++        v.status === "sent" && v.number === digits(num) ? <p className="mt-2">Waiting for us to confirm your message. This can take a little while.</p> :
++        <><p className="mt-2">Check your number so you can keep a streak and post suggestions straight away.</p>
++          <Btn className="mt-3" onClick={() => { startVerify(num); const c = getVerify().code; window.open("https://wa.me/?text=" + encodeURIComponent(`Verify my number: ${c}`), "_blank") }}>Verify on WhatsApp</Btn></>)}
++      {v.status === "sent" && v.number === digits(num) && <p className="mt-2 text-[13px] text-muted-foreground">Your code: <b className="mono">{v.code}</b>. Send it to us on WhatsApp if you have not yet.</p>}
++      <label className="mt-6 flex gap-2"><input type="checkbox" checked={consent()} onChange={(e) => setConsent(e.target.checked)} />If I win Customer of the Month, my first name may appear on the Winners page.</label>
++      <p className="mt-6 text-[13px] text-muted-foreground">We store your number, name, orders and choices to run your orders. Delete everything on request:{" "}
++        <button className="underline" onClick={() => { if (confirm("Delete everything saved on this phone?")) { Object.keys(localStorage).filter((k) => k.startsWith("ps.")).forEach((k) => localStorage.removeItem(k)); location.hash = "/"; location.reload() } }}>clear this phone</button>.</p></section>
++    <section aria-label="Streaks"><h2 className="t-section">Day streak</h2>
++      <p className="mt-1"><b className="display !text-[44px]">{s.n}</b> {s.n === 1 ? "day" : "days"} in a row with a spin. Best: {s.best}.</p>
++      <p className="mt-1 text-[13px] text-muted-foreground">{s.today ? "You spun today." : s.n > 0 ? "Spin today to keep it going." : "Spin a pack to start one."}</p>
++      <h2 className="t-section mt-8">Order streak</h2><p className="mt-1 text-muted-foreground">Paid orders no more than 30 days apart. You have {os.n}.{os.n > 0 ? ` Your streak started ${dateOf(Math.floor(os.start / 86400000))}.` : ""}</p>
++      <ul className="mt-3 space-y-2">{REWARD_STEPS.map((r) => { const got = claims().includes(claimKey(r.at, os.start)), can = os.n >= r.at && !got
++        return <li key={r.at} className={`flex items-center gap-3 border p-3 ${os.n >= r.at ? "border-[var(--flame)]" : "border-border text-muted-foreground"}`}><b className="mono w-14">{r.at} orders</b><span className="flex-1">{r.label}</span>
++          {got ? <span className="font-semibold">Claimed</span> : <Btn variant={can ? "flame" : "secondary"} disabled={!can} className="!h-11" onClick={() => claimReward(r.at)}>{can ? "Claim" : `${r.at - os.n} to go`}</Btn>}</li> })}</ul>
++      {rewards.length > 0 && <p className="mt-3 font-semibold">Waiting in your next order: {rewards.map((r) => r.text).join(", ")}.</p>}
++      <p className="mt-6 text-muted-foreground">Paid so far: {mk(spent)} across {orders.filter((o) => o.status === "Paid" || o.status === "Delivered").length} orders. <a href="#/orders" className="font-semibold text-accent underline">All orders</a></p></section>
++  </div></Page>)
++}
+diff --git a/src/pages/Admin.tsx b/src/pages/Admin.tsx
+new file mode 100644
+index 0000000..d55bfd7
+--- /dev/null
++++ b/src/pages/Admin.tsx
+@@ -0,0 +1,69 @@
++import { useState } from "react"
++import { Btn, Page } from "../app/ui"
++import { mk } from "../data/sizes"
++import { allAnime, addAnimeExtra, addExtra, allStickers, setTag } from "../lib/catalog"
++import { adminVerify, getAnimeRequests, getIdeas, getOrders, getVerify, getWinners, liftPauses, markRequestAdded, monthCandidates, monthName, patchCustom, patchIdea, patchOrder, publishWinner, removeWinner, setStatus, WINNER_CAP, useTick, type Status } from "../lib/server"
++import { shrink } from "../lib/img"
++import { cx, fmtDate } from "../lib/cx"
++import type { Tier } from "../data/stickers"
++// DEMO GATE: this passcode sits in the page code, so it is not security. The backend replaces it with a real login.
++const PASS = "admin"
++const TABS = ["Orders", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
++const sel = "h-11 border border-border bg-card px-2"
++export default function Admin() {
++  useTick(); const [ok, setOk] = useState(() => sessionStorage.getItem("ps.admin") === "1"), [pw, setPw] = useState(""), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
++  if (!ok) return (<Page title="Admin" lead="Demo passcode: admin. A real login replaces this when the backend is added."><form className="flex max-w-[360px] gap-2" onSubmit={(e) => { e.preventDefault(); if (pw === PASS) { sessionStorage.setItem("ps.admin", "1"); setOk(true) } }}>
++    <input type="password" aria-label="Passcode" value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 flex-1 border border-border bg-card px-3" /><Btn type="submit">Enter</Btn></form></Page>)
++  return (<Page title="Admin" lead="Changes apply on this phone while the site is a demo."><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
++    <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); setOk(false) }}>Lock</Btn></div>
++    <div className="mt-6">{tab === "Orders" ? <Orders /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts />}</div></Page>)
++}
++function Orders() {
++  const orders = getOrders(); const [err, setErr] = useState("")
++  if (!orders.length) return <p>No orders yet.</p>
++  return (<ul className="space-y-4">{err && <li role="alert" className="text-destructive">{err}</li>}{orders.map((o) => <li key={o.id} className="border border-border p-4">
++    <div className="flex flex-wrap items-center gap-3"><b className="mono">{o.id}</b><span>{o.name}</span><span className="text-muted-foreground">{o.number}</span><span className="ml-auto font-semibold">{mk(o.total)}</span></div>
++    <p className="mt-1 text-muted-foreground">{fmtDate(o.date)}, {o.place}{o.branch ? `, ${o.branch}` : ""}</p><p className="mt-1">{o.lines.join("; ")}</p>
++    <label className="mt-2 flex items-center gap-2"><span className="eyebrow">Status</span><select value={o.status} onChange={(e) => setStatus(o.id, e.target.value as Status)} className={sel}>{(["Sent", "Paid", "Delivered", "Cancelled"] as Status[]).map((s) => <option key={s}>{s}</option>)}</select></label>
++    {o.custom && <div className="mt-3 border-t border-border pt-3"><p className="font-semibold">Custom, {o.custom.size} cm. Buyer approval: {o.custom.approval}</p>{o.custom.note && <p>Changes asked: "{o.custom.note}"</p>}
++      <label className="mt-2 block"><span className="eyebrow">Upload preview</span><input type="file" accept="image/*" className="mt-1 block" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { patchCustom(o.id, { preview: await shrink(f, 900), approval: "ready", note: undefined }); setErr("") } catch (x) { setErr((x as Error).message) } }} /></label>
++      {o.custom.preview && <img src={o.custom.preview} alt="Preview" className="mt-2 max-h-40 border border-border" />}</div>}</li>)}</ul>)
++}
++function Stickers() {
++  const list = allStickers(), names = [...allAnime().map((a) => a.name), "Quotes", "Other"], [anime, setAnime] = useState("Other"), [tier, setTier] = useState<Tier>("common"), [msg, setMsg] = useState("")
++  const add = async (f?: File) => { if (!f) return; try { const src = await shrink(f), id = "x" + Date.now().toString(36); addExtra({ id, src, tier, anime, name: `${anime} ${f.name.replace(/\.\w+$/, "").slice(0, 20)}` }); setMsg("Added.") } catch (x) { setMsg((x as Error).message) } }
++  return (<div><div className="flex flex-wrap items-end gap-3 border border-border p-3"><label><span className="eyebrow block">Anime</span><select value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}>{names.map((n) => <option key={n}>{n}</option>)}</select></label>
++    <label><span className="eyebrow block">Tier</span><select value={tier} onChange={(e) => setTier(e.target.value as Tier)} className={sel}>{["common", "rare", "epic"].map((t) => <option key={t}>{t}</option>)}</select></label>
++    <label><span className="eyebrow block">Picture</span><input type="file" accept="image/*" onChange={(e) => add(e.target.files?.[0])} /></label>{msg && <span role="status">{msg}</span>}</div>
++    <p className="mt-3 text-muted-foreground">Legendary is always a custom sticker, so it is not a tier you can tag.</p>
++    <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">{list.map((s) => <li key={s.id} className={cx("border border-border p-2", s.off && "opacity-50")}><div className={`r-${s.tier} pcard !h-auto aspect-[3/4]`}><img src={s.src} alt={s.name} loading="lazy" /></div>
++      <select aria-label={`Anime for ${s.name}`} value={s.anime} onChange={(e) => setTag(s.id, { anime: e.target.value })} className={`${sel} mt-2 w-full`}>{[...new Set([...names, s.anime])].map((n) => <option key={n}>{n}</option>)}</select>
++      <select aria-label={`Tier for ${s.name}`} value={s.tier} onChange={(e) => setTag(s.id, { tier: e.target.value as Tier })} className={`${sel} mt-1 w-full`}>{["common", "rare", "epic"].map((t) => <option key={t}>{t}</option>)}</select>
++      <label className="mt-1 flex items-center gap-2"><input type="checkbox" checked={!s.off} onChange={(e) => setTag(s.id, { off: !e.target.checked })} />Available</label></li>)}</ul></div>)
++}
++function AnimeTab() {
++  const reqs = getAnimeRequests()
++  return !reqs.length ? <p>No missing-anime requests.</p> : <ul className="space-y-2">{reqs.map((r) => <li key={r.name} className="flex flex-wrap items-center gap-3 border border-border p-3"><b>{r.name}</b><span className="text-muted-foreground">{fmtDate(r.date)}</span>
++    {r.added ? <span className="ml-auto font-semibold">Added</span> : <Btn className="ml-auto" onClick={() => { addAnimeExtra(r.name); markRequestAdded(r.name) }}>Add to list</Btn>}</li>)}</ul>
++}
++function Numbers() {
++  const v = getVerify()
++  return (<div className="max-w-[560px] space-y-6"><section><h2 className="t-section">Number checks</h2>
++    {v.status === "sent" ? <p className="mt-2">Number ending {v.number.slice(-3)} sent code <b className="mono">{v.code}</b>. <Btn className="ml-2" onClick={adminVerify}>Mark verified</Btn></p> : <p className="mt-2 text-muted-foreground">{v.status === "verified" ? `Verified: number ending ${v.number.slice(-3)}.` : "No check waiting."}</p>}</section>
++    <section><h2 className="t-section">Spin pauses</h2><p className="mt-2 text-muted-foreground">Clears the 2-day rests and the one-week pause.</p><Btn className="mt-2" variant="secondary" onClick={liftPauses}>Lift all pauses</Btn></section></div>)
++}
++function Winners() {
++  const cand = monthCandidates(), won = getWinners(), [prize, setPrize] = useState<Record<string, string>>({}), [agreed, setAgreed] = useState<Record<string, boolean>>({})
++  return (<div className="max-w-[640px] space-y-6"><section><h2 className="t-section">Top 2 for {monthName()}</h2>
++    {!cand.length ? <p className="mt-2 text-muted-foreground">Nobody is above the minimum yet.</p> : <ul className="mt-3 space-y-3">{cand.map((c) => <li key={c.number} className="border border-border p-3"><p><b>{c.name}</b>, ends {c.number.slice(-3)}, paid {mk(c.total)}</p>
++      <label className="mt-2 block"><span className="eyebrow">Prize (up to {mk(WINNER_CAP)} list value)</span><select value={prize[c.number] ?? "Stock stickers"} onChange={(e) => setPrize({ ...prize, [c.number]: e.target.value })} className={`${sel} mt-1 w-full`}><option>Stock stickers</option><option>One custom sticker</option></select></label>
++      <label className="mt-2 flex gap-2"><input type="checkbox" checked={!!agreed[c.number]} onChange={(e) => setAgreed({ ...agreed, [c.number]: e.target.checked })} />Buyer agreed to appear</label>
++      <Btn className="mt-2" disabled={!agreed[c.number]} onClick={() => publishWinner({ month: monthName(), name: c.name.split(" ")[0], prize: `Prize: ${prize[c.number] ?? "Stock stickers"}, up to ${mk(WINNER_CAP)}` })}>Show on Winners page</Btn></li>)}</ul>}</section>
++    {won.length > 0 && <section><h2 className="t-section">On the Winners page</h2><ul className="mt-2 space-y-2">{won.map((w) => <li key={w.id} className="flex items-center gap-3 border border-border p-3"><span className="flex-1">{w.month}: {w.name}</span><Btn variant="secondary" onClick={() => removeWinner(w.id)}>Remove</Btn></li>)}</ul></section>}</div>)
++}
++function Posts() {
++  const reviews = getOrders().filter((o) => o.review), ideas = getIdeas()
++  return (<div className="grid gap-8 md:grid-cols-2"><section><h2 className="t-section">Reviews</h2>{!reviews.length ? <p className="mt-2 text-muted-foreground">None yet.</p> : <ul className="mt-2 space-y-2">{reviews.map((o) => <li key={o.id} className="border border-border p-3"><p>{"★".repeat(o.review!.stars)} {o.review!.text}</p><Btn variant="secondary" className="mt-2" onClick={() => patchOrder(o.id, { review: { ...o.review!, hidden: !o.review!.hidden } })}>{o.review!.hidden ? "Show" : "Hide"}</Btn></li>)}</ul>}</section>
++    <section><h2 className="t-section">Suggestions</h2>{!ideas.length ? <p className="mt-2 text-muted-foreground">None yet.</p> : <ul className="mt-2 space-y-2">{ideas.map((i) => <li key={i.id} className="border border-border p-3"><p>{i.text}</p><p className="text-[12px] text-muted-foreground">{i.state}{i.mark ? `, ${i.mark}` : ""}</p>
++      <div className="mt-2 flex flex-wrap gap-2"><Btn variant="secondary" onClick={() => patchIdea(i.id, { state: "posted" })}>Approve</Btn><Btn variant="secondary" onClick={() => patchIdea(i.id, { state: i.state === "hidden" ? "posted" : "hidden" })}>{i.state === "hidden" ? "Unhide" : "Hide"}</Btn><Btn variant="secondary" onClick={() => patchIdea(i.id, { mark: "Planned" })}>Planned</Btn><Btn variant="secondary" onClick={() => patchIdea(i.id, { mark: "Added" })}>Added</Btn></div></li>)}</ul>}</section></div>)
++}
+diff --git a/src/pages/Board.tsx b/src/pages/Board.tsx
+index 67c9f96..4f33337 100644
+--- a/src/pages/Board.tsx
++++ b/src/pages/Board.tsx
+@@ -1,10 +1,10 @@
+ import { Page } from "../app/ui"
+-import { STICKERS } from "../data/stickers"
++import { findSticker } from "../lib/catalog"
+ import { likeShare, getShares, useTick } from "../lib/server"
+ export default function Board() {
+   useTick(); const all = getShares()
+   return (<Page title="Pulls board" lead="Real packs that buyers chose to share.">{!all.length ? <p>Nothing shared yet. <a href="#/packs" className="font-semibold text-accent underline">Open a pack</a></p> :
+     <ul className="grid gap-4 md:grid-cols-2">{all.map((p) => <li key={p.id} className="border border-border p-4">
+-      <div className="flex flex-wrap gap-2">{p.ids.map((id) => { const s = STICKERS.find((x) => x.id === id); return s ? <div key={id} className={`r-${s.tier} pcard !h-20 !w-14`}><img src={s.src} alt={s.name} /></div> : <span key={id} className="grid h-20 w-14 place-items-center bg-[var(--flame)] text-[10px] font-semibold text-[var(--deep)]">Custom</span> })}</div>
++      <div className="flex flex-wrap gap-2">{p.ids.map((id) => { const s = findSticker(id); return s ? <div key={id} className={`r-${s.tier} pcard !h-20 !w-14`}><img src={s.src} alt={s.name} /></div> : <span key={id} className="grid h-20 w-14 place-items-center bg-[var(--flame)] text-[10px] font-semibold text-[var(--deep)]">Custom</span> })}</div>
+       <button aria-pressed={p.liked} onClick={() => likeShare(p.id)} className="mt-3 h-11 font-semibold">{p.liked ? "♥ Liked" : "♡ Like"}</button></li>)}</ul>}</Page>)
+ }
+diff --git a/src/pages/Cart.tsx b/src/pages/Cart.tsx
+index 860938b..ce97207 100644
+--- a/src/pages/Cart.tsx
++++ b/src/pages/Cart.tsx
+@@ -1,30 +1,39 @@
+ import { useState } from "react"
+ import { Btn, Page } from "../app/ui"
+ import { mk, sizeOf } from "../data/sizes"
+-import { PACK_PRICE, STICKERS } from "../data/stickers"
+-import { addSingle, getCart, getSingles, newOrderId, removeFromCart, saveNumber, savedNumber, saveOrder, useTick } from "../lib/server"
+-const find = (id: string) => STICKERS.find((s) => s.id === id)
++import { PACK_PRICE } from "../data/stickers"
++import { findSticker } from "../lib/catalog"
++import { addSingle, digits, getCart, getRewards, getSingles, MIN_DELIVERY, newOrderId, PLACES, removeFromCart, saveNumber, savedNumber, saveOrder, useTick } from "../lib/server"
+ const field = "mt-1 block h-11 w-full border-0 border-b border-foreground/40 bg-transparent"
+ export default function Cart() {
+-  useTick(); const packs = getCart(), singles = getSingles().filter((x) => sizeOf(x.size))
++  useTick(); const packs = getCart(), singles = getSingles().filter((x) => sizeOf(x.size)), rewards = getRewards().filter((r) => !r.used)
+   const total = singles.reduce((n, x) => n + x.qty * sizeOf(x.size)!.price, 0) + packs.reduce((n, p) => n + PACK_PRICE[p.size], 0)
+-  const [name, setName] = useState(""), [num, setNum] = useState(savedNumber()), [agree, setAgree] = useState(false)
+-  const empty = !packs.length && !singles.length, ok = !empty && agree && name.trim().length > 1 && num.replace(/\D/g, "").length >= 9
++  const [name, setName] = useState(""), [num, setNum] = useState(savedNumber()), [agree, setAgree] = useState(false), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState("")
++  const pl = PLACES.find((p) => p.id === place)!, short = pl.cts && total < MIN_DELIVERY
++  const empty = !packs.length && !singles.length, hasCustom = packs.some((p) => p.ids.some((id) => !findSticker(id)))
++  const ok = !empty && agree && name.trim().length > 1 && digits(num).length >= 9 && !short && (!pl.cts || branch.trim().length > 1)
+   const send = () => {
+     const id = newOrderId()
+-    const lines = [...singles.map((x) => `${x.qty} x ${find(x.id)?.name ?? x.id}, ${x.size}`), ...packs.map((p) => `Pack of ${p.size}: ${p.ids.join(", ")}`)]
+-    window.open("https://wa.me/?text=" + encodeURIComponent(`Order ${id}\n${lines.join("\n")}\nTotal: ${mk(total)}\nName: ${name}\nNumber: ${num}`), "_blank")
+-    saveNumber(num); saveOrder(id, lines); location.hash = "/orders"
++    const lines = [...singles.map((x) => `${x.qty} x ${findSticker(x.id)?.name ?? x.id}, ${x.size}`), ...packs.map((p) => `Pack of ${p.size}: ${p.ids.map((i) => findSticker(i)?.name ?? "Custom sticker (Legendary)").join(", ")}`), ...rewards.map((r) => r.text + " (reward)")]
++    window.open("https://wa.me/?text=" + encodeURIComponent(`Order ${id}\n${lines.join("\n")}\nTotal: ${mk(total)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", nearest CTS branch: " + branch : ""}`), "_blank")
++    saveNumber(num); saveOrder({ id, lines, total, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: hasCustom ? { size: "4 x 6", text: "", approval: "waiting" } : undefined })
++    location.hash = "/order/" + id
+   }
+   return (<Page title="Cart">{empty ? <p>Your cart is empty. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> : <div className="grid gap-8 md:grid-cols-[1fr_340px]">
+     <ul className="space-y-3">
+-      {singles.map((x) => <li key={x.id + x.size} className="flex items-center gap-3 border border-border p-3"><img src={find(x.id)?.src} alt="" className="h-16 w-12 object-contain" /><span className="flex-1"><b>{find(x.id)?.name}</b><br />{x.size} cm, {mk(sizeOf(x.size)!.price)}</span>
++      {singles.map((x) => <li key={x.id + x.size} className="flex items-center gap-3 border border-border p-3"><img src={findSticker(x.id)?.src} alt="" className="h-16 w-12 object-contain" /><span className="flex-1"><b>{findSticker(x.id)?.name}</b><br />{x.size} cm, {mk(sizeOf(x.size)!.price)}</span>
+         <Btn variant="secondary" aria-label="One fewer" onClick={() => addSingle(x.id, x.size, -1)}>−</Btn><b>{x.qty}</b><Btn variant="secondary" aria-label="One more" onClick={() => addSingle(x.id, x.size)}>+</Btn></li>)}
+       {packs.map((p) => <li key={p.key} className="border border-border p-3"><div className="flex justify-between"><b>Pack of {p.size}, {mk(PACK_PRICE[p.size])}</b><button className="text-accent underline" onClick={() => removeFromCart(p.key)}>Remove</button></div>
+-        <div className="mt-2 flex flex-wrap gap-2">{p.ids.map((id) => find(id) ? <img key={id} src={find(id)!.src} alt={find(id)!.name} className="h-16 w-12 object-contain" /> : <span key={id} className="grid h-16 w-12 place-items-center bg-[var(--flame)] text-[10px] font-semibold">Custom</span>)}</div></li>)}
++        <div className="mt-2 flex flex-wrap gap-2">{p.ids.map((id) => findSticker(id) ? <img key={id} src={findSticker(id)!.src} alt={findSticker(id)!.name} className="h-16 w-12 object-contain" /> : <span key={id} className="grid h-16 w-12 place-items-center bg-[var(--flame)] text-[10px] font-semibold">Custom</span>)}</div></li>)}
++      {rewards.map((r) => <li key={r.id} className="border border-dashed border-[var(--truffle)] p-3"><b>{r.text}</b><br /><span className="text-muted-foreground">Streak reward, free. Added to your next order.</span></li>)}
+     </ul>
+     <div className="space-y-4"><label className="block"><span className="eyebrow">Your name</span><input value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>
+       <label className="block"><span className="eyebrow">WhatsApp number</span><input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value)} className={field} /></label>
++      <label className="block"><span className="eyebrow">Delivery</span><select value={place} onChange={(e) => setPlace(e.target.value)} className="mt-1 block h-11 w-full border border-border bg-card px-2">{PLACES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
++      {pl.cts && <label className="block"><span className="eyebrow">Nearest CTS branch</span><input value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="e.g. Limbe" className={field} /><span className="mt-1 block text-[12px] text-muted-foreground">CTS only. We agree the fee with you on WhatsApp.</span></label>}
++      {short && <p role="alert" className="text-destructive">Delivery outside MUBAS and KUHES starts at {mk(MIN_DELIVERY)}. Add {mk(MIN_DELIVERY - total)} more, or choose a hand over.</p>}
++      {hasCustom && <p className="text-[13px]">Your Legendary is a custom sticker. You send the picture on the order page after you order.</p>}
++      <p className="t-section">Total {mk(total)}</p>
+       <label className="flex gap-2"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />I agree to pay {mk(total)}, plus any delivery fee.</label>
+       <Btn className="w-full" disabled={!ok} onClick={send}>Send order on WhatsApp</Btn></div></div>}</Page>)
+ }
+diff --git a/src/pages/Custom.tsx b/src/pages/Custom.tsx
+index c26a68b..a2131e4 100644
+--- a/src/pages/Custom.tsx
++++ b/src/pages/Custom.tsx
+@@ -1,13 +1,27 @@
+ import { useState } from "react"
+ import { Page } from "../app/ui"
++import { VoiceNote } from "../components/VoiceNote"
+ import { mk, SIZES } from "../data/sizes"
++import { digits, newOrderId, saveNumber, savedNumber, saveOrder } from "../lib/server"
++const field = "block w-full border border-border bg-card p-3"
+ export default function Custom() {
+-  const [size, setSize] = useState("4 x 6"), [text, setText] = useState(""), [pic, setPic] = useState("")
+-  const field = "block w-full border border-border bg-card p-3"
+-  return (<Page title="Custom sticker" lead="Attach your picture in the WhatsApp chat after it opens."><div className="max-w-[480px] space-y-4">
+-    <select aria-label="Size" value={size} onChange={(e) => setSize(e.target.value)} className={field}>{SIZES.filter((x) => x.custom).map((x) => <option key={x.label} value={x.label}>{x.label}, {mk(x.custom!)}</option>)}</select>
+-    <input type="file" accept="image/*" aria-label="Picture" onChange={(e) => { const f = e.target.files?.[0]; setPic(f ? URL.createObjectURL(f) : "") }} />
+-    {pic && <img src={pic} alt="Your picture" className="max-h-64" />}
+-    <textarea aria-label="Description" placeholder="Describe your sticker" rows={4} value={text} onChange={(e) => setText(e.target.value)} className={field} />
+-    <a target="_blank" rel="noreferrer" className="inline-block bg-primary px-5 py-3 font-semibold text-primary-foreground" href={`https://wa.me/?text=${encodeURIComponent(`Custom sticker, ${size}. ${text}`)}`}>Send on WhatsApp</a></div></Page>)
++  const [size, setSize] = useState("4 x 6"), [text, setText] = useState(""), [pic, setPic] = useState(""), [voice, setVoice] = useState(false), [name, setName] = useState(""), [num, setNum] = useState(savedNumber())
++  const z = SIZES.find((x) => x.label === size)!, ok = name.trim().length > 1 && digits(num).length >= 9 && (!!pic || voice || text.trim().length > 4)
++  const send = () => {
++    const id = newOrderId(), line = `Custom sticker, ${size} cm`
++    window.open("https://wa.me/?text=" + encodeURIComponent(`Order ${id}\n${line}. ${text}\n${pic ? "Picture attached below.\n" : ""}${voice ? "Voice note attached below.\n" : ""}Total: ${mk(z.custom!)}\nName: ${name}\nNumber: ${num}`), "_blank")
++    saveNumber(num); saveOrder({ id, lines: [line + (text ? `: ${text}` : "")], total: z.custom!, name: name.trim(), number: num, place: "Hand over at MUBAS", custom: { size, text, approval: "waiting" } }, true)
++    location.hash = "/order/" + id
++  }
++  return (<Page title="Custom sticker" lead="Tell us what you want. We send a preview first. We print after you approve it and pay."><div className="max-w-[520px] space-y-4">
++    <label className="block"><span className="eyebrow">Size</span><select value={size} onChange={(e) => setSize(e.target.value)} className={`${field} mt-1`}>{SIZES.filter((x) => x.custom).map((x) => <option key={x.label} value={x.label}>{x.label} cm, {mk(x.custom!)}</option>)}</select></label>
++    <label className="block"><span className="eyebrow">Picture</span><input type="file" accept="image/*" className="mt-1 block" onChange={(e) => { const f = e.target.files?.[0]; setPic(f ? URL.createObjectURL(f) : "") }} /></label>
++    {pic && <img src={pic} alt="Your picture" className="max-h-64 border border-border" />}
++    <label className="block"><span className="eyebrow">Describe it</span><textarea rows={4} placeholder="Colours, text, style" value={text} onChange={(e) => setText(e.target.value)} className={`${field} mt-1`} /></label>
++    <div><span className="eyebrow">Or say it</span><div className="mt-1"><VoiceNote onChange={setVoice} /></div></div>
++    <label className="block"><span className="eyebrow">Your name</span><input value={name} onChange={(e) => setName(e.target.value)} className={`${field} mt-1 !p-0 h-11 px-3`} /></label>
++    <label className="block"><span className="eyebrow">WhatsApp number</span><input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value)} className={`${field} mt-1 !p-0 h-11 px-3`} /></label>
++    <p className="t-section">{mk(z.custom!)}</p>
++    <button disabled={!ok} onClick={send} className="inline-flex h-11 items-center bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-40">Send on WhatsApp</button>
++    <p className="text-[12px] text-muted-foreground">WhatsApp opens with your order. Attach your picture and voice note in the chat; they cannot travel inside the link.</p></div></Page>)
+ }
+diff --git a/src/pages/Faq.tsx b/src/pages/Faq.tsx
+index 7277edf..bc8d99e 100644
+--- a/src/pages/Faq.tsx
++++ b/src/pages/Faq.tsx
+@@ -1,13 +1,19 @@
+ import { Page } from "../app/ui"
+ import { TIERS } from "../data/stickers"
+-import { MAX_SPINS, PITY_AT } from "../lib/server"
++import { MAX_SPINS, MIN_DELIVERY, PITY_AT, WINNER_CAP, WINNER_MIN } from "../lib/server"
++import { mk } from "../data/sizes"
+ const QA = [
+-  ["How many spins do I get?", `${MAX_SPINS} a day for each pack size. If you spin again, you keep the new result.`],
+-  ["What are my chances?", `Per card: ${TIERS.map((t) => `${t.label} ${Math.round(t.chance * 100)}%`).join(", ")}.`],
++  ["How many spins do I get?", `${MAX_SPINS} for each pack size, then a 2-day rest. If you spin again, you keep the new result. If you have 3 spin days in a row and no order, spinning pauses for a week.`],
++  ["What are my chances?", `Per card: ${TIERS.map((t) => `${t.label} ${Math.round(t.chance * 100)}%`).join(", ")}. The Packs page shows each size and list price.`],
+   ["Is there a limit per pack?", "At most 2 Rare, 2 Epic and 1 Legendary. Any extra becomes a Common, so real chances are a little lower than listed."],
+   ["Is a Legendary guaranteed?", `After ${PITY_AT} packs added to your cart without one, the next pack has one.`],
+-  ["How do I pay?", "Send your order, then pay using the options sent on WhatsApp."],
+-  ["Can I win a prize?", "Each month the top two customers win one."],
++  ["Is a pack worth what I pay?", "At list price, every pack is worth at least what you pay. Rarer cards push it higher."],
++  ["What is My favourites?", "A pack weighted 50, 30 and 20 percent towards your top 3 anime. Rank them in My anime."],
++  ["What is a Legendary?", "A custom sticker, up to 4 x 6 cm, included in the pack price. Send your picture on the order page after you order."],
++  ["How do I pay?", "Send your order, then pay using the options sent on WhatsApp. Unpaid orders cancel after 1 week."],
++  ["How does delivery work?", `Hand over at MUBAS or KUHES, or send by CTS only. Delivery outside MUBAS and KUHES starts at ${mk(MIN_DELIVERY)}. We agree the fee on WhatsApp.`],
++  ["What do streaks give?", "Paid orders within 30 days of each other: 2 orders gives 1 extra spin, 3 gives 1 free random sticker, 5 gives 1 free custom sticker."],
++  ["Can I win a prize?", `Each month the top two customers (above ${mk(WINNER_MIN)} paid) win a prize worth up to ${mk(WINNER_CAP)} at list price: stock stickers or a custom sticker.`],
+   ["Is this the final shop?", "This is a demo. Results are saved on your phone only."],
+ ]
+ export default function Faq() {
+diff --git a/src/pages/Home.tsx b/src/pages/Home.tsx
+index d4038da..995a94a 100644
+--- a/src/pages/Home.tsx
++++ b/src/pages/Home.tsx
+@@ -1,17 +1,16 @@
+-import { STICKERS } from "../data/stickers"
++import { liveStickers } from "../lib/catalog"
+ import { Link } from "../app/ui"
+ import { Band } from "../components/Band"
+ import { CutoutCard, HeroSlides } from "../components/blocks"
+-import { streak, useTick } from "../lib/server"
++import { getOrders, streak, useTick } from "../lib/server"
+ const order = { legendary: 0, epic: 1, rare: 2, common: 3 }
+-const FEATURED = [...STICKERS].sort((a, b) => order[a.tier] - order[b.tier]).slice(0, 8)
+ const CARDS = [
+   { src: "/hero/law.webp", pin: "Start", label: "01", title: "Open a pack", description: "Five or ten surprise stickers.", cta: "Open now", href: "#/packs" },
+   { src: "/hero/levi.webp", pin: "Monthly", label: "02", title: "Winners", description: "See the Customer of the Month.", cta: "See winners", href: "#/winners" },
+   { src: "/hero/ace.webp", pin: "Guide", label: "03", title: "How it works", description: "Spins, chances and ordering.", cta: "Read the FAQ", href: "#/faq" },
+ ]
+ export default function Home() {
+-  useTick(); const s = streak()
++  useTick(); const s = streak(), FEATURED = [...liveStickers()].sort((a, b) => order[a.tier] - order[b.tier]).slice(0, 8), reviews = getOrders().filter((o) => o.review && !o.review.hidden).slice(0, 3)
+   return (<main id="main" className="home-depth">
+     <Band kind="grid" tone="sky" cover={92} side="left" className="mt-6 pb-10 pt-8"><div className="wrap">
+       <HeroSlides>
+@@ -24,5 +23,6 @@ export default function Home() {
+     </div></Band>
+     <section className="mt-12" aria-label="Featured stickers"><h2 className="t-section wrap">Featured stickers</h2>
+       <ul className="car car-track mt-6">{FEATURED.map((s) => <li key={s.id} className={`car-card r-${s.tier} !w-[200px] !flex-[0_0_200px]`}><div className="pcard"><img src={s.src} alt={s.name} loading="lazy" /><span className="badge">{s.tier}</span></div></li>)}</ul></section>
++    {reviews.length > 0 && <section className="wrap mt-12" aria-label="Reviews"><h2 className="t-section">What buyers say</h2><ul className="mt-4 grid gap-4 md:grid-cols-3">{reviews.map((o) => <li key={o.id} className="border border-border p-4"><p>{"★".repeat(o.review!.stars)}</p><p className="mt-1">{o.review!.text}</p><p className="mt-2 text-[12px] text-muted-foreground">{o.name.split(" ")[0]}</p></li>)}</ul></section>}
+   </main>)
+ }
+diff --git a/src/pages/Ideas.tsx b/src/pages/Ideas.tsx
+index 1b72b4a..651d02c 100644
+--- a/src/pages/Ideas.tsx
++++ b/src/pages/Ideas.tsx
+@@ -1,12 +1,13 @@
+ import { useState } from "react"
+ import { Btn, Page } from "../app/ui"
+-import { addIdea, commentIdea, getIdeas, likeIdea, useTick } from "../lib/server"
++import { addIdea, commentIdea, getIdeas, isVerified, likeIdea, useTick } from "../lib/server"
+ const field = "h-11 w-full border border-border bg-card px-3"
+ export default function Ideas() {
+   useTick(); const [text, setText] = useState("")
+   return (<Page title="Suggestion box"><div className="max-w-[640px]">
++    {!isVerified() && <p className="mb-3 text-muted-foreground">Verified numbers post straight away. Others wait for approval. <a href="#/account" className="underline">Verify your number</a></p>}
+     <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { addIdea(text.trim()); setText("") } }}><input aria-label="Your suggestion" placeholder="Your suggestion" value={text} onChange={(e) => setText(e.target.value)} className={field} /><Btn type="submit">Post</Btn></form>
+-    <ul className="mt-6 space-y-4">{getIdeas().map((i) => <li key={i.id} className="border border-border p-4"><p className="t-card">{i.text}</p><span className="text-[12px] text-muted-foreground">Waiting for approval</span>
++    <ul className="mt-6 space-y-4">{getIdeas().filter((i) => i.state !== "hidden").map((i) => <li key={i.id} className="border border-border p-4"><p className="t-card">{i.text}</p>{i.state === "pending" ? <span className="text-[12px] text-muted-foreground">Waiting for approval</span> : i.mark ? <span className="bg-[var(--flame)] px-2 py-0.5 text-[12px] font-semibold text-[var(--deep)]">{i.mark}</span> : null}
+       <button aria-pressed={i.liked} onClick={() => likeIdea(i.id)} className="ml-4 h-11 font-semibold">{i.liked ? "♥ Liked" : "♡ Like"}</button>
+       {i.comments.map((c, n) => <p key={n} className="border-l-2 border-border pl-3">{c}</p>)}
+       <form className="mt-2" onSubmit={(e) => { e.preventDefault(); const el = e.currentTarget.elements.namedItem("c") as HTMLInputElement; if (el.value.trim()) { commentIdea(i.id, el.value.trim()); el.value = "" } }}><input name="c" aria-label="Your thoughts" placeholder="Add your thoughts" className={field} /></form></li>)}</ul></div></Page>)
+diff --git a/src/pages/MyAnime.tsx b/src/pages/MyAnime.tsx
+new file mode 100644
+index 0000000..bc3c2f0
+--- /dev/null
++++ b/src/pages/MyAnime.tsx
+@@ -0,0 +1,24 @@
++import { Btn, Page } from "../app/ui"
++import { AnimeSearch } from "../components/AnimeSearch"
++import { getTaste, saveTaste, topAnime } from "../lib/taste"
++import { useTick } from "../lib/store"
++import { Icon } from "../ui/icons"
++const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
++export default function MyAnime() {
++  useTick(); const t = getTaste()
++  const move = (i: number, by: number) => { const r = [...t.rank], j = i + by; if (j < 0 || j >= r.length) return; [r[i], r[j]] = [r[j], r[i]]; saveTaste({ ...t, rank: r }) }
++  return (<Page title="My anime" lead="Your ranking and what you have watched. My favourites packs use your top 3.">
++    <div className="grid gap-10 md:grid-cols-2">
++      <section aria-label="Favourites"><h2 className="t-section">Favourites, best first</h2>
++        {!t.rank.length ? <p className="mt-2 text-muted-foreground">Nothing ranked yet. Search below and tap to add.</p> :
++          <ol className="mt-3 space-y-2">{t.rank.map((a, i) => <li key={a} className="flex items-center gap-2 border border-border p-2"><b className="mono w-6 text-center">{i + 1}</b><span className="flex-1 font-semibold">{a}{i < 3 ? <span className="ml-2 text-[12px] font-normal text-muted-foreground">{["50%", "30%", "20%"][i]} of a favourites pack</span> : null}</span>
++            <Btn variant="secondary" className="!h-11 !w-11 !px-0" aria-label={`Move ${a} up`} disabled={i === 0} onClick={() => move(i, -1)}><Icon name="chevDown" className="rotate-180" /></Btn>
++            <Btn variant="secondary" className="!h-11 !w-11 !px-0" aria-label={`Move ${a} down`} disabled={i === t.rank.length - 1} onClick={() => move(i, 1)}><Icon name="chevDown" /></Btn>
++            <Btn variant="secondary" className="!h-11 !w-11 !px-0" aria-label={`Remove ${a}`} onClick={() => saveTaste({ ...t, rank: flip(t.rank, a) })}><Icon name="x" /></Btn></li>)}</ol>}
++        <h3 className="t-card mt-6">Add favourites</h3><div className="mt-2"><AnimeSearch ordered selected={t.rank} onToggle={(n) => saveTaste({ ...t, rank: flip(t.rank, n) })} /></div></section>
++      <section aria-label="Watched"><h2 className="t-section">Watched ({t.watched.length})</h2><p className="mt-1 text-muted-foreground">Tap to tick or untick.</p>
++        <div className="mt-3"><AnimeSearch selected={t.watched} onToggle={(n) => saveTaste({ ...t, watched: flip(t.watched, n) })} /></div>
++        {topAnime(t).length > 0 && <p className="mt-6 text-muted-foreground">Your shop leans towards: {topAnime(t).map(([a]) => a).join(", ")}.</p>}
++        <a href="#/welcome" className="mt-4 inline-block font-semibold text-accent underline">Redo Pick your style</a></section>
++    </div></Page>)
++}
+diff --git a/src/pages/Order.tsx b/src/pages/Order.tsx
+new file mode 100644
+index 0000000..e04519c
+--- /dev/null
++++ b/src/pages/Order.tsx
+@@ -0,0 +1,32 @@
++import { useState } from "react"
++import { Btn, Page } from "../app/ui"
++import { mk } from "../data/sizes"
++import { getOrder, patchCustom, patchOrder, useTick, type Status } from "../lib/server"
++import { fmtDate } from "../lib/cx"
++import { STATUS_STYLE } from "./Orders"
++const FLOW: Status[] = ["Sent", "Paid", "Delivered"]
++const wa = (t: string) => `https://wa.me/?text=${encodeURIComponent(t)}`
++export default function OrderPage({ id }: { id: string }) {
++  useTick(); const o = getOrder(id), [note, setNote] = useState(""), [stars, setStars] = useState(5), [text, setText] = useState("")
++  if (!o) return <Page title="Order not found" lead="Check the link, or open your orders on the phone you ordered with."><a className="font-semibold text-accent underline" href="#/orders">Your orders</a></Page>
++  const at = FLOW.indexOf(o.status), c = o.custom
++  return (<Page title={`Order ${o.id}`} lead={`Placed ${fmtDate(o.date)}. ${o.status === "Sent" ? "Pay with the options we sent on WhatsApp. Unpaid orders cancel after 1 week." : ""}`}><div className="max-w-[720px] space-y-8">
++    <section aria-label="Status"><div className="flex flex-wrap items-center gap-2"><span className={`px-3 py-1 text-[13px] font-semibold ${STATUS_STYLE[o.status]}`}>{o.status}</span><a className="font-semibold text-accent underline" target="_blank" rel="noreferrer" href={wa("Question about order " + o.id)}>Ask about this order</a></div>
++      {o.status !== "Cancelled" && <ol className="mt-4 grid grid-cols-3 gap-2">{FLOW.map((s, i) => <li key={s} className={`border-t-4 pt-2 ${i <= at ? "border-[var(--flame)] font-semibold" : "border-border text-muted-foreground"}`}>{s}{i <= at && s !== "Sent" && o.paidAt && s === "Paid" ? <span className="block text-[12px] font-normal">{fmtDate(o.paidAt)}</span> : null}</li>)}</ol>}</section>
++    <section aria-label="Items"><h2 className="t-section">Items</h2><ul className="mt-2 list-disc pl-5">{o.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
++      <p className="mt-3 t-card">Total {mk(o.total)}</p><p className="text-muted-foreground">{o.place}{o.branch ? `, nearest CTS branch: ${o.branch}` : ""}</p></section>
++    {c && <section aria-label="Custom sticker"><h2 className="t-section">Your custom sticker ({c.size} cm)</h2>
++      {c.approval === "waiting" && <><p className="mt-2">Send your picture and a short description on WhatsApp. We make a preview and show it here. Printing starts after you approve it and pay.</p><a className="mt-3 inline-flex h-11 items-center bg-primary px-5 font-semibold text-primary-foreground" target="_blank" rel="noreferrer" href={wa(`Custom sticker for order ${o.id}, ${c.size}. `)}>Send picture on WhatsApp</a></>}
++      {c.preview && c.approval !== "waiting" && <div className="mt-3"><img src={c.preview} alt="Preview of your sticker" className="max-h-72 border border-border" />
++        {c.approval === "ready" && <><div className="mt-3 flex flex-wrap gap-2"><Btn variant="flame" onClick={() => patchCustom(o.id, { approval: "approved" })}>Approve preview</Btn></div>
++          <label className="mt-3 block"><span className="eyebrow">Want changes?</span><textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} className="mt-1 block w-full border border-border bg-card p-3" placeholder="What should change?" /></label>
++          <Btn variant="secondary" className="mt-2" disabled={note.trim().length < 3} onClick={() => { patchCustom(o.id, { approval: "changes", note: note.trim() }); setNote("") }}>Ask for changes</Btn></>}
++        {c.approval === "approved" && <p className="mt-2 font-semibold">Approved. We print it once your order is paid.</p>}
++        {c.approval === "changes" && <p className="mt-2">Changes asked: "{c.note}". A new preview will appear here.</p>}</div>}
++    </section>}
++    {o.status === "Delivered" && <section aria-label="Review"><h2 className="t-section">Your review</h2>{o.review ? <p className="mt-2">{"★".repeat(o.review.stars)}{"☆".repeat(5 - o.review.stars)} {o.review.text}</p> : <form className="mt-2 space-y-3" onSubmit={(e) => { e.preventDefault(); patchOrder(o.id, { review: { stars, text: text.trim() } }) }}>
++      <div role="radiogroup" aria-label="Stars" className="flex gap-1">{[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} role="radio" aria-checked={stars === n} aria-label={`${n} stars`} onClick={() => setStars(n)} className="size-11 text-[24px]">{n <= stars ? "★" : "☆"}</button>)}</div>
++      <textarea aria-label="Review" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="How were your stickers?" className="block w-full border border-border bg-card p-3" /><Btn type="submit" disabled={text.trim().length < 3}>Post review</Btn></form>}
++      <p className="mt-3 text-[13px] text-muted-foreground">Something wrong or damaged? Report it within 48 hours with a photo: <a className="underline" target="_blank" rel="noreferrer" href={wa("Problem with order " + o.id)}>message us</a>.</p></section>}
++  </div></Page>)
++}
+diff --git a/src/pages/Orders.tsx b/src/pages/Orders.tsx
+index 977854e..9fd7fdf 100644
+--- a/src/pages/Orders.tsx
++++ b/src/pages/Orders.tsx
+@@ -1,11 +1,12 @@
+ import { Page } from "../app/ui"
++import { mk } from "../data/sizes"
+ import { getOrders, useTick } from "../lib/server"
++export const STATUS_STYLE: Record<string, string> = { Sent: "bg-muted text-foreground", Paid: "bg-[var(--flame)] text-[var(--deep)]", Delivered: "bg-primary text-primary-foreground", Cancelled: "bg-destructive text-destructive-foreground" }
+ export default function Orders() {
+   useTick(); const orders = getOrders()
+-  return (<Page title="Orders">{!orders.length ? <p>No orders yet. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> :
+-    <ul className="space-y-4">{orders.map((o) => <li key={o.id} className="border border-border p-4">
+-      <div className="flex flex-wrap justify-between gap-2"><b className="mono">{o.id}</b><span className="bg-primary px-3 py-1 text-[12px] font-semibold text-primary-foreground">{o.status}</span></div>
+-      <p className="mt-1 text-[12px] text-muted-foreground">{new Date(o.date).toLocaleDateString("en-GB")}</p>
+-      <ul className="mt-2">{o.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+-      <a className="mt-3 inline-block font-semibold text-accent underline" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent("Question about order " + o.id)}`}>Ask about this order</a></li>)}</ul>}</Page>)
++  return (<Page title="Orders" lead="Tap an order to follow it, approve a custom preview or leave a review.">{!orders.length ? <p>No orders yet. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> :
++    <ul className="space-y-4">{orders.map((o) => <li key={o.id}><a href={`#/order/${o.id}`} className="lift block border border-border p-4">
++      <div className="flex flex-wrap justify-between gap-2"><b className="mono">{o.id}</b><span className={`px-3 py-1 text-[12px] font-semibold ${STATUS_STYLE[o.status]}`}>{o.status}</span></div>
++      <p className="mt-1 text-[12px] text-muted-foreground">{new Date(o.date).toLocaleDateString("en-GB")}{o.total ? `, ${mk(o.total)}` : ""}{o.custom?.approval === "ready" ? ", preview ready" : ""}</p>
++      <p className="mt-2 line-clamp-2">{o.lines.join("; ")}</p></a></li>)}</ul>}</Page>)
+ }
+diff --git a/src/pages/Packs.tsx b/src/pages/Packs.tsx
+index 0a5c738..4cd49e8 100644
+--- a/src/pages/Packs.tsx
++++ b/src/pages/Packs.tsx
+@@ -2,39 +2,57 @@ import { useEffect, useRef, useState } from "react"
+ import FlipCardJs from "../vendor/FlipCard"
+ import "../vendor/FlipCard.css"
+ import { Btn, Page } from "../app/ui"
+-import { PACK_PRICE, PACK_SIZE, type Sticker } from "../data/stickers"
+-import { sharePack, addToCart, MAX_SPINS, PITY_AT, pity, saveNumber, savedNumber, spin, spinsLeft, useTick } from "../lib/server"
++import { LIST_PRICE, PACK_PRICE, PACK_SIZE, TIERS, type Sticker } from "../data/stickers"
++import { addToCart, bonusSpins, favouritesReady, listValue, MAX_SPINS, pausedUntil, pity, PITY_AT, restUntil, saveNumber, savedNumber, sharePack, spin, spinsLeft, streak, useTick, type PackMode, digits } from "../lib/server"
++import { dateOf } from "../lib/store"
++import { getTaste } from "../lib/taste"
++import { mk } from "../data/sizes"
+ const FlipCard: any = FlipCardJs
+ export default function Packs() {
+   useTick()
+-  const [size, setSize] = useState<5 | 10>(5), [num, setNum] = useState(savedNumber()), [cards, setCards] = useState<Sticker[] | null>(null)
++  const [size, setSize] = useState<5 | 10>(5), [mode, setMode] = useState<PackMode>("random"), [num, setNum] = useState(savedNumber()), [cards, setCards] = useState<Sticker[] | null>(null)
+   const [flip, setFlip] = useState<boolean[]>([]), [done, setDone] = useState(false), [flash, setFlash] = useState(false), [added, setAdded] = useState(false), [pityHit, setPityHit] = useState(false)
+   const timers = useRef<number[]>([]); const clear = () => { timers.current.forEach(clearTimeout); timers.current = [] }
+   useEffect(() => clear, [])
+-  const ok = num.replace(/\D/g, "").length >= 9, left = spinsLeft(size), busy = !!cards && !done
++  const ok = digits(num).length >= 9, left = spinsLeft(size), busy = !!cards && !done, paused = pausedUntil(), rest = restUntil(size), fav = favouritesReady(), top3 = getTaste().rank.slice(0, 3)
+   const open = () => {
+     if (!ok || left <= 0 || busy) return
+-    clear(); saveNumber(num); const r = spin(size); setCards(r.cards); setPityHit(r.pityHit); setFlip(r.cards.map(() => false)); setDone(false); setAdded(false)
++    clear(); saveNumber(num); const r = spin(size, fav ? mode : "random"); setCards(r.cards); setPityHit(r.pityHit); setFlip(r.cards.map(() => false)); setDone(false); setAdded(false)
+     r.cards.forEach((_, i) => { const last = i === r.cards.length - 1; timers.current.push(window.setTimeout(() => {
+       setFlip((f) => f.map((v, j) => (j === i ? true : v)))
+       if (last) { setDone(true); if (r.cards.some((c) => c.tier === "legendary")) { setFlash(true); timers.current.push(window.setTimeout(() => setFlash(false), 1400)) } }
+     }, 700 + i * 450 + (last ? 700 : 0))) })
+   }
+-  const legend = cards?.some((c) => c.tier === "legendary")
++  const legend = cards?.some((c) => c.tier === "legendary"), worth = cards ? listValue(cards) : 0, s = streak()
++  const why = !ok ? "Enter your number first" : paused ? `Paused until ${dateOf(paused)}` : left <= 0 ? (rest > 0 ? `Next spins ${dateOf(rest)}` : "No spins left") : cards ? "Spin again" : "Open pack"
+   return (<Page title="Packs">
+     {flash && <div className="legend-flash" aria-hidden="true" />}
+     <div className="grid gap-8 md:grid-cols-[320px_1fr]">
+       <div className="space-y-5">
+-        <fieldset><legend className="eyebrow">Pack size</legend><div className="mt-2 flex gap-2">{([5, 10] as const).map((n) => <Btn key={n} variant={size === n ? "primary" : "secondary"} onClick={() => { if (!busy) { setSize(n); setCards(null); setDone(false) } }} aria-pressed={size === n}>{n} for MK {PACK_PRICE[n].toLocaleString("en-US")}</Btn>)}</div></fieldset>
++        <fieldset><legend className="eyebrow">Pack size</legend><div className="mt-2 flex gap-2">{([5, 10] as const).map((n) => <Btn key={n} variant={size === n ? "primary" : "secondary"} onClick={() => { if (!busy) { setSize(n); setCards(null); setDone(false) } }} aria-pressed={size === n}>{n} for {mk(PACK_PRICE[n])}</Btn>)}</div></fieldset>
++        <fieldset><legend className="eyebrow">Pack type</legend><div className="mt-2 flex flex-wrap gap-2">
++          <Btn variant={mode === "random" || !fav ? "primary" : "secondary"} aria-pressed={mode === "random" || !fav} onClick={() => !busy && setMode("random")}>Pure random</Btn>
++          <Btn variant={mode === "favourites" && fav ? "primary" : "secondary"} aria-pressed={mode === "favourites" && fav} disabled={!fav} onClick={() => !busy && setMode("favourites")}>My favourites</Btn></div>
++          <p className="mt-2 text-[12px] text-muted-foreground">{fav ? (mode === "favourites" ? `Weighted to your top ${top3.length}: ${top3.map((a, i) => `${a} ${["50", "30", "20"][i]}%`).join(", ")}.` : "Any anime. Your favourites are ignored.") : <>Rank your anime in <a href="#/my-anime" className="underline">My anime</a> to unlock this.</>}</p></fieldset>
+         <label className="block"><span className="eyebrow">Your WhatsApp number</span><input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="e.g. 0999 123 456" className="mt-1 block h-11 w-full border-0 border-b border-foreground/40 bg-transparent text-[16px] focus:border-foreground focus:outline-none" /></label>
+-        <div><span className="eyebrow">Spins left today</span><div className="mt-2 flex gap-2" aria-label={`${left} of ${MAX_SPINS} spins left`}>{Array.from({ length: MAX_SPINS }, (_, i) => <span key={i} className={`size-4 rounded-full border-2 border-[var(--blue)] ${i < left ? "bg-[var(--flame)]" : ""}`} />)}</div></div>
+-        <div><span className="eyebrow">Guaranteed Legendary</span><div className="mt-2 h-2 bg-muted"><div className="h-2 bg-[var(--flame)] transition-all" style={{ width: `${Math.min(100, (pity() / PITY_AT) * 100)}%` }} /></div><a href="#/faq" className="mt-1 inline-block text-[12px] underline">{pity()} of {PITY_AT}</a></div>
+-        <Btn variant="flame" className="w-full" disabled={!ok || left <= 0 || busy} onClick={open}>{!ok ? "Enter your number first" : left <= 0 ? "No spins left today" : cards ? "Spin again" : "Open pack"}</Btn>
++        <div><span className="eyebrow">Spins left</span><div className="mt-2 flex items-center gap-2" aria-label={`${left} spins left`}>{Array.from({ length: Math.max(MAX_SPINS, left) }, (_, i) => <span key={i} className={`size-4 rounded-full border-2 border-[var(--blue)] ${i < left ? "bg-[var(--flame)]" : ""}`} />)}
++          {bonusSpins() > 0 && <span className="text-[12px] font-semibold">{bonusSpins()} bonus</span>}</div>
++          <p className="mt-1 text-[12px] text-muted-foreground">{MAX_SPINS} spins a day, then a 2-day rest.{rest > 0 && left === 0 ? ` Next spins on ${dateOf(rest)}.` : ""}{paused ? ` Spinning is paused until ${dateOf(paused)}: three spin days in a row without an order.` : ""}</p></div>
++        {s > 0 && <p className="inline-block rounded-ctl border border-[var(--truffle)] px-3 py-1 text-[13px] font-semibold">{s}-day streak</p>}
++        <div><span className="eyebrow">Guaranteed Legendary</span><div className="mt-2 h-2 bg-muted"><div className="h-2 bg-[var(--flame)] transition-all" style={{ width: `${Math.min(100, (pity() / PITY_AT) * 100)}%` }} /></div><a href="#/faq" className="mt-1 inline-block text-[12px] underline">{pity()} of {PITY_AT} packs</a></div>
++        <Btn variant="flame" className="w-full" disabled={!ok || left <= 0 || busy || !!paused} onClick={open}>{why}</Btn>
+       </div>
+-      <div>{!cards ? <div className="grid min-h-[280px] place-items-center border border-dashed border-border"><button className="pack" onClick={open} disabled={!ok || left <= 0} aria-label="Open pack">Open<br />me</button></div> : <>
++      <div>{!cards ? <div className="grid min-h-[280px] place-items-center border border-dashed border-border"><button className="pack" onClick={open} disabled={!ok || left <= 0 || !!paused} aria-label="Open pack">Open<br />me</button></div> : <>
+         <ul className="flex flex-wrap justify-center gap-3 md:justify-start">{cards.map((c, i) => (<li key={c.id} className={`r-${c.tier}`}><FlipCard width={size === 10 ? 104 : 148} height={size === 10 ? 144 : 206} radius={4} background="transparent" flipped={flip[i]} onFlipChange={(v: boolean) => setFlip((f) => f.map((x, j) => (j === i ? v : x)))}
+           front={<div className="cover" data-hint={c.tier === "common" ? "" : c.tier}>P</div>} back={<div className="pcard">{c.src ? <img src={c.src} alt={c.name} /> : <b className="p-2 text-center">Custom sticker</b>}<span className="badge">{c.tier}<br />{PACK_SIZE[c.tier]} cm</span></div>} /></li>))}</ul>
+         {done && <div className="mt-6 border border-border bg-muted p-4"><p className="t-card">{legend ? "Legendary! That is a rare find." : "Pack opened."}{pityHit ? " This pack had your guaranteed Legendary." : ""}</p>
+-          <div className="mt-3 flex flex-wrap gap-2"><Btn disabled={added} onClick={() => { addToCart(cards); setAdded(true) }}>{added ? "Added to cart" : "Add to cart"}</Btn><Btn variant="secondary" onClick={() => { sharePack(cards); location.hash = "/board" }}>Share to board</Btn>{added && <a href="#/cart" className="inline-flex h-11 items-center px-3 font-semibold text-accent underline">Go to cart</a>}</div></div>}</>}</div>
++          <p className="mt-1">Worth {mk(worth)} at list price. You pay {mk(PACK_PRICE[size])}.</p>
++          <div className="mt-3 flex flex-wrap gap-2"><Btn disabled={added} onClick={() => { addToCart(cards); setAdded(true) }}>{added ? "Added to cart" : "Add to cart"}</Btn><Btn variant="secondary" onClick={() => { sharePack(cards); location.hash = "/board" }}>Share to board</Btn>{added && <a href="#/cart" className="inline-flex h-11 items-center px-3 font-semibold text-accent underline">Go to cart</a>}</div>
++          {legend && <p className="mt-3 text-[13px]">Your Legendary is a custom sticker (up to 4 x 6 cm). After you order, send your picture on the order page.</p>}</div>}</>}
++        <section aria-label="Chances" className="mt-10"><h2 className="t-section">Your chances</h2>
++          <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[420px] text-left"><thead className="border-b border-border text-muted-foreground"><tr><th className="py-2 pr-4 font-semibold">Tier</th><th className="pr-4 font-semibold">Size</th><th className="pr-4 font-semibold">List price</th><th className="font-semibold">Chance per card</th></tr></thead>
++            <tbody>{TIERS.map((t) => <tr key={t.tier} className="border-b border-border/60"><td className="py-2 pr-4 font-semibold">{t.label}</td><td className="pr-4">{PACK_SIZE[t.tier]} cm</td><td className="pr-4">{mk(LIST_PRICE[t.tier])}</td><td>{Math.round(t.chance * 100)}%</td></tr>)}</tbody></table></div>
++          <p className="mt-3 max-w-[62ch] text-muted-foreground">Every pack is worth at least what you pay at list price. At most 2 Rare, 2 Epic and 1 Legendary per pack. After {PITY_AT} packs without a Legendary, the next one has it. A second spin replaces your first result.</p></section>
++      </div>
+     </div></Page>)
+ }
+diff --git a/src/pages/Shop.tsx b/src/pages/Shop.tsx
+index da64869..367a536 100644
+--- a/src/pages/Shop.tsx
++++ b/src/pages/Shop.tsx
+@@ -1,25 +1,31 @@
+ import { useState } from "react"
+ import { Btn, Page } from "../app/ui"
+ import { SizeRef } from "../components/SizeRef"
+-import { ANIME, STICKERS, type Sticker } from "../data/stickers"
++import type { Sticker } from "../data/stickers"
++import { liveStickers } from "../lib/catalog"
++import { allAnime } from "../lib/catalog"
++import { norm } from "../data/anime"
++import { getTaste, saveTaste, score, weights } from "../lib/taste"
+ import { IN_HAND, mk, SIZES } from "../data/sizes"
+-import { addSingle, cartCount, getTaste, saveTaste, useTick } from "../lib/server"
++import { addSingle, cartCount, useTick } from "../lib/server"
+ const sel = "h-11 border border-border bg-card px-3"
+ export default function Shop() {
+   useTick()
+   const [q, setQ] = useState(""), [anime, setAnime] = useState(""), [hand, setHand] = useState(false), [pick, setPick] = useState<Sticker | null>(null), [z, setZ] = useState(SIZES[0])
+-  const taste = getTaste(), [wish, setWish] = useState(false)
+-  const rank = (a: string) => { const i = taste.rank.indexOf(a); return i < 0 ? 99 : i }
+-  const list = STICKERS.filter((s) => !taste.less.includes(s.id) && (!wish || taste.wish.includes(s.id)) && (!anime || s.anime === anime) && (!hand || IN_HAND[s.id]) && s.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => rank(a.anime) - rank(b.anime))
++  const taste = getTaste(), [wish, setWish] = useState(false), all = liveStickers(), w = weights(taste), animes = [...new Set(all.map((s) => s.anime))]
++  const aliases = (a: string) => [a, ...(allAnime().find((x) => x.name === a)?.alias ?? [])].map(norm)
++  const hit = (s: Sticker) => { const n = norm(q); return !n || norm(s.name).includes(n) || aliases(s.anime).some((x) => x.includes(n)) }
++  const list = all.filter((s) => !taste.less.includes(s.id) && (!wish || taste.wish.includes(s.id)) && (!anime || s.anime === anime) && (!hand || IN_HAND[s.id]) && hit(s)).sort((a, b) => score(w, b) - score(w, a))
+   const open = (s: Sticker) => { setPick(s); setZ(SIZES.find((x) => x.label === IN_HAND[s.id]) ?? SIZES[0]) }
+   return (<Page title="Shop">
+     <div className="flex flex-wrap items-center gap-2">
+-      <input aria-label="Search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} className={sel} />
+-      <select aria-label="Anime" value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}><option value="">All anime</option>{ANIME.map((a) => <option key={a}>{a}</option>)}</select>
++      <input aria-label="Search" placeholder="Search anime or sticker" value={q} onChange={(e) => setQ(e.target.value)} className={sel} />
++      <select aria-label="Anime" value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}><option value="">All anime</option>{animes.map((a) => <option key={a}>{a}</option>)}</select>
+       <Btn variant={hand ? "primary" : "secondary"} aria-pressed={hand} onClick={() => setHand(!hand)}>In hand</Btn>
+       <Btn variant={wish ? "primary" : "secondary"} aria-pressed={wish} onClick={() => setWish(!wish)}>Wishlist</Btn>
+       <a href="#/cart" className="ml-auto font-semibold text-accent underline">Cart ({cartCount()})</a>
+     </div>
++    {taste.done && Object.keys(w).length > 0 && !anime && !q && <p className="mt-3 text-[13px] text-muted-foreground">Sorted for you. <a href="#/my-anime" className="underline">Change your anime</a></p>}
+     {!list.length && <p className="mt-4">{hand ? "No stickers are marked in hand yet." : "No stickers match."}</p>}
+     <ul className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{list.map((s) => <li key={s.id}><button className="w-full text-left" onClick={() => open(s)}>
+       <div className={`r-${s.tier} pcard !h-auto aspect-[3/4]`}><img src={s.src} alt={s.name} loading="lazy" /></div>
+diff --git a/src/pages/Welcome.tsx b/src/pages/Welcome.tsx
+index 3b996f7..0e302ca 100644
+--- a/src/pages/Welcome.tsx
++++ b/src/pages/Welcome.tsx
+@@ -1,19 +1,39 @@
+ import { useState } from "react"
+ import { Btn, Page } from "../app/ui"
+-import { ANIME, STICKERS } from "../data/stickers"
+-import { getTaste, saveTaste } from "../lib/server"
+-const shows = ANIME.filter((a) => a !== "Other" && a !== "Quotes")
++import { AnimeSearch } from "../components/AnimeSearch"
++import { SwipeCard, type Act } from "../components/SwipeCard"
++import { nextCard, saveTaste, getTaste, topAnime, weights, type Taste } from "../lib/taste"
++import type { Sticker } from "../data/stickers"
++const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
++const TITLES = ["Your best anime", "What you have watched", "Pick your style"]
++const LEADS = ["Search and tap in order, best first. You can skip any step.", "Tap everything you have seen.", "Swipe or tap. Each answer changes what you see next. Not sure? Tap Not sure."]
+ export default function Welcome() {
+-  const [step, setStep] = useState(0), [t, setT] = useState(getTaste), [n, setN] = useState(0)
+-  const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
+-  const done = () => { saveTaste({ ...t, done: true }); location.hash = "/shop" }
+-  const s = STICKERS[n]
+-  const react = (key: "likes" | "less" | "wish" | null) => { if (key) setT({ ...t, [key]: [...new Set([...t[key], s.id])] }); if (n >= 11) done(); else setN(n + 1) }
+-  const key = step === 0 ? "rank" : "watched"
+-  return (<Page title={["Your best anime", "What you have watched", "Pick your style"][step]} lead={["Tap in order, best first.", "Tap all you have seen.", `Sticker ${n + 1} of 12`][step]}><div className="max-w-[420px]">
+-    {step < 2 ? <><div className="flex flex-wrap gap-2">{shows.map((a) => { const at = t[key].indexOf(a); return <Btn key={a} variant={at >= 0 ? "primary" : "secondary"} aria-pressed={at >= 0} onClick={() => setT({ ...t, [key]: flip(t[key], a) })}>{step === 0 && at >= 0 ? `${at + 1}. ` : ""}{a}</Btn> })}</div>
+-      <Btn variant="flame" className="mt-6 w-full" onClick={() => setStep(step + 1)}>Next</Btn></> :
+-      <><img src={s.src} alt={s.name} className="mx-auto h-[46dvh] w-full object-contain" />
+-        <div className="mt-4 grid grid-cols-3 gap-2"><Btn variant="secondary" className="!px-2" onClick={() => react("less")}>See less</Btn><Btn variant="flame" className="!px-2" onClick={() => react("likes")}>Like</Btn><Btn className="!px-2" onClick={() => react("wish")}>Wishlist</Btn></div></>}
+-    <button onClick={done} className="mt-4 h-11 w-full underline">{step === 2 ? "Finish" : "Skip"}</button></div></Page>)
++  const [step, setStep] = useState(0), [t, setT] = useState<Taste>(getTaste), [seen, setSeen] = useState<string[]>([])
++  const [card, setCard] = useState<Sticker | null>(() => nextCard(getTaste(), []))
++  const finish = (x: Taste = t) => { saveTaste({ ...x, done: true }); location.hash = "/shop" }
++  const react = (a: Act | "neutral") => {
++    if (!card) return
++    const key = a === "like" ? "likes" : a === "less" ? "less" : a === "wish" ? "wish" : "neutral"
++    const next = { ...t, [key]: [...new Set([...t[key], card.id])] }, ids = [...seen, card.id]
++    setT(next); setSeen(ids); setCard(nextCard(next, ids)); saveTaste(next)
++  }
++  const go = (n: number) => { if (n === 1 && !t.watched.length) setT({ ...t, watched: [...t.rank] }); setStep(n) }
++  const w = weights(t), top = topAnime(t, 3), max = Math.max(1, ...top.map(([, v]) => v))
++  return (<Page title={TITLES[step]} lead={LEADS[step]}><div className="max-w-[560px]">
++    <p className="mb-4 text-[12px] text-muted-foreground" aria-live="polite">Step {step + 1} of 3. {step < 2 ? "Skip is fine: we will just show everything." : ""}</p>
++    {step === 0 && <><AnimeSearch ordered selected={t.rank} onToggle={(n) => setT({ ...t, rank: flip(t.rank, n) })} />
++      {t.rank.length > 0 && <p className="mt-4 text-muted-foreground">Your order: {t.rank.map((n, i) => `${i + 1}. ${n}`).join(", ")}</p>}</>}
++    {step === 1 && <AnimeSearch selected={t.watched} onToggle={(n) => setT({ ...t, watched: flip(t.watched, n) })} placeholder="Search what you have watched" />}
++    {step === 2 && <>{card ? <><SwipeCard key={card.id} s={card} onAct={react} />
++      <p className="mt-2 text-center font-semibold">{card.anime}</p>
++      <div className="mt-3 grid grid-cols-4 gap-2"><Btn variant="secondary" className="!px-1" onClick={() => react("less")}>See less</Btn><Btn variant="secondary" className="!px-1" onClick={() => react("neutral")}>Not sure</Btn><Btn variant="flame" className="!px-1" onClick={() => react("like")}>Like</Btn><Btn className="!px-1" onClick={() => react("wish")}>Wishlist</Btn></div></> :
++      <p>You have seen every sticker. Tap Finish.</p>}
++      <div className="mt-6" aria-live="polite"><span className="eyebrow">Your feed is learning ({seen.length} answered)</span>
++        {top.length ? <ul className="mt-2 space-y-2">{top.map(([a, v]) => <li key={a}><div className="flex justify-between text-[13px]"><span>{a}</span><span>{Math.round((v / max) * 100)}%</span></div><div className="h-2 bg-muted"><div className="h-2 bg-[var(--flame)] transition-all" style={{ width: `${(v / max) * 100}%` }} /></div></li>)}</ul> : <p className="mt-2 text-muted-foreground">No lean yet. That is fine.</p>}
++        {Object.values(w).some((v) => v < 0) && <p className="mt-2 text-[12px] text-muted-foreground">Anime you marked "see less" now show up less.</p>}</div></>}
++    <div className="mt-6 flex flex-wrap gap-2">
++      {step > 0 && <Btn variant="secondary" onClick={() => go(step - 1)}>Back</Btn>}
++      {step < 2 ? <Btn variant="flame" className="flex-1" onClick={() => go(step + 1)}>{(step === 0 ? t.rank : t.watched).length ? "Next" : "Skip this step"}</Btn> : <Btn variant="flame" className="flex-1" onClick={() => finish()}>Finish</Btn>}
++    </div>
++    <button onClick={() => finish()} className="mt-3 h-11 w-full underline">Skip all and go to the shop</button></div></Page>)
+ }
+diff --git a/src/pages/Winners.tsx b/src/pages/Winners.tsx
+index 0346230..2273fa3 100644
+--- a/src/pages/Winners.tsx
++++ b/src/pages/Winners.tsx
+@@ -1,9 +1,14 @@
+ import { Page } from "../app/ui"
++import { mk } from "../data/sizes"
++import { getWinners, WINNER_CAP, WINNER_MIN, useTick } from "../lib/server"
+ export default function Winners() {
++  useTick(); const list = getWinners()
+   return (<Page title="Winners" lead="Each month, our top two customers win a prize. Winners who agree appear here.">
+     <section aria-label="Preview of the winner screen" className="deep-panel relative overflow-hidden"><div className="absolute inset-0" style={{ background: "radial-gradient(circle at 50% 0%, rgba(255,177,98,.45), transparent 60%)" }} />
+       <div className="relative px-6 py-12 text-center md:py-16"><p className="eyebrow !text-[var(--flame)]">Preview of the winner screen</p>
+         <h2 className="display mt-3 !text-[clamp(32px,6vw,64px)]">You are our<br /><span className="text-[var(--flame)]">Customer of the Month</span></h2>
+-        <p className="mx-auto mt-4 max-w-[46ch] text-[var(--oat)]">Thank you for being part of Prince's Store. Pick your prize: 3 packs, 5 random packs, or custom stickers.</p></div></section>
+-    <div className="mt-8 border border-dashed border-border p-8"><p className="t-card">No winners yet</p><p className="mt-1 text-muted-foreground">The first two will be picked at the end of the month.</p></div></Page>)
++        <p className="mx-auto mt-4 max-w-[46ch] text-[var(--oat)]">Thank you for being part of Prince's Store. Pick your prize: stock stickers, or one custom sticker, worth up to {mk(WINNER_CAP)} at list price.</p></div></section>
++    <ul className="mt-8 grid gap-3 text-muted-foreground md:grid-cols-3"><li className="border border-border p-4">The two customers with the highest paid total in the month win.</li><li className="border border-border p-4">Your total must be above {mk(WINNER_MIN)}. A tie goes to whoever got there first.</li><li className="border border-border p-4">Claim within 30 days or the prize expires.</li></ul>
++    {!list.length ? <div className="mt-8 border border-dashed border-border p-8"><p className="t-card">No winners yet</p><p className="mt-1 text-muted-foreground">The first two will be picked at the end of the month.</p></div> :
++      <ul className="mt-8 grid gap-3 md:grid-cols-2">{list.map((w) => <li key={w.id} className="border border-border p-4"><p className="eyebrow">{w.month}</p><p className="t-section mt-1">{w.name}</p><p className="text-muted-foreground">{w.prize}</p></li>)}</ul>}</Page>)
+ }

@@ -14,7 +14,9 @@ Sticker pack shop. Built with Vite and React, in the T-Tech look with the new co
 
 ## What is real and what is pretend
 - The look, pages, pack opening and flip are real.
-- Spins, the Legendary meter and the cart are saved on the phone only. They are pretend until a real server is added.
+- Onboarding (search, ranking, swipe deck that adapts), My anime, Account, Order page, Custom with a 2-minute voice note, and the Admin screens are built.
+- Spins, rests, pauses, streaks, the Legendary meter, the cart, orders and admin changes are saved on the phone only. They are pretend until a real server is added.
+- The admin passcode ("admin") sits in the page code. It is a demo gate, not security.
 - Sticker pictures are your placeholders in `public/stickers`. Tiers (Common to Legendary) are handed out by position for now.
 
 ## Before going public

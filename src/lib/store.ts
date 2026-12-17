@@ -1,0 +1,14 @@
+import { useSyncExternalStore } from "react"
+// Everything in the demo is saved on the phone. The real version swaps these two functions for server calls.
+let ver = 0
+export const read = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem("ps." + k); return v ? JSON.parse(v) : d } catch { return d } }
+export const write = (k: string, v: unknown): boolean => {
+  let ok = true
+  try { localStorage.setItem("ps." + k, JSON.stringify(v)) } catch { ok = false }
+  ver++; window.dispatchEvent(new Event("ps")); return ok
+}
+const pad = (n: number) => String(n).padStart(2, "0")
+export const day = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
+export const dayNo = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000)
+export const dateOf = (n: number) => new Date(n * 86400000 + new Date().getTimezoneOffset() * 60000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+export const useTick = () => useSyncExternalStore((cb) => { window.addEventListener("ps", cb); return () => window.removeEventListener("ps", cb) }, () => ver + ":" + day())
