@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react"
-import { STICKERS, TIERS, type Sticker, type Tier } from "../data/stickers"
+import { STICKERS, TIERS, customCard, type Sticker, type Tier } from "../data/stickers"
 // DEMO ONLY: everything here runs in the browser and is saved on the phone.
 // The real version moves these functions to the server so a buyer cannot cheat. The screens stay the same.
 export const MAX_SPINS = 2, PITY_AT = 10
@@ -20,6 +20,7 @@ export function spin(size: 5 | 10): { cards: Sticker[]; pityHit: boolean } {
   const pityHit = pity() >= PITY_AT, slot = pityHit ? Math.floor(Math.random() * size) : -1, out: Sticker[] = []
   for (let i = 0; i < size; i++) {
     const t: Tier = i === slot ? "legendary" : pickTier()
+    if (t === "legendary") { out.push(customCard(i)); continue }
     const pool = STICKERS.filter((s) => s.tier === t && !out.includes(s))
     const any = pool.length ? pool : STICKERS.filter((s) => !out.includes(s))
     out.push(any[Math.floor(Math.random() * any.length)])

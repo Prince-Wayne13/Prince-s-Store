@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import FlipCardJs from "../vendor/FlipCard"
 import "../vendor/FlipCard.css"
 import { Btn, Page } from "../app/ui"
-import { type Sticker } from "../data/stickers"
+import { PACK_PRICE, PACK_SIZE, type Sticker } from "../data/stickers"
 import { addToCart, MAX_SPINS, PITY_AT, pity, saveNumber, savedNumber, spin, spinsLeft, useTick } from "../lib/server"
 const FlipCard: any = FlipCardJs
 export default function Packs() {
@@ -25,7 +25,7 @@ export default function Packs() {
     {flash && <div className="legend-flash" aria-hidden="true" />}
     <div className="grid gap-8 md:grid-cols-[320px_1fr]">
       <div className="space-y-5">
-        <fieldset><legend className="eyebrow">Pack size</legend><div className="mt-2 flex gap-2">{([5, 10] as const).map((n) => <Btn key={n} variant={size === n ? "primary" : "secondary"} onClick={() => { if (!busy) { setSize(n); setCards(null); setDone(false) } }} aria-pressed={size === n}>{n} stickers</Btn>)}</div></fieldset>
+        <fieldset><legend className="eyebrow">Pack size</legend><div className="mt-2 flex gap-2">{([5, 10] as const).map((n) => <Btn key={n} variant={size === n ? "primary" : "secondary"} onClick={() => { if (!busy) { setSize(n); setCards(null); setDone(false) } }} aria-pressed={size === n}>{n} for MK {PACK_PRICE[n].toLocaleString("en-US")}</Btn>)}</div></fieldset>
         <label className="block"><span className="eyebrow">Your WhatsApp number</span><input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="e.g. 0999 123 456" className="mt-1 block h-11 w-full border-0 border-b border-foreground/40 bg-transparent text-[16px] focus:border-foreground focus:outline-none" /></label>
         <div><span className="eyebrow">Spins left today</span><div className="mt-2 flex gap-2" aria-label={`${left} of ${MAX_SPINS} spins left`}>{Array.from({ length: MAX_SPINS }, (_, i) => <span key={i} className={`size-4 rounded-full border-2 border-[var(--blue)] ${i < left ? "bg-[var(--flame)]" : ""}`} />)}</div></div>
         <div><span className="eyebrow">Guaranteed Legendary</span><div className="mt-2 h-2 bg-muted"><div className="h-2 bg-[var(--flame)] transition-all" style={{ width: `${Math.min(100, (pity() / PITY_AT) * 100)}%` }} /></div><a href="#/faq" className="mt-1 inline-block text-[12px] underline">{pity()} of {PITY_AT}</a></div>
@@ -33,7 +33,7 @@ export default function Packs() {
       </div>
       <div>{!cards ? <div className="grid min-h-[280px] place-items-center border border-dashed border-border"><button className="pack" onClick={open} disabled={!ok || left <= 0} aria-label="Open pack">Open<br />me</button></div> : <>
         <ul className="flex flex-wrap justify-center gap-3 md:justify-start">{cards.map((c, i) => (<li key={c.id} className={`r-${c.tier}`}><FlipCard width={size === 10 ? 104 : 148} height={size === 10 ? 144 : 206} radius={4} background="transparent" flipped={flip[i]} onFlipChange={(v: boolean) => setFlip((f) => f.map((x, j) => (j === i ? v : x)))}
-          front={<div className="cover" data-hint={c.tier === "common" ? "" : c.tier}>P</div>} back={<div className="pcard"><img src={c.src} alt={c.name} /><span className="badge">{c.tier}</span></div>} /></li>))}</ul>
+          front={<div className="cover" data-hint={c.tier === "common" ? "" : c.tier}>P</div>} back={<div className="pcard">{c.src ? <img src={c.src} alt={c.name} /> : <b className="p-2 text-center">Custom sticker</b>}<span className="badge">{c.tier}<br />{PACK_SIZE[c.tier]} cm</span></div>} /></li>))}</ul>
         {done && <div className="mt-6 border border-border bg-muted p-4"><p className="t-card">{legend ? "Legendary! That is a rare find." : "Pack opened."}{pityHit ? " This pack had your guaranteed Legendary." : ""}</p>
           <div className="mt-3 flex flex-wrap gap-2"><Btn disabled={added} onClick={() => { addToCart(cards); setAdded(true) }}>{added ? "Added to cart" : "Add to cart"}</Btn>{added && <a href="#/cart" className="inline-flex h-11 items-center px-3 font-semibold text-accent underline">Go to cart</a>}</div></div>}</>}</div>
     </div></Page>)

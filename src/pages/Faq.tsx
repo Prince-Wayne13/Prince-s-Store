@@ -5,7 +5,7 @@ const QA = [
   ["How many spins do I get?", `${MAX_SPINS} a day for each pack size. If you spin again, you keep the new result.`],
   ["What are my chances?", `Per card: ${TIERS.map((t) => `${t.label} ${Math.round(t.chance * 100)}%`).join(", ")}.`],
   ["Is a Legendary guaranteed?", `After ${PITY_AT} packs added to your cart without one, the next pack has one.`],
-  ["How do I pay?", "The price is agreed with you on WhatsApp."],
+  ["How do I pay?", "Send your order, then pay using the options sent on WhatsApp."],
   ["Can I win a prize?", "Each month the top two customers win one."],
   ["Is this the final shop?", "This is a demo. Results are saved on your phone only."],
 ]

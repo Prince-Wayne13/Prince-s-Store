@@ -1,0 +1,263 @@
+diff --git a/src/components/SizeRef.tsx b/src/components/SizeRef.tsx
+new file mode 100644
+index 0000000..643c388
+--- /dev/null
++++ b/src/components/SizeRef.tsx
+@@ -0,0 +1,9 @@
++import type { Size } from "../data/sizes"
++// The chosen size beside a bank card, both at the same scale
++export function SizeRef({ z }: { z: Size }) {
++  const H = Math.max(z.h, 5.4)
++  return (<figure><svg viewBox={`-.2 -.2 ${8.6 + 1 + z.w + .4} ${H + .4}`} className="mx-auto h-40 w-full" role="img" aria-label={`${z.label} next to a bank card`}>
++    <rect y={H - 5.4} width="8.6" height="5.4" rx=".3" fill="#C9C1B1" /><text x="4.3" y={H - 2.4} textAnchor="middle" fontSize=".8">Bank card</text>
++    <rect x="9.6" y={H - z.h} width={z.w} height={z.h} fill="#FFB162" stroke="#1B2632" strokeWidth=".1" /></svg>
++    <figcaption className="text-center text-[13px]">{z.label} cm{/^A/.test(z.label) ? ` (${z.w} x ${z.h} cm)` : ""}, next to a bank card</figcaption></figure>)
++}
+diff --git a/src/data/sizes.ts b/src/data/sizes.ts
+new file mode 100644
+index 0000000..cfa8563
+--- /dev/null
++++ b/src/data/sizes.ts
+@@ -0,0 +1,13 @@
++export type Size = { label: string; w: number; h: number; price: number; custom?: number; board: number; x: number; y: number; bw: number; bh: number }
++// x, y, bw, bh: where the size sits on its A4 board (cm; turned sideways where needed)
++const s = (label: string, w: number, h: number, price: number, custom: number | undefined, board: number, x: number, y: number, turn = false): Size => ({ label, w, h, price, custom, board, x, y, bw: turn ? h : w, bh: turn ? w : h })
++export const SIZES: Size[] = [
++  s("3 x 5", 3, 5, 800, undefined, 1, 1, 1), s("4 x 4", 4, 4, 800, undefined, 1, 6, 1), s("4 x 6", 4, 6, 950, 1425, 1, 12, 1), s("4.8 x 6", 4.8, 6, 1000, 1500, 1, 1, 9), s("6 x 8", 6, 8, 1500, 2250, 1, 8, 9),
++  s("A7", 7.4, 10.5, 2000, 3000, 2, 1, 1), s("10 x 12", 10, 12, 2600, 3900, 2, 10, 1), s("A6", 10.5, 14.8, 3000, 4500, 2, 5, 14),
++  s("12 x 16", 12, 16, 3450, 5175, 3, 2, 1, true), s("A5", 15, 21, 4650, 6975, 3, 0, 14, true),
++  s("A4", 20, 28, 6550, 9825, 4, 0.5, 0.85),
++]
++export const sizeOf = (label: string) => SIZES.find((x) => x.label === label)
++export const mk = (n: number) => "MK " + n.toLocaleString("en-US")
++// Label the stickers you have printed: sticker id -> size, for example { s03: "4 x 6" }
++export const IN_HAND: Record<string, string> = {}
+diff --git a/src/data/stickers.ts b/src/data/stickers.ts
+index ef1ca7a..f71663e 100644
+--- a/src/data/stickers.ts
++++ b/src/data/stickers.ts
+@@ -2,7 +2,7 @@ export type Tier = "common" | "rare" | "epic" | "legendary"
+ export type Sticker = { id: string; src: string; tier: Tier; name: string; anime: string }
+ // Demo only: tiers are handed out by position until you tag each sticker in the admin area.
+ const COUNT = 52
+-const tierOf = (i: number): Tier => (i % 17 === 0 ? "legendary" : i % 6 === 0 ? "epic" : i % 3 === 0 ? "rare" : "common")
++const tierOf = (i: number): Tier => (i % 6 === 0 ? "epic" : i % 3 === 0 ? "rare" : "common")
+ const GROUPS: Record<string, number[]> = {
+   "Attack on Titan": [3, 8, 10, 12, 13, 36, 37, 52], Bleach: [11, 30, 31, 32, 33, 34, 35], Naruto: [22, 23, 24, 25], "One Piece": [39, 43, 44, 45, 46, 51],
+   Frieren: [18, 19, 20, 21], Berserk: [15, 26, 27], "Apothecary Diaries": [28, 29], Quotes: [1, 5, 7, 47, 50],
+@@ -13,7 +13,10 @@ export const STICKERS: Sticker[] = Array.from({ length: COUNT }, (_, k) => k + 1
+   const id = "s" + String(i).padStart(2, "0"), anime = ANIME.find((a) => GROUPS[a]?.includes(i)) ?? "Other"
+   return { id, src: `/stickers/${id}.jpg`, tier: tierOf(i), anime, name: `${anime} ${String(i).padStart(2, "0")}` }
+ })
+-export const SIZES = ["3 x 3 cm", "3 x 5 cm", "4.5 x 4.5 cm"]
++export const PACK_SIZE: Record<Tier, string> = { common: "3 x 5", rare: "4 x 4", epic: "4 x 6", legendary: "up to 4 x 6" }
++export const PACK_PRICE: Record<number, number> = { 5: 4000, 10: 8000 }
++// Legendary is never a stock sticker: it is a custom one
++export const customCard = (n: number): Sticker => ({ id: "custom-" + n, src: "", tier: "legendary", anime: "Custom", name: "Custom sticker" })
+ export const TIERS: { tier: Tier; label: string; chance: number }[] = [
+   { tier: "common", label: "Common", chance: 0.65 }, { tier: "rare", label: "Rare", chance: 0.23 },
+   { tier: "epic", label: "Epic", chance: 0.1 }, { tier: "legendary", label: "Legendary", chance: 0.02 },
+diff --git a/src/lib/server.ts b/src/lib/server.ts
+index 641d1e9..de43df2 100644
+--- a/src/lib/server.ts
++++ b/src/lib/server.ts
+@@ -1,5 +1,5 @@
+ import { useSyncExternalStore } from "react"
+-import { STICKERS, TIERS, type Sticker, type Tier } from "../data/stickers"
++import { STICKERS, TIERS, customCard, type Sticker, type Tier } from "../data/stickers"
+ // DEMO ONLY: everything here runs in the browser and is saved on the phone.
+ // The real version moves these functions to the server so a buyer cannot cheat. The screens stay the same.
+ export const MAX_SPINS = 2, PITY_AT = 10
+@@ -20,6 +20,7 @@ export function spin(size: 5 | 10): { cards: Sticker[]; pityHit: boolean } {
+   const pityHit = pity() >= PITY_AT, slot = pityHit ? Math.floor(Math.random() * size) : -1, out: Sticker[] = []
+   for (let i = 0; i < size; i++) {
+     const t: Tier = i === slot ? "legendary" : pickTier()
++    if (t === "legendary") { out.push(customCard(i)); continue }
+     const pool = STICKERS.filter((s) => s.tier === t && !out.includes(s))
+     const any = pool.length ? pool : STICKERS.filter((s) => !out.includes(s))
+     out.push(any[Math.floor(Math.random() * any.length)])
+diff --git a/src/pages/Cart.tsx b/src/pages/Cart.tsx
+index 32f50fd..860938b 100644
+--- a/src/pages/Cart.tsx
++++ b/src/pages/Cart.tsx
+@@ -1,28 +1,30 @@
+ import { useState } from "react"
+ import { Btn, Page } from "../app/ui"
+-import { STICKERS } from "../data/stickers"
++import { mk, sizeOf } from "../data/sizes"
++import { PACK_PRICE, STICKERS } from "../data/stickers"
+ import { addSingle, getCart, getSingles, newOrderId, removeFromCart, saveNumber, savedNumber, saveOrder, useTick } from "../lib/server"
+ const find = (id: string) => STICKERS.find((s) => s.id === id)
+ const field = "mt-1 block h-11 w-full border-0 border-b border-foreground/40 bg-transparent"
+ export default function Cart() {
+-  useTick(); const packs = getCart(), singles = getSingles()
++  useTick(); const packs = getCart(), singles = getSingles().filter((x) => sizeOf(x.size))
++  const total = singles.reduce((n, x) => n + x.qty * sizeOf(x.size)!.price, 0) + packs.reduce((n, p) => n + PACK_PRICE[p.size], 0)
+   const [name, setName] = useState(""), [num, setNum] = useState(savedNumber()), [agree, setAgree] = useState(false)
+   const empty = !packs.length && !singles.length, ok = !empty && agree && name.trim().length > 1 && num.replace(/\D/g, "").length >= 9
+   const send = () => {
+     const id = newOrderId()
+     const lines = [...singles.map((x) => `${x.qty} x ${find(x.id)?.name ?? x.id}, ${x.size}`), ...packs.map((p) => `Pack of ${p.size}: ${p.ids.join(", ")}`)]
+-    window.open("https://wa.me/?text=" + encodeURIComponent(`Order ${id}\n${lines.join("\n")}\nName: ${name}\nNumber: ${num}`), "_blank")
++    window.open("https://wa.me/?text=" + encodeURIComponent(`Order ${id}\n${lines.join("\n")}\nTotal: ${mk(total)}\nName: ${name}\nNumber: ${num}`), "_blank")
+     saveNumber(num); saveOrder(id, lines); location.hash = "/orders"
+   }
+   return (<Page title="Cart">{empty ? <p>Your cart is empty. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> : <div className="grid gap-8 md:grid-cols-[1fr_340px]">
+     <ul className="space-y-3">
+-      {singles.map((x) => <li key={x.id + x.size} className="flex items-center gap-3 border border-border p-3"><img src={find(x.id)?.src} alt="" className="h-16 w-12 object-contain" /><span className="flex-1"><b>{find(x.id)?.name}</b><br />{x.size}</span>
++      {singles.map((x) => <li key={x.id + x.size} className="flex items-center gap-3 border border-border p-3"><img src={find(x.id)?.src} alt="" className="h-16 w-12 object-contain" /><span className="flex-1"><b>{find(x.id)?.name}</b><br />{x.size} cm, {mk(sizeOf(x.size)!.price)}</span>
+         <Btn variant="secondary" aria-label="One fewer" onClick={() => addSingle(x.id, x.size, -1)}>−</Btn><b>{x.qty}</b><Btn variant="secondary" aria-label="One more" onClick={() => addSingle(x.id, x.size)}>+</Btn></li>)}
+-      {packs.map((p) => <li key={p.key} className="border border-border p-3"><div className="flex justify-between"><b>Pack of {p.size}</b><button className="text-accent underline" onClick={() => removeFromCart(p.key)}>Remove</button></div>
+-        <div className="mt-2 flex flex-wrap gap-2">{p.ids.map((id) => <img key={id} src={find(id)?.src} alt={find(id)?.name ?? ""} className="h-16 w-12 object-contain" />)}</div></li>)}
++      {packs.map((p) => <li key={p.key} className="border border-border p-3"><div className="flex justify-between"><b>Pack of {p.size}, {mk(PACK_PRICE[p.size])}</b><button className="text-accent underline" onClick={() => removeFromCart(p.key)}>Remove</button></div>
++        <div className="mt-2 flex flex-wrap gap-2">{p.ids.map((id) => find(id) ? <img key={id} src={find(id)!.src} alt={find(id)!.name} className="h-16 w-12 object-contain" /> : <span key={id} className="grid h-16 w-12 place-items-center bg-[var(--flame)] text-[10px] font-semibold">Custom</span>)}</div></li>)}
+     </ul>
+     <div className="space-y-4"><label className="block"><span className="eyebrow">Your name</span><input value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>
+       <label className="block"><span className="eyebrow">WhatsApp number</span><input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value)} className={field} /></label>
+-      <label className="flex gap-2"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />I agree to the price we settle on WhatsApp.</label>
++      <label className="flex gap-2"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />I agree to pay {mk(total)}, plus any delivery fee.</label>
+       <Btn className="w-full" disabled={!ok} onClick={send}>Send order on WhatsApp</Btn></div></div>}</Page>)
+ }
+diff --git a/src/pages/Custom.tsx b/src/pages/Custom.tsx
+index cc2153a..c26a68b 100644
+--- a/src/pages/Custom.tsx
++++ b/src/pages/Custom.tsx
+@@ -1,11 +1,11 @@
+ import { useState } from "react"
+ import { Page } from "../app/ui"
+-import { SIZES } from "../data/stickers"
++import { mk, SIZES } from "../data/sizes"
+ export default function Custom() {
+-  const [size, setSize] = useState(SIZES[0]), [text, setText] = useState(""), [pic, setPic] = useState("")
++  const [size, setSize] = useState("4 x 6"), [text, setText] = useState(""), [pic, setPic] = useState("")
+   const field = "block w-full border border-border bg-card p-3"
+   return (<Page title="Custom sticker" lead="Attach your picture in the WhatsApp chat after it opens."><div className="max-w-[480px] space-y-4">
+-    <select aria-label="Size" value={size} onChange={(e) => setSize(e.target.value)} className={field}>{SIZES.map((x) => <option key={x}>{x}</option>)}</select>
++    <select aria-label="Size" value={size} onChange={(e) => setSize(e.target.value)} className={field}>{SIZES.filter((x) => x.custom).map((x) => <option key={x.label} value={x.label}>{x.label}, {mk(x.custom!)}</option>)}</select>
+     <input type="file" accept="image/*" aria-label="Picture" onChange={(e) => { const f = e.target.files?.[0]; setPic(f ? URL.createObjectURL(f) : "") }} />
+     {pic && <img src={pic} alt="Your picture" className="max-h-64" />}
+     <textarea aria-label="Description" placeholder="Describe your sticker" rows={4} value={text} onChange={(e) => setText(e.target.value)} className={field} />
+diff --git a/src/pages/Faq.tsx b/src/pages/Faq.tsx
+index 3ef46ea..c991a73 100644
+--- a/src/pages/Faq.tsx
++++ b/src/pages/Faq.tsx
+@@ -5,7 +5,7 @@ const QA = [
+   ["How many spins do I get?", `${MAX_SPINS} a day for each pack size. If you spin again, you keep the new result.`],
+   ["What are my chances?", `Per card: ${TIERS.map((t) => `${t.label} ${Math.round(t.chance * 100)}%`).join(", ")}.`],
+   ["Is a Legendary guaranteed?", `After ${PITY_AT} packs added to your cart without one, the next pack has one.`],
+-  ["How do I pay?", "The price is agreed with you on WhatsApp."],
++  ["How do I pay?", "Send your order, then pay using the options sent on WhatsApp."],
+   ["Can I win a prize?", "Each month the top two customers win one."],
+   ["Is this the final shop?", "This is a demo. Results are saved on your phone only."],
+ ]
+diff --git a/src/pages/Packs.tsx b/src/pages/Packs.tsx
+index 516870c..9673a8f 100644
+--- a/src/pages/Packs.tsx
++++ b/src/pages/Packs.tsx
+@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
+ import FlipCardJs from "../vendor/FlipCard"
+ import "../vendor/FlipCard.css"
+ import { Btn, Page } from "../app/ui"
+-import { type Sticker } from "../data/stickers"
++import { PACK_PRICE, PACK_SIZE, type Sticker } from "../data/stickers"
+ import { addToCart, MAX_SPINS, PITY_AT, pity, saveNumber, savedNumber, spin, spinsLeft, useTick } from "../lib/server"
+ const FlipCard: any = FlipCardJs
+ export default function Packs() {
+@@ -25,7 +25,7 @@ export default function Packs() {
+     {flash && <div className="legend-flash" aria-hidden="true" />}
+     <div className="grid gap-8 md:grid-cols-[320px_1fr]">
+       <div className="space-y-5">
+-        <fieldset><legend className="eyebrow">Pack size</legend><div className="mt-2 flex gap-2">{([5, 10] as const).map((n) => <Btn key={n} variant={size === n ? "primary" : "secondary"} onClick={() => { if (!busy) { setSize(n); setCards(null); setDone(false) } }} aria-pressed={size === n}>{n} stickers</Btn>)}</div></fieldset>
++        <fieldset><legend className="eyebrow">Pack size</legend><div className="mt-2 flex gap-2">{([5, 10] as const).map((n) => <Btn key={n} variant={size === n ? "primary" : "secondary"} onClick={() => { if (!busy) { setSize(n); setCards(null); setDone(false) } }} aria-pressed={size === n}>{n} for MK {PACK_PRICE[n].toLocaleString("en-US")}</Btn>)}</div></fieldset>
+         <label className="block"><span className="eyebrow">Your WhatsApp number</span><input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="e.g. 0999 123 456" className="mt-1 block h-11 w-full border-0 border-b border-foreground/40 bg-transparent text-[16px] focus:border-foreground focus:outline-none" /></label>
+         <div><span className="eyebrow">Spins left today</span><div className="mt-2 flex gap-2" aria-label={`${left} of ${MAX_SPINS} spins left`}>{Array.from({ length: MAX_SPINS }, (_, i) => <span key={i} className={`size-4 rounded-full border-2 border-[var(--blue)] ${i < left ? "bg-[var(--flame)]" : ""}`} />)}</div></div>
+         <div><span className="eyebrow">Guaranteed Legendary</span><div className="mt-2 h-2 bg-muted"><div className="h-2 bg-[var(--flame)] transition-all" style={{ width: `${Math.min(100, (pity() / PITY_AT) * 100)}%` }} /></div><a href="#/faq" className="mt-1 inline-block text-[12px] underline">{pity()} of {PITY_AT}</a></div>
+@@ -33,7 +33,7 @@ export default function Packs() {
+       </div>
+       <div>{!cards ? <div className="grid min-h-[280px] place-items-center border border-dashed border-border"><button className="pack" onClick={open} disabled={!ok || left <= 0} aria-label="Open pack">Open<br />me</button></div> : <>
+         <ul className="flex flex-wrap justify-center gap-3 md:justify-start">{cards.map((c, i) => (<li key={c.id} className={`r-${c.tier}`}><FlipCard width={size === 10 ? 104 : 148} height={size === 10 ? 144 : 206} radius={4} background="transparent" flipped={flip[i]} onFlipChange={(v: boolean) => setFlip((f) => f.map((x, j) => (j === i ? v : x)))}
+-          front={<div className="cover" data-hint={c.tier === "common" ? "" : c.tier}>P</div>} back={<div className="pcard"><img src={c.src} alt={c.name} /><span className="badge">{c.tier}</span></div>} /></li>))}</ul>
++          front={<div className="cover" data-hint={c.tier === "common" ? "" : c.tier}>P</div>} back={<div className="pcard">{c.src ? <img src={c.src} alt={c.name} /> : <b className="p-2 text-center">Custom sticker</b>}<span className="badge">{c.tier}<br />{PACK_SIZE[c.tier]} cm</span></div>} /></li>))}</ul>
+         {done && <div className="mt-6 border border-border bg-muted p-4"><p className="t-card">{legend ? "Legendary! That is a rare find." : "Pack opened."}{pityHit ? " This pack had your guaranteed Legendary." : ""}</p>
+           <div className="mt-3 flex flex-wrap gap-2"><Btn disabled={added} onClick={() => { addToCart(cards); setAdded(true) }}>{added ? "Added to cart" : "Add to cart"}</Btn>{added && <a href="#/cart" className="inline-flex h-11 items-center px-3 font-semibold text-accent underline">Go to cart</a>}</div></div>}</>}</div>
+     </div></Page>)
+diff --git a/src/pages/Shop.tsx b/src/pages/Shop.tsx
+index 6b5f89f..757c488 100644
+--- a/src/pages/Shop.tsx
++++ b/src/pages/Shop.tsx
+@@ -1,23 +1,31 @@
+ import { useState } from "react"
+ import { Btn, Page } from "../app/ui"
+-import { ANIME, SIZES, STICKERS, TIERS } from "../data/stickers"
++import { SizeRef } from "../components/SizeRef"
++import { ANIME, STICKERS, type Sticker } from "../data/stickers"
++import { IN_HAND, mk, SIZES } from "../data/sizes"
+ import { addSingle, cartCount, useTick } from "../lib/server"
+ const sel = "h-11 border border-border bg-card px-3"
+ export default function Shop() {
+   useTick()
+-  const [q, setQ] = useState(""), [anime, setAnime] = useState(""), [tier, setTier] = useState(""), [size, setSize] = useState(SIZES[0])
+-  const list = STICKERS.filter((s) => (!anime || s.anime === anime) && (!tier || s.tier === tier) && s.name.toLowerCase().includes(q.toLowerCase()))
++  const [q, setQ] = useState(""), [anime, setAnime] = useState(""), [hand, setHand] = useState(false), [pick, setPick] = useState<Sticker | null>(null), [z, setZ] = useState(SIZES[0])
++  const list = STICKERS.filter((s) => (!anime || s.anime === anime) && (!hand || IN_HAND[s.id]) && s.name.toLowerCase().includes(q.toLowerCase()))
++  const open = (s: Sticker) => { setPick(s); setZ(SIZES.find((x) => x.label === IN_HAND[s.id]) ?? SIZES[0]) }
+   return (<Page title="Shop">
+-    <div className="flex flex-wrap gap-2">
++    <div className="flex flex-wrap items-center gap-2">
+       <input aria-label="Search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} className={sel} />
+       <select aria-label="Anime" value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}><option value="">All anime</option>{ANIME.map((a) => <option key={a}>{a}</option>)}</select>
+-      <select aria-label="Rarity" value={tier} onChange={(e) => setTier(e.target.value)} className={sel}><option value="">All rarities</option>{TIERS.map((t) => <option key={t.tier} value={t.tier}>{t.label}</option>)}</select>
+-      <select aria-label="Size" value={size} onChange={(e) => setSize(e.target.value)} className={sel}>{SIZES.map((x) => <option key={x}>{x}</option>)}</select>
+-      <a href="#/cart" className="ml-auto self-center font-semibold text-accent underline">Cart ({cartCount()})</a>
++      <Btn variant={hand ? "primary" : "secondary"} aria-pressed={hand} onClick={() => setHand(!hand)}>In hand</Btn>
++      <a href="#/cart" className="ml-auto font-semibold text-accent underline">Cart ({cartCount()})</a>
+     </div>
+-    <p className="mt-3 text-muted-foreground">{list.length ? `${list.length} stickers` : "No stickers match. Change a filter."}</p>
+-    <ul className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{list.map((s) => <li key={s.id} className={`r-${s.tier}`}>
+-      <div className="pcard !h-auto aspect-[3/4]"><img src={s.src} alt={s.name} loading="lazy" /><span className="badge">{s.tier}</span></div>
+-      <p className="mt-2 text-[13px] font-semibold">{s.name}</p><Btn variant="secondary" className="mt-1 w-full" onClick={() => addSingle(s.id, size)}>Add {size}</Btn></li>)}</ul>
++    {!list.length && <p className="mt-4">{hand ? "No stickers are marked in hand yet." : "No stickers match."}</p>}
++    <ul className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{list.map((s) => <li key={s.id}><button className="w-full text-left" onClick={() => open(s)}>
++      <div className={`r-${s.tier} pcard !h-auto aspect-[3/4]`}><img src={s.src} alt={s.name} loading="lazy" /></div>
++      <span className="mt-2 block font-semibold">{s.name}</span>{IN_HAND[s.id] && <span className="inline-block bg-[var(--flame)] px-2 py-0.5 text-[12px] font-semibold text-[var(--deep)]">In hand: {IN_HAND[s.id]}</span>}</button></li>)}</ul>
++    {pick && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={() => setPick(null)}>
++      <div role="dialog" aria-label={pick.name} className="max-h-[90dvh] w-full max-w-[460px] overflow-y-auto bg-background p-5 pb-8" onClick={(e) => e.stopPropagation()}>
++        <div className="flex justify-between"><b className="t-section">{pick.name}</b><button aria-label="Close" className="size-11 text-[24px]" onClick={() => setPick(null)}>×</button></div>
++        <SizeRef z={z} />
++        <div className="mt-3 grid grid-cols-3 gap-2">{SIZES.map((x) => <Btn key={x.label} variant={x === z ? "primary" : "secondary"} className="!px-2" onClick={() => setZ(x)}>{x.label}</Btn>)}</div>
++        <Btn variant="flame" className="mt-4 w-full" onClick={() => { addSingle(pick.id, z.label); setPick(null) }}>Add to cart, {mk(z.price)}</Btn></div></div>}
+   </Page>)
+ }
+diff --git a/src/pages/Sizes.tsx b/src/pages/Sizes.tsx
+index c99c151..c8a8890 100644
+--- a/src/pages/Sizes.tsx
++++ b/src/pages/Sizes.tsx
+@@ -1,17 +1,13 @@
+-import { Page } from "../app/ui"
+-const BOARDS = [
+-  { name: "Board 1", w: 30, h: 30, cols: 6, rows: 8, color: "#2C3B4D" },
+-  { name: "Board 2", w: 30, h: 50, cols: 6, rows: 5, color: "#A35139" },
+-  { name: "Board 3", w: 45, h: 45, cols: 4, rows: 5, color: "#B5651D" },
+-]
++import { useState } from "react"
++import { Btn, Page } from "../app/ui"
++import { SizeRef } from "../components/SizeRef"
++import { mk, SIZES } from "../data/sizes"
+ export default function Sizes() {
+-  return (<Page title="Sizes" lead="Each A4 board shows one size only, drawn to scale.">
+-    <div className="grid gap-8 md:grid-cols-3">{BOARDS.map((b) => {
+-      const size = `${b.w / 10} x ${b.h / 10} cm`, gap = 4, x0 = (210 - b.cols * b.w - (b.cols - 1) * gap) / 2
+-      return (<figure key={b.name}><svg viewBox="0 0 210 297" role="img" aria-label={`${b.name}: ${b.cols * b.rows} stickers of ${size}`} className="w-full border border-foreground/40 bg-white">
+-        <text x="105" y="14" textAnchor="middle" fontSize="9" fontWeight="800" fill={b.color}>{size}</text>
+-        {Array.from({ length: b.cols * b.rows }, (_, i) => { const x = x0 + (i % b.cols) * (b.w + gap), y = 22 + Math.floor(i / b.cols) * (b.h + gap)
+-          return <g key={i}><rect x={x} y={y} width={b.w} height={b.h} fill={b.color} fillOpacity=".12" stroke={b.color} strokeWidth="1" /><text x={x + b.w / 2} y={y + b.h / 2 + 2} textAnchor="middle" fontSize="5" fill={b.color}>{b.w / 10}×{b.h / 10}</text></g> })}
+-      </svg><figcaption className="mt-2 font-semibold">{b.name}: {size}, {b.cols * b.rows} per A4</figcaption></figure>) })}</div>
+-  </Page>)
++  const [z, set] = useState(SIZES[0])
++  return (<Page title="Sizes" lead="Tap a size to see it on the A4 sheet."><div className="grid gap-6 md:grid-cols-2">
++    <div><div className="flex flex-wrap gap-2">{SIZES.map((x) => <Btn key={x.label} variant={x === z ? "primary" : "secondary"} aria-pressed={x === z} onClick={() => set(x)}>{x.label}</Btn>)}</div>
++      <p className="mt-4 t-section">{mk(z.price)}{z.custom ? ` · custom ${mk(z.custom)}` : ""}</p><div className="mt-4"><SizeRef z={z} /></div></div>
++    <figure><svg viewBox="0 0 21 29.7" className="mx-auto w-full max-w-[420px] border border-foreground/40 bg-white" role="img" aria-label={`A4 sheet ${z.board} with ${z.label} highlighted`}>
++      {SIZES.filter((x) => x.board === z.board).map((x) => <g key={x.label} onClick={() => set(x)} className="cursor-pointer"><rect x={x.x} y={x.y} width={x.bw} height={x.bh} fill={x === z ? "#FFB162" : "#EEE9DF"} stroke="#1B2632" strokeWidth=".08" /><text x={x.x + x.bw / 2} y={x.y + x.bh / 2 + .3} textAnchor="middle" fontSize=".8" fontWeight="700">{x.label}</text></g>)}
++    </svg><figcaption className="mt-2 text-center text-muted-foreground">A4 sheet {z.board} of 4</figcaption></figure></div></Page>)
+ }

@@ -1,17 +1,13 @@
-import { Page } from "../app/ui"
-const BOARDS = [
-  { name: "Board 1", w: 30, h: 30, cols: 6, rows: 8, color: "#2C3B4D" },
-  { name: "Board 2", w: 30, h: 50, cols: 6, rows: 5, color: "#A35139" },
-  { name: "Board 3", w: 45, h: 45, cols: 4, rows: 5, color: "#B5651D" },
-]
+import { useState } from "react"
+import { Btn, Page } from "../app/ui"
+import { SizeRef } from "../components/SizeRef"
+import { mk, SIZES } from "../data/sizes"
 export default function Sizes() {
-  return (<Page title="Sizes" lead="Each A4 board shows one size only, drawn to scale.">
-    <div className="grid gap-8 md:grid-cols-3">{BOARDS.map((b) => {
-      const size = `${b.w / 10} x ${b.h / 10} cm`, gap = 4, x0 = (210 - b.cols * b.w - (b.cols - 1) * gap) / 2
-      return (<figure key={b.name}><svg viewBox="0 0 210 297" role="img" aria-label={`${b.name}: ${b.cols * b.rows} stickers of ${size}`} className="w-full border border-foreground/40 bg-white">
-        <text x="105" y="14" textAnchor="middle" fontSize="9" fontWeight="800" fill={b.color}>{size}</text>
-        {Array.from({ length: b.cols * b.rows }, (_, i) => { const x = x0 + (i % b.cols) * (b.w + gap), y = 22 + Math.floor(i / b.cols) * (b.h + gap)
-          return <g key={i}><rect x={x} y={y} width={b.w} height={b.h} fill={b.color} fillOpacity=".12" stroke={b.color} strokeWidth="1" /><text x={x + b.w / 2} y={y + b.h / 2 + 2} textAnchor="middle" fontSize="5" fill={b.color}>{b.w / 10}×{b.h / 10}</text></g> })}
-      </svg><figcaption className="mt-2 font-semibold">{b.name}: {size}, {b.cols * b.rows} per A4</figcaption></figure>) })}</div>
-  </Page>)
+  const [z, set] = useState(SIZES[0])
+  return (<Page title="Sizes" lead="Tap a size to see it on the A4 sheet."><div className="grid gap-6 md:grid-cols-2">
+    <div><div className="flex flex-wrap gap-2">{SIZES.map((x) => <Btn key={x.label} variant={x === z ? "primary" : "secondary"} aria-pressed={x === z} onClick={() => set(x)}>{x.label}</Btn>)}</div>
+      <p className="mt-4 t-section">{mk(z.price)}{z.custom ? ` · custom ${mk(z.custom)}` : ""}</p><div className="mt-4"><SizeRef z={z} /></div></div>
+    <figure><svg viewBox="0 0 21 29.7" className="mx-auto w-full max-w-[420px] border border-foreground/40 bg-white" role="img" aria-label={`A4 sheet ${z.board} with ${z.label} highlighted`}>
+      {SIZES.filter((x) => x.board === z.board).map((x) => <g key={x.label} onClick={() => set(x)} className="cursor-pointer"><rect x={x.x} y={x.y} width={x.bw} height={x.bh} fill={x === z ? "#FFB162" : "#EEE9DF"} stroke="#1B2632" strokeWidth=".08" /><text x={x.x + x.bw / 2} y={x.y + x.bh / 2 + .3} textAnchor="middle" fontSize=".8" fontWeight="700">{x.label}</text></g>)}
+    </svg><figcaption className="mt-2 text-center text-muted-foreground">A4 sheet {z.board} of 4</figcaption></figure></div></Page>)
 }
