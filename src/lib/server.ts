@@ -1,0 +1,34 @@
+import { useSyncExternalStore } from "react"
+import { STICKERS, TIERS, type Sticker, type Tier } from "../data/stickers"
+// DEMO ONLY: everything here runs in the browser and is saved on the phone.
+// The real version moves these functions to the server so a buyer cannot cheat. The screens stay the same.
+export const MAX_SPINS = 2, PITY_AT = 10
+const read = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem("ps." + k); return v ? JSON.parse(v) : d } catch { return d } }
+const write = (k: string, v: unknown) => { try { localStorage.setItem("ps." + k, JSON.stringify(v)); window.dispatchEvent(new Event("ps")) } catch {} }
+const day = () => new Date().toISOString().slice(0, 10)
+export const spinsLeft = (size: number) => MAX_SPINS - read<number>(`spins.${size}.${day()}`, 0)
+export const useTick = () => useSyncExternalStore((cb) => { window.addEventListener("ps", cb); return () => window.removeEventListener("ps", cb) }, () => (localStorage.getItem("ps.cart") ?? "") + (localStorage.getItem("ps.pity") ?? "") + day())
+export const pity = () => read<number>("pity", 0)
+export const savedNumber = () => read<string>("number", "")
+export const saveNumber = (n: string) => write("number", n)
+const pickTier = (): Tier => { let r = Math.random(); for (const t of TIERS) { if (r < t.chance) return t.tier; r -= t.chance } return "common" }
+export function spin(size: 5 | 10): { cards: Sticker[]; pityHit: boolean } {
+  write(`spins.${size}.${day()}`, read<number>(`spins.${size}.${day()}`, 0) + 1)
+  const pityHit = pity() >= PITY_AT, slot = pityHit ? Math.floor(Math.random() * size) : -1, out: Sticker[] = []
+  for (let i = 0; i < size; i++) {
+    const t: Tier = i === slot ? "legendary" : pickTier()
+    const pool = STICKERS.filter((s) => s.tier === t && !out.includes(s))
+    const any = pool.length ? pool : STICKERS.filter((s) => !out.includes(s))
+    out.push(any[Math.floor(Math.random() * any.length)])
+  }
+  return { cards: out, pityHit }
+}
+export type CartPack = { key: string; size: number; ids: string[] }
+export const getCart = (): CartPack[] => read<CartPack[]>("cart", [])
+export const addToCart = (cards: Sticker[]) => {
+  write("cart", [...getCart(), { key: Math.random().toString(36).slice(2, 8), size: cards.length, ids: cards.map((c) => c.id) }])
+  write("pity", cards.some((c) => c.tier === "legendary") ? 0 : pity() + 1)
+}
+export const removeFromCart = (key: string) => write("cart", getCart().filter((p) => p.key !== key))
+export const clearCart = () => write("cart", [])
+export const newOrderId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 12).toUpperCase()

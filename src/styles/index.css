@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+/* ---------- Semantic tokens (shadcn names). Source of truth: deliverables/02-token-sheet.md ---------- */
+:root {
+  --background: #EEE9DF;      /* page */
+  --foreground: #1B2632;      /* text */
+  --card: #EEE9DF;            /* paper */
+  --card-foreground: #1B2632;
+  --muted: #E3DDD0;           /* surface 2 */
+  --muted-foreground: #4A5666;
+  --primary: #2C3B4D;         /* near-black: buttons, footer */
+  --primary-foreground: #EEE9DF;
+  --accent: #A35139;          /* ONE accent per screen: links, focus, active tick */
+  --accent-foreground: #EEE9DF;
+  --border: #C9C1B1;          /* 1px hairlines */
+  --ring: #A35139;
+  --destructive: #A35139;     /* destructive modal primary and error text only */
+  --destructive-foreground: #EEE9DF;
+  --footer: #1B2632;
+  --footer-line: #2C3B4D;
+  --footer-muted: #C9C1B1;
+  --elevation: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --gutter: 24px;
+  --content: 1200px;
+  --edge: max(24px, calc((100vw - var(--content)) / 2)); /* distance from viewport edge to the 1200px grid edge */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-footer: var(--footer);
+  --color-footer-line: var(--footer-line);
+  --color-footer-muted: var(--footer-muted);
+}
+
+/* Radius scale: 0 inputs and branch menu, 2px controls, 4px modals, 6px voice pill. Anything bigger is a bug. */
+@theme {
+  --radius-*: initial;
+  --radius-none: 0px;
+  --radius-ctl: 2px;
+  --radius-modal: 4px;
+  --radius-voice: 6px;
+}
+
+@layer base {
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3, h4 { font-family: var(--font-body); }
+
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+::selection { background: var(--primary); color: var(--primary-foreground); }
+h1:focus, h1:focus-visible { outline: none; }
+}
+.t-section { font-size: 20px; line-height: 1.25; font-weight: 600; }
+.t-card { font-size: 16px; line-height: 1.35; font-weight: 600; }
+.mono { font-family: var(--font-mono); }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-foreground); }
+.wrap { margin-inline: auto; width: 100%; max-width: calc(var(--content) + 48px); padding-inline: 24px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; } }
+
+:root { --flame: #FFB162; --deep: #1B2632; --truffle: #A35139; --oat: #C9C1B1; --blue: #2C3B4D; --palladian: #EEE9DF;
+  --font-display: "Public Sans", Arial, sans-serif; --font-body: "Source Sans 3", Arial, sans-serif; --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --display-weight: 800; --display-tracking: -0.025em; --display-leading: .92; --display-case: uppercase; }
+.display { font-family: var(--font-display); font-weight: 800; letter-spacing: -.025em; line-height: .92; text-transform: uppercase; font-size: clamp(40px, 8vw, 96px); }
+.t-page { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; letter-spacing: -.02em; font-size: clamp(28px, 5vw, 44px); line-height: 1; }
+.dark-panel { background: var(--blue); color: var(--palladian); }
+.deep-panel { background: var(--deep); color: var(--palladian); }
+/* rarity edges */
+.r-common { --rc: var(--oat); } .r-rare { --rc: var(--blue); } .r-epic { --rc: var(--truffle); } .r-legendary { --rc: var(--flame); }
+.pcard { width: 100%; height: 100%; border: 2px solid var(--rc, var(--oat)); background: var(--oat); display: grid; place-items: center; overflow: hidden; position: relative; }
+.pcard img { width: 100%; height: 100%; object-fit: contain; background: var(--palladian); }
+.pcard .badge { position: absolute; left: 0; bottom: 0; right: 0; padding: 3px 6px; font: 600 11px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; background: var(--rc); color: var(--deep); }
+.r-rare .badge, .r-epic .badge { color: var(--palladian); }
+.cover { background: var(--blue); border: 2px solid var(--deep); width: 100%; height: 100%; display: grid; place-items: center; color: var(--flame); font: 800 28px var(--font-display); position: relative; }
+.cover::after { content: ""; position: absolute; inset: 8px; border: 1px solid rgba(255,177,98,.5); }
+.cover[data-hint="rare"] { box-shadow: inset 0 0 0 3px var(--blue), inset 0 0 0 5px #8aa0bd; }
+.cover[data-hint="epic"] { box-shadow: inset 0 0 0 3px var(--blue), inset 0 0 0 5px var(--truffle); }
+.cover[data-hint="legendary"] { box-shadow: inset 0 0 0 3px var(--blue), inset 0 0 0 5px var(--flame), 0 0 24px 2px rgba(255,177,98,.7); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: inset 0 0 0 3px var(--blue), inset 0 0 0 5px var(--flame), 0 0 40px 8px rgba(255,177,98,.9); } }
+.legend-flash { position: fixed; inset: 0; z-index: 70; pointer-events: none; background: radial-gradient(circle at 50% 45%, rgba(255,177,98,.75), rgba(255,177,98,0) 62%); animation: flash 1.4s ease-out forwards; }
+@keyframes flash { from { opacity: 0; } 20% { opacity: 1; } to { opacity: 0; } }
+.pack { background: var(--blue); border: 2px solid var(--deep); color: var(--flame); display: grid; place-items: center; font: 800 22px var(--font-display); text-transform: uppercase; aspect-ratio: 3/4; width: 168px; position: relative; transition: transform 200ms var(--ease); }
+.pack::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 14px; background: repeating-linear-gradient(90deg, var(--flame) 0 6px, transparent 6px 12px); opacity: .8; }
+.pack:active { transform: scale(.97); }
