@@ -17,20 +17,20 @@ export function Feed({ list, open }: { list: Sticker[]; open: (s: Sticker) => vo
     {shown < posts.length && <div className="mt-6 text-center"><Btn variant="secondary" onClick={() => setShown(shown + 10)}>Show more</Btn></div>}</>)
 }
 function Post({ s, open }: { s: Sticker; open: (s: Sticker) => void }) {
-  const ref = useRef<HTMLLIElement>(null), [err, setErr] = useState(""), liked = reacted(s.id, "like"), taste = getTaste(), wished = taste.wish.includes(s.id)
+  const ref = useRef<HTMLLIElement>(null), [err, setErr] = useState(""), [want, setWant] = useState<boolean | null>(null), liked = want ?? reacted(s.id, "like"), taste = getTaste(), wished = taste.wish.includes(s.id)
   useEffect(() => {
     let timer = 0
     const eye = new IntersectionObserver(([e]) => { clearTimeout(timer); if (e.isIntersecting) timer = window.setTimeout(() => { learn(s, "look"); markSeen(s.id); eye.disconnect() }, 2000) }, { threshold: 0.6 })
     eye.observe(ref.current!)
     return () => { clearTimeout(timer); eye.disconnect() }
   }, [s.id])
-  const like = (on: boolean) => { if (on === liked) return; setErr(""); react(s.id, "like", on).then(() => { if (on) learn(s, "like") }).catch((x) => setErr((x as Error).message)) }
+  const like = (on: boolean) => { if (on === liked) return; setErr(""); setWant(on); react(s.id, "like", on).then(() => { if (on) learn(s, "like") }).catch((x) => setErr((x as Error).message)).finally(() => setWant(null)) }
   return (<li ref={ref}>
     <div className={`r-${s.tier} pcard !h-auto aspect-[3/4] select-none`} onDoubleClick={() => like(true)}><img src={s.src} alt={s.name} loading="lazy" /></div>
     <p className="mt-2 font-semibold">{s.name}</p><p className="text-[13px] text-muted-foreground">{stockLabel(s)}{s.likes ? `, ${s.likes} ${s.likes === 1 ? "like" : "likes"}` : ""}</p>
     <div className="mt-2 flex flex-wrap gap-2">
-      <Btn variant="secondary" aria-pressed={liked} onClick={() => like(!liked)}>{liked ? "♥ Liked" : "♡ Like"}</Btn>
-      <Btn variant="secondary" aria-pressed={wished} onClick={() => { saveTaste({ ...taste, wish: wished ? taste.wish.filter((x) => x !== s.id) : [...taste.wish, s.id] }); if (!wished) learn(s, "wish") }}>{wished ? "Saved" : "Save"}</Btn>
+      <Btn variant="secondary" className="react" aria-pressed={liked} onClick={() => like(!liked)}>{liked ? "♥ Liked" : "♡ Like"}</Btn>
+      <Btn variant="secondary" className="react" aria-pressed={wished} onClick={() => { saveTaste({ ...taste, wish: wished ? taste.wish.filter((x) => x !== s.id) : [...taste.wish, s.id] }); if (!wished) learn(s, "wish") }}>{wished ? "Saved" : "Save"}</Btn>
       <Btn variant="flame" onClick={() => open(s)}>Add to cart</Btn>
       <Btn variant="secondary" onClick={() => share(s)}>Share</Btn></div>
     {err && <p role="alert" className="text-destructive">{err}</p>}</li>)

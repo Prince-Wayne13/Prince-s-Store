@@ -8,8 +8,8 @@ import { getPublicReviews, loadReviews } from "../lib/posts"
 import { useTick } from "../lib/server"
 const order = { legendary: 0, epic: 1, rare: 2, common: 3 }
 const CARDS = [
-  { src: "/hero/law.webp", pin: "Start", label: "01", title: "Open a pack", description: "Five or ten surprise stickers.", cta: "Open now", href: "#/packs" },
-  { src: "/hero/levi.webp", pin: "Monthly", label: "02", title: "Winners", description: "See the Customer of the Month.", cta: "See winners", href: "#/winners" },
+  { src: "/hero/law.webp", pin: "Start", label: "01", title: "Packs", description: "A surprise set of 5 or 10 stickers, worth at least what you pay.", cta: "Open now", href: "#/packs" },
+  { src: "/hero/levi.webp", pin: "Monthly", label: "02", title: "Winners", description: "The top two buyers each month win a free prize.", cta: "See winners", href: "#/winners" },
   { src: "/hero/ace.webp", pin: "Guide", label: "03", title: "How it works", description: "Spins, chances and ordering.", cta: "Read the FAQ", href: "#/faq" },
 ]
 export default function Home() {

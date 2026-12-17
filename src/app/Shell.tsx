@@ -21,7 +21,7 @@ export function Nav() {
   const next = REWARD_STEPS.find((s) => s.at > os.n)?.at ?? 5, toggle = (k: "streak" | "more") => setOpen(open === k ? "" : k)
   const item = ([l, p, i]: L) => <a key={p} href={"#" + p} className={cx("flex h-11 items-center gap-3 px-3 font-semibold hover:bg-muted", on(p) && "bg-muted")}><Icon name={i} />{l}</a>
   return (<>
-    {open && <div className="fixed inset-0 z-30" onClick={() => setOpen("")} />}
+    {open && <div className="modal fixed inset-0 z-30" onClick={() => setOpen("")} />}
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur"><div className="wrap relative flex h-16 items-center gap-1 !px-3 md:!px-6">
       <a href="#/" className="display mr-auto !text-[20px] !leading-none">Prince's</a>
       <nav aria-label="Main" className="mr-auto hidden items-center lg:flex">{MAIN.map(([l, p]) => <a key={p} href={"#" + p} aria-current={on(p) ? "page" : undefined} className={cx("relative px-3 py-2 font-semibold", !on(p) && "text-muted-foreground")}>{l}{on(p) && <span className="absolute inset-x-3 bottom-0 h-[2px] bg-accent" />}</a>)}

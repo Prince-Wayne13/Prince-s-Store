@@ -200,3 +200,12 @@ h1:focus, h1:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) { .cgrid-hi, .cgrid-glow { display: none; } }
 /* boxed content sits on paper so the grid never runs through text */
 @layer components { .border-border { background-color: var(--card); } }
+
+/* The page behind a pop-up stays still */
+html:has(.modal) { overflow: hidden; }
+.modal, .modal * { overscroll-behavior: contain; }
+
+/* Like and save: press in, then pop and fill */
+.react:active { transform: scale(0.92); }
+.react[aria-pressed="true"] { animation: react 320ms var(--ease); background: #B3261E; border-color: #B3261E; color: #fff; }
+@keyframes react { 40% { transform: scale(1.14); } }
