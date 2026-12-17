@@ -3,7 +3,7 @@ import FlipCardJs from "../vendor/FlipCard"
 import "../vendor/FlipCard.css"
 import { Btn, Page } from "../app/ui"
 import { PACK_PRICE, PACK_SIZE, type Sticker } from "../data/stickers"
-import { addToCart, MAX_SPINS, PITY_AT, pity, saveNumber, savedNumber, spin, spinsLeft, useTick } from "../lib/server"
+import { sharePack, addToCart, MAX_SPINS, PITY_AT, pity, saveNumber, savedNumber, spin, spinsLeft, useTick } from "../lib/server"
 const FlipCard: any = FlipCardJs
 export default function Packs() {
   useTick()
@@ -35,6 +35,6 @@ export default function Packs() {
         <ul className="flex flex-wrap justify-center gap-3 md:justify-start">{cards.map((c, i) => (<li key={c.id} className={`r-${c.tier}`}><FlipCard width={size === 10 ? 104 : 148} height={size === 10 ? 144 : 206} radius={4} background="transparent" flipped={flip[i]} onFlipChange={(v: boolean) => setFlip((f) => f.map((x, j) => (j === i ? v : x)))}
           front={<div className="cover" data-hint={c.tier === "common" ? "" : c.tier}>P</div>} back={<div className="pcard">{c.src ? <img src={c.src} alt={c.name} /> : <b className="p-2 text-center">Custom sticker</b>}<span className="badge">{c.tier}<br />{PACK_SIZE[c.tier]} cm</span></div>} /></li>))}</ul>
         {done && <div className="mt-6 border border-border bg-muted p-4"><p className="t-card">{legend ? "Legendary! That is a rare find." : "Pack opened."}{pityHit ? " This pack had your guaranteed Legendary." : ""}</p>
-          <div className="mt-3 flex flex-wrap gap-2"><Btn disabled={added} onClick={() => { addToCart(cards); setAdded(true) }}>{added ? "Added to cart" : "Add to cart"}</Btn>{added && <a href="#/cart" className="inline-flex h-11 items-center px-3 font-semibold text-accent underline">Go to cart</a>}</div></div>}</>}</div>
+          <div className="mt-3 flex flex-wrap gap-2"><Btn disabled={added} onClick={() => { addToCart(cards); setAdded(true) }}>{added ? "Added to cart" : "Add to cart"}</Btn><Btn variant="secondary" onClick={() => { sharePack(cards); location.hash = "/board" }}>Share to board</Btn>{added && <a href="#/cart" className="inline-flex h-11 items-center px-3 font-semibold text-accent underline">Go to cart</a>}</div></div>}</>}</div>
     </div></Page>)
 }

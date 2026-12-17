@@ -1,0 +1,224 @@
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index 9ba05cb..a98fa08 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -10,11 +10,15 @@ import Shop from "../pages/Shop"
+ import Sizes from "../pages/Sizes"
+ import Orders from "../pages/Orders"
+ import Custom from "../pages/Custom"
++import Board from "../pages/Board"
++import Ideas from "../pages/Ideas"
++import Welcome from "../pages/Welcome"
++import { getTaste } from "../lib/server"
+ import { Page } from "./ui"
+ export default function App() {
+-  const r = useRoute(); useEffect(() => { window.scrollTo(0, 0) }, [r.path])
++  const r = useRoute(); useEffect(() => { window.scrollTo(0, 0); if (r.path === "/" && !getTaste().done) location.hash = "/welcome" }, [r.path])
+   const k = r.segs[0] ?? ""
+   const soon: Record<string, string> = { sizes: "Sizes", "my-anime": "My anime", custom: "Custom stickers", order: "Your order", admin: "Admin" }
+-  const page = k === "" ? <Home /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : <Page title={soon[k] ?? "Not found"} lead={soon[k] ? "This page comes next." : "That page does not exist."}><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
++  const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : <Page title={soon[k] ?? "Not found"} lead={soon[k] ? "This page comes next." : "That page does not exist."}><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
+   return (<div className="min-h-dvh pb-14 md:pb-0"><Nav />{page}<Footer /></div>)
+ }
+diff --git a/src/app/Shell.tsx b/src/app/Shell.tsx
+index 63b9043..12c1e2a 100644
+--- a/src/app/Shell.tsx
++++ b/src/app/Shell.tsx
+@@ -3,7 +3,8 @@ import { cx } from "../lib/cx"
+ import { useRoute } from "./router"
+ import { cartCount, useTick } from "../lib/server"
+ import { Icon, type IconName } from "../ui/icons"
+-const LINKS: [string, string, IconName][] = [["Home", "/", "home"], ["Shop", "/shop", "box"], ["Packs", "/packs", "box"], ["Sizes", "/sizes", "file"], ["Custom", "/custom", "file"], ["Orders", "/orders", "receipt"], ["Winners", "/winners", "file"], ["FAQ", "/faq", "receipt"], ["Cart", "/cart", "truck"]]
++const LINKS: [string, string, IconName][] = [["Home", "/", "home"], ["Shop", "/shop", "box"], ["Packs", "/packs", "box"], ["Sizes", "/sizes", "file"], ["Custom", "/custom", "file"], ["Orders", "/orders", "receipt"], ["Winners", "/winners", "file"], ["FAQ", "/faq", "receipt"], ["Cart", "/cart", "truck"], ["Board", "/board", "file"], ["Ideas", "/ideas", "receipt"], ["My taste", "/welcome", "home"]]
++const TOP = ["Home", "Shop", "Packs", "Board", "Orders", "Cart"]
+ const Name = () => <a href="#/" className="display !text-[20px] !leading-none">Prince's</a>
+ export function Nav() {
+   const r = useRoute(); useTick(); const n = cartCount(); const [min, setMin] = useState(false)
+@@ -13,10 +14,10 @@ export function Nav() {
+       {LINKS.map(([l, p, i]) => <a key={p} href={"#" + p} title={l} aria-label={l} className={cx("grid size-9 place-items-center", on(p) && "bg-black/[.08]")}><Icon name={i} size={18} /></a>)}
+       <button aria-label="Expand the menu" onClick={() => setMin(false)} className="grid size-9 place-items-center"><Icon name="expand" size={18} /></button></nav></header>}
+     <header className={cx("sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur", min && "md:hidden")}><div className="wrap nav-in flex h-14 items-center gap-4 md:h-16"><Name />
+-      <nav aria-label="Main" className="mx-auto hidden gap-1 md:flex">{LINKS.map(([l, p, i]) => <a key={p} href={"#" + p} aria-current={on(p) ? "page" : undefined} className={cx("relative inline-flex h-9 items-center gap-2 px-3.5 font-semibold", on(p) ? "text-foreground" : "text-muted-foreground")}><Icon name={i} size={16} />{l}{p === "/cart" && n > 0 && ` (${n})`}{on(p) && <span className="absolute inset-x-3 -bottom-[13px] h-[2px] bg-accent" />}</a>)}</nav>
++      <nav aria-label="Main" className="mx-auto hidden gap-1 md:flex">{LINKS.filter(([l]) => TOP.includes(l)).map(([l, p, i]) => <a key={p} href={"#" + p} aria-current={on(p) ? "page" : undefined} className={cx("relative inline-flex h-9 items-center gap-2 px-3.5 font-semibold", on(p) ? "text-foreground" : "text-muted-foreground")}><Icon name={i} size={16} />{l}{p === "/cart" && n > 0 && ` (${n})`}{on(p) && <span className="absolute inset-x-3 -bottom-[13px] h-[2px] bg-accent" />}</a>)}</nav>
+       <button aria-label="Minimise the menu" onClick={() => setMin(true)} className="hidden size-9 place-items-center md:grid"><Icon name="collapse" size={18} /></button></div></header>
+     <nav aria-label="Main (phone)" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
+-      {LINKS.filter(([l]) => ["Home", "Shop", "Packs", "Orders", "Cart"].includes(l)).map(([l, p, i]) => <a key={p} href={"#" + p} className={cx("relative flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on(p) ? "text-foreground" : "text-muted-foreground")}><Icon name={i} size={18} />{l}{on(p) && <span className="absolute inset-x-4 top-0 h-[3px] bg-accent" />}</a>)}
++      {LINKS.filter(([l]) => ["Home", "Shop", "Packs", "Board", "Cart"].includes(l)).map(([l, p, i]) => <a key={p} href={"#" + p} className={cx("relative flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on(p) ? "text-foreground" : "text-muted-foreground")}><Icon name={i} size={18} />{l}{on(p) && <span className="absolute inset-x-4 top-0 h-[3px] bg-accent" />}</a>)}
+     </nav></>)
+ }
+ export const Footer = () => (<footer className="mt-24 bg-footer text-[var(--palladian)]"><div className="wrap pb-10 pt-16">
+diff --git a/src/lib/server.ts b/src/lib/server.ts
+index de43df2..9a5b8de 100644
+--- a/src/lib/server.ts
++++ b/src/lib/server.ts
+@@ -3,11 +3,12 @@ import { STICKERS, TIERS, customCard, type Sticker, type Tier } from "../data/st
+ // DEMO ONLY: everything here runs in the browser and is saved on the phone.
+ // The real version moves these functions to the server so a buyer cannot cheat. The screens stay the same.
+ export const MAX_SPINS = 2, PITY_AT = 10
++export const CAP: Record<Tier, number> = { common: 99, rare: 2, epic: 2, legendary: 1 } // most of each tier in one pack
+ const read = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem("ps." + k); return v ? JSON.parse(v) : d } catch { return d } }
+ const write = (k: string, v: unknown) => { try { localStorage.setItem("ps." + k, JSON.stringify(v)); window.dispatchEvent(new Event("ps")) } catch {} }
+ const day = () => new Date().toISOString().slice(0, 10)
+ export const spinsLeft = (size: number) => MAX_SPINS - read<number>(`spins.${size}.${day()}`, 0)
+-export const useTick = () => useSyncExternalStore((cb) => { window.addEventListener("ps", cb); return () => window.removeEventListener("ps", cb) }, () => (localStorage.getItem("ps.cart") ?? "") + (localStorage.getItem("ps.pity") ?? "") + (localStorage.getItem("ps.singles") ?? "") + (localStorage.getItem("ps.orders") ?? "") + day())
++export const useTick = () => useSyncExternalStore((cb) => { window.addEventListener("ps", cb); return () => window.removeEventListener("ps", cb) }, () => (localStorage.getItem("ps.cart") ?? "") + (localStorage.getItem("ps.pity") ?? "") + (localStorage.getItem("ps.singles") ?? "") + (localStorage.getItem("ps.orders") ?? "") + ["board", "ideas", "taste"].map((k) => localStorage.getItem("ps." + k) ?? "").join("") + day())
+ const dayNo = () => Math.floor(Date.now() / 86400000)
+ export const streak = () => { const s = read("streak", { d: 0, n: 0 }); return dayNo() - s.d <= 1 ? s.n : 0 }
+ export const pity = () => read<number>("pity", 0)
+@@ -19,7 +20,9 @@ export function spin(size: 5 | 10): { cards: Sticker[]; pityHit: boolean } {
+   if (read("streak", { d: 0, n: 0 }).d !== dayNo()) write("streak", { d: dayNo(), n: streak() + 1 })
+   const pityHit = pity() >= PITY_AT, slot = pityHit ? Math.floor(Math.random() * size) : -1, out: Sticker[] = []
+   for (let i = 0; i < size; i++) {
+-    const t: Tier = i === slot ? "legendary" : pickTier()
++    let t: Tier = i === slot ? "legendary" : pickTier()
++    const used = out.filter((c) => c.tier === t).length + (t === "legendary" && slot > i ? 1 : 0)
++    if (i !== slot && used >= CAP[t]) t = "common"
+     if (t === "legendary") { out.push(customCard(i)); continue }
+     const pool = STICKERS.filter((s) => s.tier === t && !out.includes(s))
+     const any = pool.length ? pool : STICKERS.filter((s) => !out.includes(s))
+@@ -47,3 +50,16 @@ export const getOrders = () => read<Order[]>("orders", []).map((o) => (o.status
+ export const saveOrder = (id: string, lines: string[]) => { write("orders", [{ id, date: Date.now(), lines, status: "Sent" }, ...getOrders()]); write("cart", []); write("singles", []) }
+ export const cartCount = () => getCart().length + getSingles().reduce((n, x) => n + x.qty, 0)
+ export const newOrderId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 12).toUpperCase()
++
++export type Share = { id: string; ids: string[]; liked: boolean }
++export const getShares = () => read<Share[]>("board", [])
++export const sharePack = (cards: Sticker[]) => write("board", [{ id: Date.now().toString(36), ids: cards.map((c) => c.id), liked: false }, ...getShares()].slice(0, 30))
++export const likeShare = (id: string) => write("board", getShares().map((p) => (p.id === id ? { ...p, liked: !p.liked } : p)))
++export type Idea = { id: string; text: string; liked: boolean; comments: string[] }
++export const getIdeas = () => read<Idea[]>("ideas", [])
++export const addIdea = (text: string) => write("ideas", [{ id: Date.now().toString(36), text, liked: false, comments: [] }, ...getIdeas()])
++export const likeIdea = (id: string) => write("ideas", getIdeas().map((i) => (i.id === id ? { ...i, liked: !i.liked } : i)))
++export const commentIdea = (id: string, c: string) => write("ideas", getIdeas().map((i) => (i.id === id ? { ...i, comments: [...i.comments, c] } : i)))
++export type Taste = { rank: string[]; watched: string[]; likes: string[]; less: string[]; wish: string[]; done: boolean }
++export const getTaste = () => read<Taste>("taste", { rank: [], watched: [], likes: [], less: [], wish: [], done: false })
++export const saveTaste = (t: Taste) => write("taste", t)
+diff --git a/src/pages/Board.tsx b/src/pages/Board.tsx
+new file mode 100644
+index 0000000..67c9f96
+--- /dev/null
++++ b/src/pages/Board.tsx
+@@ -0,0 +1,10 @@
++import { Page } from "../app/ui"
++import { STICKERS } from "../data/stickers"
++import { likeShare, getShares, useTick } from "../lib/server"
++export default function Board() {
++  useTick(); const all = getShares()
++  return (<Page title="Pulls board" lead="Real packs that buyers chose to share.">{!all.length ? <p>Nothing shared yet. <a href="#/packs" className="font-semibold text-accent underline">Open a pack</a></p> :
++    <ul className="grid gap-4 md:grid-cols-2">{all.map((p) => <li key={p.id} className="border border-border p-4">
++      <div className="flex flex-wrap gap-2">{p.ids.map((id) => { const s = STICKERS.find((x) => x.id === id); return s ? <div key={id} className={`r-${s.tier} pcard !h-20 !w-14`}><img src={s.src} alt={s.name} /></div> : <span key={id} className="grid h-20 w-14 place-items-center bg-[var(--flame)] text-[10px] font-semibold text-[var(--deep)]">Custom</span> })}</div>
++      <button aria-pressed={p.liked} onClick={() => likeShare(p.id)} className="mt-3 h-11 font-semibold">{p.liked ? "♥ Liked" : "♡ Like"}</button></li>)}</ul>}</Page>)
++}
+diff --git a/src/pages/Faq.tsx b/src/pages/Faq.tsx
+index c991a73..7277edf 100644
+--- a/src/pages/Faq.tsx
++++ b/src/pages/Faq.tsx
+@@ -4,6 +4,7 @@ import { MAX_SPINS, PITY_AT } from "../lib/server"
+ const QA = [
+   ["How many spins do I get?", `${MAX_SPINS} a day for each pack size. If you spin again, you keep the new result.`],
+   ["What are my chances?", `Per card: ${TIERS.map((t) => `${t.label} ${Math.round(t.chance * 100)}%`).join(", ")}.`],
++  ["Is there a limit per pack?", "At most 2 Rare, 2 Epic and 1 Legendary. Any extra becomes a Common, so real chances are a little lower than listed."],
+   ["Is a Legendary guaranteed?", `After ${PITY_AT} packs added to your cart without one, the next pack has one.`],
+   ["How do I pay?", "Send your order, then pay using the options sent on WhatsApp."],
+   ["Can I win a prize?", "Each month the top two customers win one."],
+diff --git a/src/pages/Ideas.tsx b/src/pages/Ideas.tsx
+new file mode 100644
+index 0000000..1b72b4a
+--- /dev/null
++++ b/src/pages/Ideas.tsx
+@@ -0,0 +1,13 @@
++import { useState } from "react"
++import { Btn, Page } from "../app/ui"
++import { addIdea, commentIdea, getIdeas, likeIdea, useTick } from "../lib/server"
++const field = "h-11 w-full border border-border bg-card px-3"
++export default function Ideas() {
++  useTick(); const [text, setText] = useState("")
++  return (<Page title="Suggestion box"><div className="max-w-[640px]">
++    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { addIdea(text.trim()); setText("") } }}><input aria-label="Your suggestion" placeholder="Your suggestion" value={text} onChange={(e) => setText(e.target.value)} className={field} /><Btn type="submit">Post</Btn></form>
++    <ul className="mt-6 space-y-4">{getIdeas().map((i) => <li key={i.id} className="border border-border p-4"><p className="t-card">{i.text}</p><span className="text-[12px] text-muted-foreground">Waiting for approval</span>
++      <button aria-pressed={i.liked} onClick={() => likeIdea(i.id)} className="ml-4 h-11 font-semibold">{i.liked ? "♥ Liked" : "♡ Like"}</button>
++      {i.comments.map((c, n) => <p key={n} className="border-l-2 border-border pl-3">{c}</p>)}
++      <form className="mt-2" onSubmit={(e) => { e.preventDefault(); const el = e.currentTarget.elements.namedItem("c") as HTMLInputElement; if (el.value.trim()) { commentIdea(i.id, el.value.trim()); el.value = "" } }}><input name="c" aria-label="Your thoughts" placeholder="Add your thoughts" className={field} /></form></li>)}</ul></div></Page>)
++}
+diff --git a/src/pages/Packs.tsx b/src/pages/Packs.tsx
+index 9673a8f..0a5c738 100644
+--- a/src/pages/Packs.tsx
++++ b/src/pages/Packs.tsx
+@@ -3,7 +3,7 @@ import FlipCardJs from "../vendor/FlipCard"
+ import "../vendor/FlipCard.css"
+ import { Btn, Page } from "../app/ui"
+ import { PACK_PRICE, PACK_SIZE, type Sticker } from "../data/stickers"
+-import { addToCart, MAX_SPINS, PITY_AT, pity, saveNumber, savedNumber, spin, spinsLeft, useTick } from "../lib/server"
++import { sharePack, addToCart, MAX_SPINS, PITY_AT, pity, saveNumber, savedNumber, spin, spinsLeft, useTick } from "../lib/server"
+ const FlipCard: any = FlipCardJs
+ export default function Packs() {
+   useTick()
+@@ -35,6 +35,6 @@ export default function Packs() {
+         <ul className="flex flex-wrap justify-center gap-3 md:justify-start">{cards.map((c, i) => (<li key={c.id} className={`r-${c.tier}`}><FlipCard width={size === 10 ? 104 : 148} height={size === 10 ? 144 : 206} radius={4} background="transparent" flipped={flip[i]} onFlipChange={(v: boolean) => setFlip((f) => f.map((x, j) => (j === i ? v : x)))}
+           front={<div className="cover" data-hint={c.tier === "common" ? "" : c.tier}>P</div>} back={<div className="pcard">{c.src ? <img src={c.src} alt={c.name} /> : <b className="p-2 text-center">Custom sticker</b>}<span className="badge">{c.tier}<br />{PACK_SIZE[c.tier]} cm</span></div>} /></li>))}</ul>
+         {done && <div className="mt-6 border border-border bg-muted p-4"><p className="t-card">{legend ? "Legendary! That is a rare find." : "Pack opened."}{pityHit ? " This pack had your guaranteed Legendary." : ""}</p>
+-          <div className="mt-3 flex flex-wrap gap-2"><Btn disabled={added} onClick={() => { addToCart(cards); setAdded(true) }}>{added ? "Added to cart" : "Add to cart"}</Btn>{added && <a href="#/cart" className="inline-flex h-11 items-center px-3 font-semibold text-accent underline">Go to cart</a>}</div></div>}</>}</div>
++          <div className="mt-3 flex flex-wrap gap-2"><Btn disabled={added} onClick={() => { addToCart(cards); setAdded(true) }}>{added ? "Added to cart" : "Add to cart"}</Btn><Btn variant="secondary" onClick={() => { sharePack(cards); location.hash = "/board" }}>Share to board</Btn>{added && <a href="#/cart" className="inline-flex h-11 items-center px-3 font-semibold text-accent underline">Go to cart</a>}</div></div>}</>}</div>
+     </div></Page>)
+ }
+diff --git a/src/pages/Shop.tsx b/src/pages/Shop.tsx
+index 757c488..da64869 100644
+--- a/src/pages/Shop.tsx
++++ b/src/pages/Shop.tsx
+@@ -3,18 +3,21 @@ import { Btn, Page } from "../app/ui"
+ import { SizeRef } from "../components/SizeRef"
+ import { ANIME, STICKERS, type Sticker } from "../data/stickers"
+ import { IN_HAND, mk, SIZES } from "../data/sizes"
+-import { addSingle, cartCount, useTick } from "../lib/server"
++import { addSingle, cartCount, getTaste, saveTaste, useTick } from "../lib/server"
+ const sel = "h-11 border border-border bg-card px-3"
+ export default function Shop() {
+   useTick()
+   const [q, setQ] = useState(""), [anime, setAnime] = useState(""), [hand, setHand] = useState(false), [pick, setPick] = useState<Sticker | null>(null), [z, setZ] = useState(SIZES[0])
+-  const list = STICKERS.filter((s) => (!anime || s.anime === anime) && (!hand || IN_HAND[s.id]) && s.name.toLowerCase().includes(q.toLowerCase()))
++  const taste = getTaste(), [wish, setWish] = useState(false)
++  const rank = (a: string) => { const i = taste.rank.indexOf(a); return i < 0 ? 99 : i }
++  const list = STICKERS.filter((s) => !taste.less.includes(s.id) && (!wish || taste.wish.includes(s.id)) && (!anime || s.anime === anime) && (!hand || IN_HAND[s.id]) && s.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => rank(a.anime) - rank(b.anime))
+   const open = (s: Sticker) => { setPick(s); setZ(SIZES.find((x) => x.label === IN_HAND[s.id]) ?? SIZES[0]) }
+   return (<Page title="Shop">
+     <div className="flex flex-wrap items-center gap-2">
+       <input aria-label="Search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} className={sel} />
+       <select aria-label="Anime" value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}><option value="">All anime</option>{ANIME.map((a) => <option key={a}>{a}</option>)}</select>
+       <Btn variant={hand ? "primary" : "secondary"} aria-pressed={hand} onClick={() => setHand(!hand)}>In hand</Btn>
++      <Btn variant={wish ? "primary" : "secondary"} aria-pressed={wish} onClick={() => setWish(!wish)}>Wishlist</Btn>
+       <a href="#/cart" className="ml-auto font-semibold text-accent underline">Cart ({cartCount()})</a>
+     </div>
+     {!list.length && <p className="mt-4">{hand ? "No stickers are marked in hand yet." : "No stickers match."}</p>}
+@@ -24,6 +27,7 @@ export default function Shop() {
+     {pick && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={() => setPick(null)}>
+       <div role="dialog" aria-label={pick.name} className="max-h-[90dvh] w-full max-w-[460px] overflow-y-auto bg-background p-5 pb-8" onClick={(e) => e.stopPropagation()}>
+         <div className="flex justify-between"><b className="t-section">{pick.name}</b><button aria-label="Close" className="size-11 text-[24px]" onClick={() => setPick(null)}>×</button></div>
++        <div className="my-2 flex gap-2"><Btn variant="secondary" onClick={() => saveTaste({ ...taste, wish: taste.wish.includes(pick.id) ? taste.wish.filter((x) => x !== pick.id) : [...taste.wish, pick.id] })}>{taste.wish.includes(pick.id) ? "Remove from wishlist" : "Add to wishlist"}</Btn><Btn variant="secondary" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); setPick(null) }}>See less</Btn></div>
+         <SizeRef z={z} />
+         <div className="mt-3 grid grid-cols-3 gap-2">{SIZES.map((x) => <Btn key={x.label} variant={x === z ? "primary" : "secondary"} className="!px-2" onClick={() => setZ(x)}>{x.label}</Btn>)}</div>
+         <Btn variant="flame" className="mt-4 w-full" onClick={() => { addSingle(pick.id, z.label); setPick(null) }}>Add to cart, {mk(z.price)}</Btn></div></div>}
+diff --git a/src/pages/Welcome.tsx b/src/pages/Welcome.tsx
+new file mode 100644
+index 0000000..3b996f7
+--- /dev/null
++++ b/src/pages/Welcome.tsx
+@@ -0,0 +1,19 @@
++import { useState } from "react"
++import { Btn, Page } from "../app/ui"
++import { ANIME, STICKERS } from "../data/stickers"
++import { getTaste, saveTaste } from "../lib/server"
++const shows = ANIME.filter((a) => a !== "Other" && a !== "Quotes")
++export default function Welcome() {
++  const [step, setStep] = useState(0), [t, setT] = useState(getTaste), [n, setN] = useState(0)
++  const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
++  const done = () => { saveTaste({ ...t, done: true }); location.hash = "/shop" }
++  const s = STICKERS[n]
++  const react = (key: "likes" | "less" | "wish" | null) => { if (key) setT({ ...t, [key]: [...new Set([...t[key], s.id])] }); if (n >= 11) done(); else setN(n + 1) }
++  const key = step === 0 ? "rank" : "watched"
++  return (<Page title={["Your best anime", "What you have watched", "Pick your style"][step]} lead={["Tap in order, best first.", "Tap all you have seen.", `Sticker ${n + 1} of 12`][step]}><div className="max-w-[420px]">
++    {step < 2 ? <><div className="flex flex-wrap gap-2">{shows.map((a) => { const at = t[key].indexOf(a); return <Btn key={a} variant={at >= 0 ? "primary" : "secondary"} aria-pressed={at >= 0} onClick={() => setT({ ...t, [key]: flip(t[key], a) })}>{step === 0 && at >= 0 ? `${at + 1}. ` : ""}{a}</Btn> })}</div>
++      <Btn variant="flame" className="mt-6 w-full" onClick={() => setStep(step + 1)}>Next</Btn></> :
++      <><img src={s.src} alt={s.name} className="mx-auto h-[46dvh] w-full object-contain" />
++        <div className="mt-4 grid grid-cols-3 gap-2"><Btn variant="secondary" className="!px-2" onClick={() => react("less")}>See less</Btn><Btn variant="flame" className="!px-2" onClick={() => react("likes")}>Like</Btn><Btn className="!px-2" onClick={() => react("wish")}>Wishlist</Btn></div></>}
++    <button onClick={done} className="mt-4 h-11 w-full underline">{step === 2 ? "Finish" : "Skip"}</button></div></Page>)
++}
