@@ -1,3 +1,4 @@
+import { DeleteAccount } from "../components/DeleteAccount"
 import { useState, type ReactNode } from "react"
 import { Btn, Page } from "../app/ui"
 import { Rewards, Week } from "../components/Streak"
@@ -57,6 +58,7 @@ export default function Account() {
           <p className="mt-3"><a href="#/interests" className="font-semibold text-accent underline">Change what you are into</a></p>
           <label className="mt-3 flex gap-2"><input type="checkbox" checked={consent()} onChange={(e) => saveConsent(e.target.checked)} />If I win, my first name may appear on the Winners page.</label></Card>
         <Card title="Your data"><p className="text-muted-foreground">We keep your name, number, orders and choices to run your orders.</p>
-          <Btn variant="secondary" className="mt-3" onClick={() => { if (confirm("Delete everything saved on this phone?")) { Object.keys(localStorage).filter((k) => k.startsWith("ps.")).forEach((k) => localStorage.removeItem(k)); location.hash = "/"; location.reload() } }}>Delete everything on this phone</Btn></Card></div>}
+          <Btn variant="secondary" className="mt-3" onClick={() => { if (confirm("Delete everything saved on this phone?")) { Object.keys(localStorage).filter((k) => k.startsWith("ps.")).forEach((k) => localStorage.removeItem(k)); location.hash = "/"; location.reload() } }}>Delete everything on this phone</Btn></Card>
+        {currentUser() && <DeleteAccount />}</div>}
     </div></Page>)
 }

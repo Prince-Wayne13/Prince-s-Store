@@ -19,6 +19,7 @@ import Account from "../pages/Account"
 import OrderPage from "../pages/Order"
 import Admin from "../pages/Admin"
 import Login from "../pages/Login"
+import Privacy from "../pages/Privacy"
 import { currentUser } from "../lib/auth"
 import { read, write, useTick } from "../lib/store"
 import { refreshUser } from "../lib/auth"
@@ -41,6 +42,6 @@ export default function App() {
   const k = r.segs[0] ?? ""
   if (k === "start" || k === "login" || k === "signup" || k === "reset") return <Login key={k} mode={k} />
   const ask = !!me && getTaste().done && Date.now() - read("tasteCheck", 0) > 30 * 86400000
-    const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
+    const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "privacy" ? <Privacy /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
   return (<div className="min-h-dvh pb-14 md:pb-0"><CursorGrid /><Nav />{ask && <div role="dialog" aria-label="Your interests" className="fixed inset-x-4 bottom-20 z-40 mx-auto max-w-[420px] border border-border bg-card p-4 shadow-xl"><p className="font-semibold">Still into {getTaste().topics.join(", ") || "the same things"}?</p><div className="mt-3 flex gap-4"><button className="underline" onClick={() => write("tasteCheck", Date.now())}>Yes</button><a className="underline" href="#/interests" onClick={() => write("tasteCheck", Date.now())}>Change</a></div></div>}{page}<Footer /></div>)
 }
