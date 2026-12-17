@@ -5,11 +5,12 @@ import Home from "../pages/Home"
 import Packs from "../pages/Packs"
 import Cart from "../pages/Cart"
 import Winners from "../pages/Winners"
+import Faq from "../pages/Faq"
 import { Page } from "./ui"
 export default function App() {
   const r = useRoute(); useEffect(() => { window.scrollTo(0, 0) }, [r.path])
   const k = r.segs[0] ?? ""
   const soon: Record<string, string> = { sizes: "Sizes", "my-anime": "My anime", custom: "Custom stickers", order: "Your order", admin: "Admin" }
-  const page = k === "" ? <Home /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : <Page title={soon[k] ?? "Not found"} lead={soon[k] ? "This page comes next." : "That page does not exist."}><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
+  const page = k === "" ? <Home /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : <Page title={soon[k] ?? "Not found"} lead={soon[k] ? "This page comes next." : "That page does not exist."}><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
   return (<div className="min-h-dvh pb-14 md:pb-0"><Nav />{page}<Footer /></div>)
 }

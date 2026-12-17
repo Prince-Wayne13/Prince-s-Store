@@ -8,12 +8,15 @@ const write = (k: string, v: unknown) => { try { localStorage.setItem("ps." + k,
 const day = () => new Date().toISOString().slice(0, 10)
 export const spinsLeft = (size: number) => MAX_SPINS - read<number>(`spins.${size}.${day()}`, 0)
 export const useTick = () => useSyncExternalStore((cb) => { window.addEventListener("ps", cb); return () => window.removeEventListener("ps", cb) }, () => (localStorage.getItem("ps.cart") ?? "") + (localStorage.getItem("ps.pity") ?? "") + day())
+const dayNo = () => Math.floor(Date.now() / 86400000)
+export const streak = () => { const s = read("streak", { d: 0, n: 0 }); return dayNo() - s.d <= 1 ? s.n : 0 }
 export const pity = () => read<number>("pity", 0)
 export const savedNumber = () => read<string>("number", "")
 export const saveNumber = (n: string) => write("number", n)
 const pickTier = (): Tier => { let r = Math.random(); for (const t of TIERS) { if (r < t.chance) return t.tier; r -= t.chance } return "common" }
 export function spin(size: 5 | 10): { cards: Sticker[]; pityHit: boolean } {
   write(`spins.${size}.${day()}`, read<number>(`spins.${size}.${day()}`, 0) + 1)
+  if (read("streak", { d: 0, n: 0 }).d !== dayNo()) write("streak", { d: dayNo(), n: streak() + 1 })
   const pityHit = pity() >= PITY_AT, slot = pityHit ? Math.floor(Math.random() * size) : -1, out: Sticker[] = []
   for (let i = 0; i < size; i++) {
     const t: Tier = i === slot ? "legendary" : pickTier()
