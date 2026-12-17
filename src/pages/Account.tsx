@@ -6,6 +6,8 @@ import { consent, digits, getRewards, getVerify, getOrders, isVerified, monthCan
 import { getTaste, saveTaste } from "../lib/taste"
 import { findSticker } from "../lib/catalog"
 import { mk } from "../data/sizes"
+import { session, signOut } from "../lib/auth"
+import { go } from "../app/router"
 import { STATUS_STYLE } from "./Orders"
 const TABS = ["Overview", "Orders", "Wishlist", "Settings"] as const
 const field = "mt-1 block h-11 w-full border border-border bg-card px-3"
@@ -17,12 +19,12 @@ export default function Account() {
   const month = paid.filter((o) => { const d = new Date(o.paidAt ?? o.date); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear() }).reduce((n, o) => n + o.total, 0)
   const hasNum = digits(num).length >= 9, waiting = v.status === "sent" && v.number === digits(num), ranked = monthCandidates().some((c) => c.number === digits(num))
   const stats: [string, ReactNode][] = [["Orders", orders.length], ["Paid so far", mk(paid.reduce((n, o) => n + o.total, 0))], ["Day streak", s.n], ["Wishlist", taste.wish.length]]
-  return (<Page title="Profile" lead="Your streaks, rewards, orders, wishlist and details in one place. No password: your WhatsApp number is your account.">
+  return (<Page title="Profile" lead="Your streaks, rewards, orders, wishlist and details in one place. Guests can buy without an account; log in to keep streaks and rewards.">
     <header className="flex flex-wrap items-center gap-4 border border-border p-4">
       <span aria-hidden="true" className="round display grid size-16 place-items-center bg-[var(--flame)] !text-[26px] text-[var(--deep)]">{(name.trim()[0] ?? "?").toUpperCase()}</span>
       <div className="mr-auto"><p className="t-section">{name || "Add your name"}</p><p className="text-muted-foreground">{hasNum ? `Number ending ${digits(num).slice(-3)}` : "No number yet"} · {ok ? "Verified" : waiting ? "Waiting for confirmation" : "Not verified"}</p>
         {taste.topics.length > 0 && <p className="mt-1 text-[12px]">Into {taste.topics.join(", ")}</p>}</div>
-      {!ok && <Btn variant="flame" onClick={() => setTab("Settings")}>{hasNum ? "Verify number" : "Set up profile"}</Btn>}
+      {!session() ? <Btn variant="flame" onClick={() => go("/login")}>Log in or create account</Btn> : <>{!ok && <Btn variant="flame" onClick={() => setTab("Settings")}>Verify number</Btn>}<Btn variant="secondary" onClick={() => signOut()}>Log out</Btn></>}
     </header>
     <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">{stats.map(([k, x]) => <div key={k} className="border border-border p-4"><dt className="eyebrow">{k}</dt><dd className="mt-1 text-[24px] font-semibold">{x}</dd></div>)}</dl>
     <div role="tablist" className="mt-6 flex gap-2 overflow-x-auto">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}</div>
@@ -38,9 +40,9 @@ export default function Account() {
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">{taste.wish.map((id) => { const st = findSticker(id); return st && <li key={id}><div className={`r-${st.tier} pcard !h-auto aspect-[3/4]`}><img src={st.src} alt={st.name} /></div><button className="mt-1 h-11 underline" onClick={() => saveTaste({ ...taste, wish: taste.wish.filter((x) => x !== id) })}>Remove</button></li> })}</ul>)}
       {tab === "Settings" && <div className="grid gap-4 md:grid-cols-2">
         <Card title="Your details"><label className="block">Name<input value={name} onChange={(e) => saveName(e.target.value)} className={field} /></label>
-          <label className="mt-3 block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => saveNumber(e.target.value)} className={field} /></label>
+          <label className="mt-3 block">WhatsApp number<input inputMode="tel" readOnly={!!session()} value={num} onChange={(e) => saveNumber(e.target.value)} className={field} /></label>
           {ok ? <p className="mt-3 font-semibold">Verified. Your suggestions post straight away.</p> : waiting ? <p className="mt-3">Send code <b className="mono">{v.code}</b> to us on WhatsApp. We then confirm your number.</p> :
-            <Btn className="mt-3" disabled={!hasNum} onClick={() => { startVerify(num); window.open("https://wa.me/?text=" + encodeURIComponent(`Verify my number: ${getVerify().code}`), "_blank") }}>Verify on WhatsApp</Btn>}</Card>
+            <Btn className="mt-3" disabled={!hasNum} onClick={() => { startVerify(num); window.open("https://wa.me/265890794873?text=" + encodeURIComponent(`Verify my number: ${getVerify().code}`), "_blank") }}>Verify on WhatsApp</Btn>}</Card>
         <Card title="Preferences"><Btn variant="secondary" onClick={toggleTheme}>Switch to {isDark() ? "light" : "dark"} theme</Btn>
           <p className="mt-3"><a href="#/interests" className="font-semibold text-accent underline">Change what you are into</a></p>
           <label className="mt-3 flex gap-2"><input type="checkbox" checked={consent()} onChange={(e) => setConsent(e.target.checked)} />If I win, my first name may appear on the Winners page.</label></Card>

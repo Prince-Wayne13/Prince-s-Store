@@ -1,4 +1,7 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { isAdmin } from "../lib/auth"
+import { live } from "../lib/supabase"
+import { getPayments, removePayment, savePayment, type Pay } from "../lib/payments"
 import { Btn, Page } from "../app/ui"
 import { mk } from "../data/sizes"
 import { allAnime, addAnimeExtra, addExtra, allStickers, setTag } from "../lib/catalog"
@@ -8,15 +11,17 @@ import { cx, fmtDate } from "../lib/cx"
 import { TOPICS, type Tier } from "../data/stickers"
 // DEMO GATE: this passcode sits in the page code, so it is not security. The backend replaces it with a real login.
 const PASS = "admin"
-const TABS = ["Orders", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
+const TABS = ["Orders", "Stickers", "Anime", "Numbers", "Winners", "Posts", "Payments"] as const
 const sel = "h-11 border border-border bg-card px-2"
 export default function Admin() {
-  useTick(); const [ok, setOk] = useState(() => sessionStorage.getItem("ps.admin") === "1"), [pw, setPw] = useState(""), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
+  useTick(); const [ok, setOk] = useState(() => !live && sessionStorage.getItem("ps.admin") === "1"), [pw, setPw] = useState(""), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
+  useEffect(() => { if (live) isAdmin().then(setOk) }, [])
+  if (!ok && live) return <Page title="Admin" lead="Log in with your admin account to continue."><a className="font-semibold text-accent underline" href="#/login">Log in</a></Page>
   if (!ok) return (<Page title="Admin" lead="Demo passcode: admin. A real login replaces this when the backend is added."><form className="flex max-w-[360px] gap-2" onSubmit={(e) => { e.preventDefault(); if (pw === PASS) { sessionStorage.setItem("ps.admin", "1"); setOk(true) } }}>
     <input type="password" aria-label="Passcode" value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 flex-1 border border-border bg-card px-3" /><Btn type="submit">Enter</Btn></form></Page>)
   return (<Page title="Admin" lead="Changes apply on this phone while the site is a demo."><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
     <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); setOk(false) }}>Lock</Btn></div>
-    <div className="mt-6">{tab === "Orders" ? <Orders /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts />}</div></Page>)
+    <div className="mt-6">{tab === "Orders" ? <Orders /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : tab === "Posts" ? <Posts /> : <Payments />}</div></Page>)
 }
 function Orders() {
   const orders = getOrders(); const [err, setErr] = useState("")
@@ -68,4 +73,13 @@ function Posts() {
   return (<div className="grid gap-8 md:grid-cols-2"><section><h2 className="t-section">Reviews</h2>{!reviews.length ? <p className="mt-2 text-muted-foreground">None yet.</p> : <ul className="mt-2 space-y-2">{reviews.map((o) => <li key={o.id} className="border border-border p-3"><p>{"★".repeat(o.review!.stars)} {o.review!.text}</p><Btn variant="secondary" className="mt-2" onClick={() => patchOrder(o.id, { review: { ...o.review!, hidden: !o.review!.hidden } })}>{o.review!.hidden ? "Show" : "Hide"}</Btn></li>)}</ul>}</section>
     <section><h2 className="t-section">Suggestions</h2>{!ideas.length ? <p className="mt-2 text-muted-foreground">None yet.</p> : <ul className="mt-2 space-y-2">{ideas.map((i) => <li key={i.id} className="border border-border p-3"><p>{i.text}</p><p className="text-[12px] text-muted-foreground">{i.state}{i.mark ? `, ${i.mark}` : ""}</p>
       <div className="mt-2 flex flex-wrap gap-2"><Btn variant="secondary" onClick={() => patchIdea(i.id, { state: "posted" })}>Approve</Btn><Btn variant="secondary" onClick={() => patchIdea(i.id, { state: i.state === "hidden" ? "posted" : "hidden" })}>{i.state === "hidden" ? "Unhide" : "Hide"}</Btn><Btn variant="secondary" onClick={() => patchIdea(i.id, { mark: "Planned" })}>Planned</Btn><Btn variant="secondary" onClick={() => patchIdea(i.id, { mark: "Added" })}>Added</Btn></div></li>)}</ul>}</section></div>)
+}
+function Payments() {
+  const blank = { id: "", label: "", number: "", holder: "" }, [f, setF] = useState<Pay>(blank), [msg, setMsg] = useState("")
+  const run = async (job: Promise<void>) => { try { await job; setF(blank); setMsg("Saved.") } catch (x) { setMsg((x as Error).message) } }
+  return (<div className="max-w-[640px] space-y-4"><p className="text-muted-foreground">Customers see these on their order page.</p>
+    <ul className="space-y-2">{getPayments().map((p) => <li key={p.id} className="flex flex-wrap items-center gap-2 border border-border p-3"><span className="mr-auto"><b>{p.label}</b> <span className="mono">{p.number}</span> {p.holder}</span><Btn variant="secondary" onClick={() => setF(p)}>Edit</Btn><Btn variant="secondary" onClick={() => confirm(`Remove ${p.label}?`) && run(removePayment(p.id))}>Remove</Btn></li>)}</ul>
+    <form className="space-y-2 border border-border p-4" onSubmit={(e) => { e.preventDefault(); run(savePayment({ ...f, id: f.id || crypto.randomUUID() })) }}><h2 className="t-section">{f.id ? "Edit" : "Add"} payment detail</h2>
+      {([["label", "Bank or service"], ["number", "Account or phone number"], ["holder", "Name on the account (optional)"]] as const).map(([k, l]) => <label key={k} className="block">{l}<input required={k !== "holder"} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} className={`${sel} mt-1 block w-full`} /></label>)}
+      <Btn type="submit">Save</Btn>{msg && <span role="status" className="ml-3">{msg}</span>}</form></div>)
 }

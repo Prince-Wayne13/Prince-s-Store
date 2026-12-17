@@ -1,3 +1,4 @@
+import { orderLink } from "../lib/whatsapp"
 import { useState } from "react"
 import { Btn, Page } from "../app/ui"
 import { mk, sizeOf } from "../data/sizes"
@@ -15,8 +16,9 @@ export default function Cart() {
   const send = () => {
     const id = newOrderId()
     const lines = [...singles.map((x) => `${x.qty} x ${findSticker(x.id)?.name ?? x.id}, ${x.size}`), ...packs.map((p) => `Pack of ${p.size}: ${p.ids.map((i) => findSticker(i)?.name ?? "Custom sticker (Legendary)").join(", ")}`), ...rewards.map((r) => r.text + " (reward)")]
-    window.open("https://wa.me/?text=" + encodeURIComponent(`Order ${id}\n${lines.join("\n")}\nTotal: ${mk(total)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", nearest CTS branch: " + branch : ""}`), "_blank")
-    saveNumber(num); saveName(name.trim()); saveOrder({ id, lines, total, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: hasCustom ? { size: "4 x 6", text: "", approval: "waiting" } : undefined })
+    const order = { id, lines, total, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: hasCustom ? { size: "4 x 6", text: "", approval: "waiting" as const } : undefined }
+    window.open(orderLink(order), "_blank")
+    saveNumber(num); saveName(name.trim()); saveOrder(order)
     location.hash = "/order/" + id
   }
   return (<Page title="Cart" lead="Check your stickers, say where they go, then send the order to us on WhatsApp. You pay after that.">{empty ? <p>Your cart is empty. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> : <div className="grid gap-8 md:grid-cols-[1fr_340px]">

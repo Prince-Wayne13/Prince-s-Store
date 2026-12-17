@@ -1,3 +1,4 @@
+import { orderLink } from "../lib/whatsapp"
 import { useState } from "react"
 import { Page } from "../app/ui"
 import { VoiceNote } from "../components/VoiceNote"
@@ -9,8 +10,9 @@ export default function Custom() {
   const z = SIZES.find((x) => x.label === size)!, pl = PLACES.find((p) => p.id === place)!, short = pl.cts && z.custom! < MIN_DELIVERY, ok = !short && (!pl.cts || branch.trim().length > 1) && name.trim().length > 1 && digits(num).length >= 9 && (!!pic || voice || text.trim().length > 4)
   const send = () => {
     const id = newOrderId(), line = `Custom sticker, ${size} cm`
-    window.open("https://wa.me/?text=" + encodeURIComponent(`Order ${id}\n${line}. ${text}\n${pic ? "Picture attached below.\n" : ""}${voice ? "Voice note attached below.\n" : ""}Total: ${mk(z.custom!)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", " + branch : ""}`), "_blank")
-    saveNumber(num); saveName(name.trim()); saveOrder({ id, lines: [line + (text ? `: ${text}` : "")], total: z.custom!, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: { size, text, approval: "waiting" } }, true)
+    const order = { id, lines: [line + (text ? `: ${text}` : "")], total: z.custom!, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: { size, text, approval: "waiting" as const } }
+    window.open(orderLink(order), "_blank")
+    saveNumber(num); saveName(name.trim()); saveOrder(order, true)
     location.hash = "/order/" + id
   }
   return (<Page title="Custom sticker" lead="Your own picture or idea, printed as a sticker. Nothing is printed until you have seen it and said yes." steps={["Send a picture, a description or a voice note.", "We show a preview on your order page.", "Approve it, pay, and we print it."]}><div className="max-w-[520px] space-y-4">
