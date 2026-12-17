@@ -4,11 +4,12 @@ import { mk } from "../data/sizes"
 import { allAnime, addAnimeExtra, addExtra, allStickers, setTag } from "../lib/catalog"
 import { adminVerify, getAnimeRequests, getIdeas, getOrders, getVerify, getWinners, liftPauses, markRequestAdded, monthCandidates, monthName, patchCustom, patchIdea, patchOrder, publishWinner, removeWinner, setStatus, WINNER_CAP, useTick, type Status } from "../lib/server"
 import { shrink } from "../lib/img"
+import { getPayMethods, savePayMethods, type PayMethod } from "../lib/payments"
 import { cx, fmtDate } from "../lib/cx"
 import { TOPICS, type Tier } from "../data/stickers"
 // DEMO GATE: this passcode sits in the page code, so it is not security. The backend replaces it with a real login.
 const PASS = "admin"
-const TABS = ["Orders", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
+const TABS = ["Orders", "Payments", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
 const sel = "h-11 border border-border bg-card px-2"
 export default function Admin() {
   useTick(); const [ok, setOk] = useState(() => sessionStorage.getItem("ps.admin") === "1"), [pw, setPw] = useState(""), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
@@ -16,7 +17,7 @@ export default function Admin() {
     <input type="password" aria-label="Passcode" value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 flex-1 border border-border bg-card px-3" /><Btn type="submit">Enter</Btn></form></Page>)
   return (<Page title="Admin" lead="Changes apply on this phone while the site is a demo."><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
     <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); setOk(false) }}>Lock</Btn></div>
-    <div className="mt-6">{tab === "Orders" ? <Orders /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts />}</div></Page>)
+    <div className="mt-6">{tab === "Orders" ? <Orders /> : tab === "Payments" ? <Payments /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts />}</div></Page>)
 }
 function Orders() {
   const orders = getOrders(); const [err, setErr] = useState("")
@@ -28,6 +29,24 @@ function Orders() {
     {o.custom && <div className="mt-3 border-t border-border pt-3"><p className="font-semibold">Custom, {o.custom.size} cm. Buyer approval: {o.custom.approval}</p>{o.custom.note && <p>Changes asked: "{o.custom.note}"</p>}
       <label className="mt-2 block"><span className="eyebrow">Upload preview</span><input type="file" accept="image/*" className="mt-1 block" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { patchCustom(o.id, { preview: await shrink(f, 900), approval: "ready", note: undefined }); setErr("") } catch (x) { setErr((x as Error).message) } }} /></label>
       {o.custom.preview && <img src={o.custom.preview} alt="Preview" className="mt-2 max-h-40 border border-border" />}</div>}</li>)}</ul>)
+}
+function Payments() {
+  const [list, setList] = useState<PayMethod[]>(getPayMethods), [msg, setMsg] = useState("")
+  const edit = (id: string, p: Partial<PayMethod>) => { setMsg(""); setList(list.map((m) => (m.id === id ? { ...m, ...p } : m))) }
+  const save = () => {
+    const clean = list.map((m) => ({ ...m, label: m.label.trim(), number: m.number.trim(), name: m.name.trim() }))
+    if (clean.some((m) => !m.label || !m.number)) return setMsg("Each one needs a type and a number.")
+    setMsg(savePayMethods(clean) ? "Saved." : "This browser would not save it."); setList(clean)
+  }
+  const input = "mt-1 block h-11 w-full border border-border bg-card px-3"
+  return (<div className="max-w-[560px] space-y-4"><p className="text-muted-foreground">Customers see these on their order page while the order is unpaid. Test mode: changes show on this phone only until the database is connected.</p>
+    {list.map((m) => <fieldset key={m.id} className="space-y-3 border border-border p-4">
+      <label className="block"><span className="eyebrow">Type</span><input value={m.label} placeholder="e.g. Airtel Money" onChange={(e) => edit(m.id, { label: e.target.value })} className={input} /></label>
+      <label className="block"><span className="eyebrow">Number or account</span><input value={m.number} onChange={(e) => edit(m.id, { number: e.target.value })} className={input} /></label>
+      <label className="block"><span className="eyebrow">Name on the account (optional)</span><input value={m.name} onChange={(e) => edit(m.id, { name: e.target.value })} className={input} /></label>
+      <Btn variant="secondary" onClick={() => { setMsg(""); setList(list.filter((x) => x.id !== m.id)) }}>Remove</Btn></fieldset>)}
+    <div className="flex flex-wrap gap-2"><Btn variant="secondary" onClick={() => { setMsg(""); setList([...list, { id: Date.now().toString(36), label: "", number: "", name: "" }]) }}>Add payment method</Btn><Btn onClick={save}>Save</Btn></div>
+    {msg && <p role="status">{msg}</p>}</div>)
 }
 function Stickers() {
   const list = allStickers(), names = [...allAnime().map((a) => a.name), "Quotes", "Other"], [anime, setAnime] = useState("Other"), [tier, setTier] = useState<Tier>("common"), [msg, setMsg] = useState(""), [topic, setTopic] = useState("Anime")

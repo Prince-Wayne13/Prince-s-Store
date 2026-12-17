@@ -5,14 +5,19 @@ import { getOrder, patchCustom, patchOrder, useTick, type Status } from "../lib/
 import { fmtDate } from "../lib/cx"
 import { STATUS_STYLE } from "./Orders"
 const FLOW: Status[] = ["Sent", "Paid", "Delivered"]
-const wa = (t: string) => `https://wa.me/?text=${encodeURIComponent(t)}`
+import { orderMessage, waLink as wa } from "../lib/wa"
+import { getPayMethods } from "../lib/payments"
 export default function OrderPage({ id }: { id: string }) {
-  useTick(); const o = getOrder(id), [note, setNote] = useState(""), [stars, setStars] = useState(5), [text, setText] = useState("")
+  useTick(); const [copied, setCopied] = useState(""), o = getOrder(id), [note, setNote] = useState(""), [stars, setStars] = useState(5), [text, setText] = useState("")
   if (!o) return <Page title="Order not found" lead="Check the link, or open your orders on the phone you ordered with."><a className="font-semibold text-accent underline" href="#/orders">Your orders</a></Page>
   const at = FLOW.indexOf(o.status), c = o.custom
-  return (<Page title={`Order ${o.id}`} lead={`Placed ${fmtDate(o.date)}. ${o.status === "Sent" ? "Pay with the options we sent on WhatsApp. Unpaid orders cancel after 1 week." : ""}`}><div className="max-w-[720px] space-y-8">
+  return (<Page title={`Order ${o.id}`} lead={`Placed ${fmtDate(o.date)}. ${o.status === "Sent" ? "Send us the order on WhatsApp, then pay. Unpaid orders cancel after 1 week." : ""}`}><div className="max-w-[720px] space-y-8">
     <section aria-label="Status"><div className="flex flex-wrap items-center gap-2"><span className={`px-3 py-1 text-[13px] font-semibold ${STATUS_STYLE[o.status]}`}>{o.status}</span><a className="font-semibold text-accent underline" target="_blank" rel="noreferrer" href={wa("Question about order " + o.id)}>Ask about this order</a></div>
       {o.status !== "Cancelled" && <ol className="mt-4 grid grid-cols-3 gap-2">{FLOW.map((s, i) => <li key={s} className={`border-t-4 pt-2 ${i <= at ? "border-[var(--flame)] font-semibold" : "border-border text-muted-foreground"}`}>{s}{i <= at && s !== "Sent" && o.paidAt && s === "Paid" ? <span className="block text-[12px] font-normal">{fmtDate(o.paidAt)}</span> : null}</li>)}</ol>}</section>
+    {o.status === "Sent" && <section aria-label="Resend order" className="border border-[var(--flame)] p-4"><h2 className="t-section">Didn't send the message?</h2><p className="mt-2 text-muted-foreground">We only get your order once you press send in WhatsApp. If you left before that, send it again. It keeps the same order number.</p>
+      <div className="mt-3 flex flex-wrap gap-2"><a className="inline-flex h-11 items-center bg-primary px-5 text-[14px] font-semibold text-primary-foreground" target="_blank" rel="noreferrer" href={wa(orderMessage(o))}>Resend on WhatsApp</a>
+        <Btn variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(orderMessage(o)); setCopied("Copied.") } catch { setCopied("Could not copy on this phone.") } }}>Copy message</Btn></div>{copied && <p role="status" className="mt-2">{copied}</p>}</section>}
+    {o.status === "Sent" && getPayMethods().length > 0 && <section aria-label="How to pay"><h2 className="t-section">How to pay</h2><ul className="mt-2 space-y-2">{getPayMethods().map((m) => <li key={m.id} className="border border-border p-3"><span className="eyebrow">{m.label}</span><p className="mono text-[18px] font-semibold">{m.number}</p>{m.name && <p className="text-muted-foreground">{m.name}</p>}</li>)}</ul><p className="mt-2 text-[13px] text-muted-foreground">Use {o.id} as the reference.</p></section>}
     <section aria-label="Items"><h2 className="t-section">Items</h2><ul className="mt-2 list-disc pl-5">{o.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
       <p className="mt-3 t-card">Total {mk(o.total)}</p><p className="text-muted-foreground">{o.place}{o.branch ? `, nearest CTS branch: ${o.branch}` : ""}</p></section>
     {c && <section aria-label="Custom sticker"><h2 className="t-section">Your custom sticker ({c.size} cm)</h2>

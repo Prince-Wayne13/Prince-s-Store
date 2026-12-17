@@ -1,0 +1,348 @@
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index de94f31..0f5cfe8 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -18,11 +18,12 @@ import { CursorGrid } from "../components/CursorGrid"
+ import Account from "../pages/Account"
+ import OrderPage from "../pages/Order"
+ import Admin from "../pages/Admin"
++import Login from "../pages/Login"
+ import { getTaste } from "../lib/taste"
+ import { Page } from "./ui"
+ export default function App() {
+   const r = useRoute(); useEffect(() => { window.scrollTo(0, 0); if (r.path === "/" && !getTaste().done) location.hash = "/welcome" }, [r.path])
+   const k = r.segs[0] ?? ""
+-    const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
++    const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : k === "login" || k === "signup" ? <Login key={k} create={k === "signup"} /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
+   return (<div className="min-h-dvh pb-14 md:pb-0"><CursorGrid /><Nav />{page}<Footer /></div>)
+ }
+diff --git a/src/app/Shell.tsx b/src/app/Shell.tsx
+index 0763374..1b5db6e 100644
+--- a/src/app/Shell.tsx
++++ b/src/app/Shell.tsx
+@@ -7,7 +7,7 @@ import { Icon, type IconName } from "../ui/icons"
+ import { StreakPanel } from "../components/Streak"
+ type L = [string, string, IconName]
+ const MAIN: L[] = [["Home", "/", "home"], ["Shop", "/shop", "box"], ["Packs", "/packs", "gift"], ["Custom", "/custom", "image"], ["Orders", "/orders", "receipt"]]
+-const MORE: L[] = [["Sizes", "/sizes", "sliders"], ["My interests", "/interests", "heart"], ["Winners", "/winners", "trophy"], ["Pulls board", "/board", "file"], ["Suggestions", "/ideas", "chat"], ["FAQ", "/faq", "help"]]
++const MORE: L[] = [["Sizes", "/sizes", "sliders"], ["My interests", "/interests", "heart"], ["Winners", "/winners", "trophy"], ["Pulls board", "/board", "file"], ["Suggestions", "/ideas", "chat"], ["FAQ", "/faq", "help"], ["Log in", "/login", "user"]]
+ const theme = () => document.documentElement.dataset.theme ?? "light"
+ export const toggleTheme = () => { const t = theme() === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; write("theme", t) }
+ export const isDark = () => (read("theme", theme()) === "dark")
+@@ -38,7 +38,7 @@ export function Nav() {
+       {[...MAIN.slice(0, 3), ["Cart", "/cart", "cart"] as L].map(([l, p, i]) => <a key={p} href={"#" + p} className={cx("flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on(p) ? "text-accent" : "text-muted-foreground")}><Icon name={i} size={18} />{l}{p === "/cart" && n > 0 ? ` (${n})` : ""}</a>)}
+       <button aria-expanded={open === "more"} onClick={() => toggle("more")} className="flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted-foreground"><Icon name="menu" size={18} />More</button></nav></>)
+ }
+-const COLS: [string, L[]][] = [["Buy", [...MAIN.slice(1, 4), MORE[0]]], ["Yours", [["Profile", "/account", "user"], MAIN[4], MORE[1], ["Cart", "/cart", "cart"]]], ["Community", MORE.slice(2)]]
++const COLS: [string, L[]][] = [["Buy", [...MAIN.slice(1, 4), MORE[0]]], ["Yours", [["Profile", "/account", "user"], MAIN[4], MORE[1], ["Cart", "/cart", "cart"], MORE[6]]], ["Community", MORE.slice(2, 6)]]
+ export const Footer = () => (<footer className="mt-24 bg-footer text-[var(--palladian)]"><div className="wrap pb-10 pt-12">
+   <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">{COLS.map(([h, ls]) => <div key={h}><p className="eyebrow !text-[var(--flame)]">{h}</p><ul className="mt-2">{ls.map(([l, p]) => <li key={p}><a href={"#" + p} className="inline-block py-1.5 hover:underline">{l}</a></li>)}</ul></div>)}</div>
+   <p aria-hidden="true" className="display mt-10 select-none !text-[clamp(56px,15vw,200px)] !leading-[0.8]">Prince's</p>
+diff --git a/src/lib/auth.ts b/src/lib/auth.ts
+new file mode 100644
+index 0000000..a683a4a
+--- /dev/null
++++ b/src/lib/auth.ts
+@@ -0,0 +1,51 @@
++import { read, write } from "./store"
++import { saveName, saveNumber } from "./server"
++// TEST MODE: accounts live on this phone only. Supabase Auth replaces these functions once a project is connected.
++type User = { name: string; number: string; salt: string; hash: string }
++type Tries = { n: number; until: number }
++const MAX_TRIES = 5, LOCK_MS = 15 * 60000
++// 0890..., 890... and +265 890... are all the same person
++export const normalise = (raw: string): string | null => {
++  let d = raw.replace(/\D/g, "")
++  if (d.startsWith("00265")) d = d.slice(5)
++  else if (d.startsWith("265")) d = d.slice(3)
++  if (d.startsWith("0")) d = d.slice(1)
++  return d.length === 9 ? "265" + d : null
++}
++const users = () => read<User[]>("users", [])
++const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("")
++const hashOf = async (password: string, salt: string) => {
++  if (!crypto.subtle) throw new Error("Logging in needs a secure (https) address.")
++  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"])
++  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 210000 }, key, 256)
++  return hex(new Uint8Array(bits))
++}
++const start = (u: User) => { write("session", u.number); saveName(u.name); saveNumber("0" + u.number.slice(3)) }
++export const currentUser = () => { const n = read<string>("session", ""); return users().find((u) => u.number === n) ?? null }
++export const logOut = () => { write("session", "") }
++export async function signUp(name: string, rawNumber: string, password: string) {
++  const number = normalise(rawNumber)
++  if (name.trim().length < 2) throw new Error("Enter your name.")
++  if (!number) throw new Error("Enter a Malawi number, like 0890 123 456.")
++  if (password.length < 8) throw new Error("Use a password of at least 8 characters.")
++  if (users().some((u) => u.number === number)) throw new Error("That number already has an account. Log in instead.")
++  const salt = hex(crypto.getRandomValues(new Uint8Array(16)))
++  const u = { name: name.trim(), number, salt, hash: await hashOf(password, salt) }
++  if (!write("users", [...users(), u])) throw new Error("This browser would not save your account.")
++  start(u)
++}
++export async function logIn(rawNumber: string, password: string) {
++  const number = normalise(rawNumber)
++  if (!number) throw new Error("Enter a Malawi number, like 0890 123 456.")
++  const key = "tries." + number
++  let t = read<Tries>(key, { n: 0, until: 0 })
++  if (t.until > Date.now()) throw new Error(`Too many tries. Try again in ${Math.ceil((t.until - Date.now()) / 60000)} minutes.`)
++  if (t.until) t = { n: 0, until: 0 }
++  const u = users().find((x) => x.number === number)
++  if (!u || (await hashOf(password, u.salt)) !== u.hash) {
++    const n = t.n + 1
++    write(key, { n, until: n >= MAX_TRIES ? Date.now() + LOCK_MS : 0 })
++    throw new Error(n >= MAX_TRIES ? "Too many tries. Try again in 15 minutes." : "Wrong number or password.")
++  }
++  write(key, { n: 0, until: 0 }); start(u)
++}
+diff --git a/src/lib/payments.ts b/src/lib/payments.ts
+new file mode 100644
+index 0000000..ab62fda
+--- /dev/null
++++ b/src/lib/payments.ts
+@@ -0,0 +1,9 @@
++import { read, write } from "./store"
++// TEST MODE: edits made in Admin are saved on this phone. They move to the database with Supabase.
++export type PayMethod = { id: string; label: string; number: string; name: string }
++const DEFAULTS: PayMethod[] = [
++  { id: "mpamba", label: "TNM Mpamba", number: "0990456890", name: "" },
++  { id: "nb", label: "National Bank", number: "1011004772", name: "" },
++]
++export const getPayMethods = () => read<PayMethod[]>("payMethods", DEFAULTS)
++export const savePayMethods = (l: PayMethod[]) => write("payMethods", l)
+diff --git a/src/lib/server.ts b/src/lib/server.ts
+index 84a14cc..56ae9e8 100644
+--- a/src/lib/server.ts
++++ b/src/lib/server.ts
+@@ -78,7 +78,7 @@ export const packTotal = () => getCart().reduce((n, p) => n + PACK_PRICE[p.size]
+ export type Status = "Sent" | "Paid" | "Delivered" | "Cancelled"
+ export type CustomJob = { size: string; text: string; preview?: string; approval: "waiting" | "ready" | "approved" | "changes"; note?: string }
+ export type Review = { stars: number; text: string; hidden?: boolean }
+-export type Order = { id: string; date: number; paidAt?: number; lines: string[]; status: Status; total: number; name: string; number: string; place: string; branch?: string; custom?: CustomJob; review?: Review }
++export type Order = { id: string; date: number; paidAt?: number; lines: string[]; status: Status; total: number; name: string; number: string; place: string; branch?: string; custom?: CustomJob; review?: Review; message?: string }
+ export const PLACES = [{ id: "mubas", label: "Hand over at MUBAS", cts: false }, { id: "kuhes", label: "Hand over at KUHES", cts: false }, { id: "cts-bt", label: "CTS, in Blantyre", cts: true }, { id: "cts-other", label: "CTS, another town", cts: true }]
+ export const getOrders = (): Order[] => read<Order[]>("orders", []).map((o) => (o.status === "Sent" && Date.now() - o.date > 7 * 86400000 ? { ...o, status: "Cancelled" as const } : o))
+ export const getOrder = (id: string) => getOrders().find((o) => o.id === id)
+diff --git a/src/lib/wa.ts b/src/lib/wa.ts
+new file mode 100644
+index 0000000..2989ece
+--- /dev/null
++++ b/src/lib/wa.ts
+@@ -0,0 +1,6 @@
++import { mk } from "../data/sizes"
++import type { Order } from "./server"
++export const STORE_WHATSAPP = "265890794873"
++export const waLink = (text: string) => `https://wa.me/${STORE_WHATSAPP}?text=${encodeURIComponent(text)}`
++// Orders saved before messages were stored get theirs rebuilt from the order.
++export const orderMessage = (o: Order) => o.message ?? `Order ${o.id}\n${o.lines.join("\n")}\nTotal: ${mk(o.total)}\nName: ${o.name}\nNumber: ${o.number}\nDelivery: ${o.place}${o.branch ? ", nearest CTS branch: " + o.branch : ""}`
+diff --git a/src/pages/Account.tsx b/src/pages/Account.tsx
+index 7a26ae8..9917241 100644
+--- a/src/pages/Account.tsx
++++ b/src/pages/Account.tsx
+@@ -7,6 +7,8 @@ import { getTaste, saveTaste } from "../lib/taste"
+ import { findSticker } from "../lib/catalog"
+ import { mk } from "../data/sizes"
+ import { STATUS_STYLE } from "./Orders"
++import { currentUser, logOut } from "../lib/auth"
++import { waLink } from "../lib/wa"
+ const TABS = ["Overview", "Orders", "Wishlist", "Settings"] as const
+ const field = "mt-1 block h-11 w-full border border-border bg-card px-3"
+ const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="border border-border p-4"><h2 className="t-section">{title}</h2><div className="mt-3">{children}</div></section>
+@@ -17,12 +19,13 @@ export default function Account() {
+   const month = paid.filter((o) => { const d = new Date(o.paidAt ?? o.date); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear() }).reduce((n, o) => n + o.total, 0)
+   const hasNum = digits(num).length >= 9, waiting = v.status === "sent" && v.number === digits(num), ranked = monthCandidates().some((c) => c.number === digits(num))
+   const stats: [string, ReactNode][] = [["Orders", orders.length], ["Paid so far", mk(paid.reduce((n, o) => n + o.total, 0))], ["Day streak", s.n], ["Wishlist", taste.wish.length]]
+-  return (<Page title="Profile" lead="Your streaks, rewards, orders, wishlist and details in one place. No password: your WhatsApp number is your account.">
++  return (<Page title="Profile" lead="Your streaks, rewards, orders, wishlist and details in one place. You can order as a guest, or log in with your number and a password.">
+     <header className="flex flex-wrap items-center gap-4 border border-border p-4">
+       <span aria-hidden="true" className="round display grid size-16 place-items-center bg-[var(--flame)] !text-[26px] text-[var(--deep)]">{(name.trim()[0] ?? "?").toUpperCase()}</span>
+       <div className="mr-auto"><p className="t-section">{name || "Add your name"}</p><p className="text-muted-foreground">{hasNum ? `Number ending ${digits(num).slice(-3)}` : "No number yet"} · {ok ? "Verified" : waiting ? "Waiting for confirmation" : "Not verified"}</p>
+         {taste.topics.length > 0 && <p className="mt-1 text-[12px]">Into {taste.topics.join(", ")}</p>}</div>
+-      {!ok && <Btn variant="flame" onClick={() => setTab("Settings")}>{hasNum ? "Verify number" : "Set up profile"}</Btn>}
++      <div className="flex flex-wrap gap-2">{currentUser() ? <Btn variant="secondary" onClick={logOut}>Log out</Btn> : <><a href="#/login" className="inline-flex h-11 items-center bg-primary px-5 text-[14px] font-semibold text-primary-foreground">Log in</a><a href="#/signup" className="inline-flex h-11 items-center border border-foreground/60 px-5 text-[14px] font-semibold">Create account</a></>}
++      {!ok && <Btn variant="flame" onClick={() => setTab("Settings")}>{hasNum ? "Verify number" : "Set up profile"}</Btn>}</div>
+     </header>
+     <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">{stats.map(([k, x]) => <div key={k} className="border border-border p-4"><dt className="eyebrow">{k}</dt><dd className="mt-1 text-[24px] font-semibold">{x}</dd></div>)}</dl>
+     <div role="tablist" className="mt-6 flex gap-2 overflow-x-auto">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}</div>
+@@ -40,7 +43,7 @@ export default function Account() {
+         <Card title="Your details"><label className="block">Name<input value={name} onChange={(e) => saveName(e.target.value)} className={field} /></label>
+           <label className="mt-3 block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => saveNumber(e.target.value)} className={field} /></label>
+           {ok ? <p className="mt-3 font-semibold">Verified. Your suggestions post straight away.</p> : waiting ? <p className="mt-3">Send code <b className="mono">{v.code}</b> to us on WhatsApp. We then confirm your number.</p> :
+-            <Btn className="mt-3" disabled={!hasNum} onClick={() => { startVerify(num); window.open("https://wa.me/?text=" + encodeURIComponent(`Verify my number: ${getVerify().code}`), "_blank") }}>Verify on WhatsApp</Btn>}</Card>
++            <Btn className="mt-3" disabled={!hasNum} onClick={() => { startVerify(num); window.open(waLink(`Verify my number: ${getVerify().code}`), "_blank") }}>Verify on WhatsApp</Btn>}</Card>
+         <Card title="Preferences"><Btn variant="secondary" onClick={toggleTheme}>Switch to {isDark() ? "light" : "dark"} theme</Btn>
+           <p className="mt-3"><a href="#/interests" className="font-semibold text-accent underline">Change what you are into</a></p>
+           <label className="mt-3 flex gap-2"><input type="checkbox" checked={consent()} onChange={(e) => setConsent(e.target.checked)} />If I win, my first name may appear on the Winners page.</label></Card>
+diff --git a/src/pages/Admin.tsx b/src/pages/Admin.tsx
+index b982dc1..6bc2eb2 100644
+--- a/src/pages/Admin.tsx
++++ b/src/pages/Admin.tsx
+@@ -4,11 +4,12 @@ import { mk } from "../data/sizes"
+ import { allAnime, addAnimeExtra, addExtra, allStickers, setTag } from "../lib/catalog"
+ import { adminVerify, getAnimeRequests, getIdeas, getOrders, getVerify, getWinners, liftPauses, markRequestAdded, monthCandidates, monthName, patchCustom, patchIdea, patchOrder, publishWinner, removeWinner, setStatus, WINNER_CAP, useTick, type Status } from "../lib/server"
+ import { shrink } from "../lib/img"
++import { getPayMethods, savePayMethods, type PayMethod } from "../lib/payments"
+ import { cx, fmtDate } from "../lib/cx"
+ import { TOPICS, type Tier } from "../data/stickers"
+ // DEMO GATE: this passcode sits in the page code, so it is not security. The backend replaces it with a real login.
+ const PASS = "admin"
+-const TABS = ["Orders", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
++const TABS = ["Orders", "Payments", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
+ const sel = "h-11 border border-border bg-card px-2"
+ export default function Admin() {
+   useTick(); const [ok, setOk] = useState(() => sessionStorage.getItem("ps.admin") === "1"), [pw, setPw] = useState(""), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
+@@ -16,7 +17,7 @@ export default function Admin() {
+     <input type="password" aria-label="Passcode" value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 flex-1 border border-border bg-card px-3" /><Btn type="submit">Enter</Btn></form></Page>)
+   return (<Page title="Admin" lead="Changes apply on this phone while the site is a demo."><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
+     <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); setOk(false) }}>Lock</Btn></div>
+-    <div className="mt-6">{tab === "Orders" ? <Orders /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts />}</div></Page>)
++    <div className="mt-6">{tab === "Orders" ? <Orders /> : tab === "Payments" ? <Payments /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts />}</div></Page>)
+ }
+ function Orders() {
+   const orders = getOrders(); const [err, setErr] = useState("")
+@@ -29,6 +30,24 @@ function Orders() {
+       <label className="mt-2 block"><span className="eyebrow">Upload preview</span><input type="file" accept="image/*" className="mt-1 block" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { patchCustom(o.id, { preview: await shrink(f, 900), approval: "ready", note: undefined }); setErr("") } catch (x) { setErr((x as Error).message) } }} /></label>
+       {o.custom.preview && <img src={o.custom.preview} alt="Preview" className="mt-2 max-h-40 border border-border" />}</div>}</li>)}</ul>)
+ }
++function Payments() {
++  const [list, setList] = useState<PayMethod[]>(getPayMethods), [msg, setMsg] = useState("")
++  const edit = (id: string, p: Partial<PayMethod>) => { setMsg(""); setList(list.map((m) => (m.id === id ? { ...m, ...p } : m))) }
++  const save = () => {
++    const clean = list.map((m) => ({ ...m, label: m.label.trim(), number: m.number.trim(), name: m.name.trim() }))
++    if (clean.some((m) => !m.label || !m.number)) return setMsg("Each one needs a type and a number.")
++    setMsg(savePayMethods(clean) ? "Saved." : "This browser would not save it."); setList(clean)
++  }
++  const input = "mt-1 block h-11 w-full border border-border bg-card px-3"
++  return (<div className="max-w-[560px] space-y-4"><p className="text-muted-foreground">Customers see these on their order page while the order is unpaid. Test mode: changes show on this phone only until the database is connected.</p>
++    {list.map((m) => <fieldset key={m.id} className="space-y-3 border border-border p-4">
++      <label className="block"><span className="eyebrow">Type</span><input value={m.label} placeholder="e.g. Airtel Money" onChange={(e) => edit(m.id, { label: e.target.value })} className={input} /></label>
++      <label className="block"><span className="eyebrow">Number or account</span><input value={m.number} onChange={(e) => edit(m.id, { number: e.target.value })} className={input} /></label>
++      <label className="block"><span className="eyebrow">Name on the account (optional)</span><input value={m.name} onChange={(e) => edit(m.id, { name: e.target.value })} className={input} /></label>
++      <Btn variant="secondary" onClick={() => { setMsg(""); setList(list.filter((x) => x.id !== m.id)) }}>Remove</Btn></fieldset>)}
++    <div className="flex flex-wrap gap-2"><Btn variant="secondary" onClick={() => { setMsg(""); setList([...list, { id: Date.now().toString(36), label: "", number: "", name: "" }]) }}>Add payment method</Btn><Btn onClick={save}>Save</Btn></div>
++    {msg && <p role="status">{msg}</p>}</div>)
++}
+ function Stickers() {
+   const list = allStickers(), names = [...allAnime().map((a) => a.name), "Quotes", "Other"], [anime, setAnime] = useState("Other"), [tier, setTier] = useState<Tier>("common"), [msg, setMsg] = useState(""), [topic, setTopic] = useState("Anime")
+   const add = async (f?: File) => { if (!f) return; try { const src = await shrink(f), id = "x" + Date.now().toString(36); addExtra({ id, src, tier, anime, topic, name: `${topic === "Anime" ? anime : topic} ${f.name.replace(/\.\w+$/, "").slice(0, 20)}` }); setMsg("Added.") } catch (x) { setMsg((x as Error).message) } }
+diff --git a/src/pages/Cart.tsx b/src/pages/Cart.tsx
+index 544ac30..a9bbc6e 100644
+--- a/src/pages/Cart.tsx
++++ b/src/pages/Cart.tsx
+@@ -4,6 +4,7 @@ import { mk, sizeOf } from "../data/sizes"
+ import { PACK_PRICE } from "../data/stickers"
+ import { findSticker } from "../lib/catalog"
+ import { addSingle, digits, getCart, getRewards, getSingles, MIN_DELIVERY, newOrderId, PLACES, removeFromCart, saveNumber, savedNumber, saveOrder, savedName, saveName, useTick } from "../lib/server"
++import { waLink } from "../lib/wa"
+ const field = "mt-1 block h-11 w-full border-0 border-b border-foreground/40 bg-transparent"
+ export default function Cart() {
+   useTick(); const packs = getCart(), singles = getSingles().filter((x) => sizeOf(x.size)), rewards = getRewards().filter((r) => !r.used)
+@@ -15,8 +16,9 @@ export default function Cart() {
+   const send = () => {
+     const id = newOrderId()
+     const lines = [...singles.map((x) => `${x.qty} x ${findSticker(x.id)?.name ?? x.id}, ${x.size}`), ...packs.map((p) => `Pack of ${p.size}: ${p.ids.map((i) => findSticker(i)?.name ?? "Custom sticker (Legendary)").join(", ")}`), ...rewards.map((r) => r.text + " (reward)")]
+-    window.open("https://wa.me/?text=" + encodeURIComponent(`Order ${id}\n${lines.join("\n")}\nTotal: ${mk(total)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", nearest CTS branch: " + branch : ""}`), "_blank")
+-    saveNumber(num); saveName(name.trim()); saveOrder({ id, lines, total, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: hasCustom ? { size: "4 x 6", text: "", approval: "waiting" } : undefined })
++    const message = `Order ${id}\n${lines.join("\n")}\nTotal: ${mk(total)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", nearest CTS branch: " + branch : ""}`
++    window.open(waLink(message), "_blank")
++    saveNumber(num); saveName(name.trim()); saveOrder({ id, message, lines, total, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: hasCustom ? { size: "4 x 6", text: "", approval: "waiting" } : undefined })
+     location.hash = "/order/" + id
+   }
+   return (<Page title="Cart" lead="Check your stickers, say where they go, then send the order to us on WhatsApp. You pay after that.">{empty ? <p>Your cart is empty. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> : <div className="grid gap-8 md:grid-cols-[1fr_340px]">
+diff --git a/src/pages/Custom.tsx b/src/pages/Custom.tsx
+index bdac81f..59c8320 100644
+--- a/src/pages/Custom.tsx
++++ b/src/pages/Custom.tsx
+@@ -3,14 +3,16 @@ import { Page } from "../app/ui"
+ import { VoiceNote } from "../components/VoiceNote"
+ import { mk, SIZES } from "../data/sizes"
+ import { digits, MIN_DELIVERY, newOrderId, PLACES, savedName, saveName, saveNumber, savedNumber, saveOrder } from "../lib/server"
++import { waLink } from "../lib/wa"
+ const field = "block w-full border border-border bg-card p-3"
+ export default function Custom() {
+   const [size, setSize] = useState("4 x 6"), [text, setText] = useState(""), [pic, setPic] = useState(""), [voice, setVoice] = useState(false), [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState("")
+   const z = SIZES.find((x) => x.label === size)!, pl = PLACES.find((p) => p.id === place)!, short = pl.cts && z.custom! < MIN_DELIVERY, ok = !short && (!pl.cts || branch.trim().length > 1) && name.trim().length > 1 && digits(num).length >= 9 && (!!pic || voice || text.trim().length > 4)
+   const send = () => {
+     const id = newOrderId(), line = `Custom sticker, ${size} cm`
+-    window.open("https://wa.me/?text=" + encodeURIComponent(`Order ${id}\n${line}. ${text}\n${pic ? "Picture attached below.\n" : ""}${voice ? "Voice note attached below.\n" : ""}Total: ${mk(z.custom!)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", " + branch : ""}`), "_blank")
+-    saveNumber(num); saveName(name.trim()); saveOrder({ id, lines: [line + (text ? `: ${text}` : "")], total: z.custom!, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: { size, text, approval: "waiting" } }, true)
++    const message = `Order ${id}\n${line}. ${text}\n${pic ? "Picture attached below.\n" : ""}${voice ? "Voice note attached below.\n" : ""}Total: ${mk(z.custom!)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", " + branch : ""}`
++    window.open(waLink(message), "_blank")
++    saveNumber(num); saveName(name.trim()); saveOrder({ id, message, lines: [line + (text ? `: ${text}` : "")], total: z.custom!, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: { size, text, approval: "waiting" } }, true)
+     location.hash = "/order/" + id
+   }
+   return (<Page title="Custom sticker" lead="Your own picture or idea, printed as a sticker. Nothing is printed until you have seen it and said yes." steps={["Send a picture, a description or a voice note.", "We show a preview on your order page.", "Approve it, pay, and we print it."]}><div className="max-w-[520px] space-y-4">
+diff --git a/src/pages/Faq.tsx b/src/pages/Faq.tsx
+index 51eff3f..685f144 100644
+--- a/src/pages/Faq.tsx
++++ b/src/pages/Faq.tsx
+@@ -10,7 +10,7 @@ const QA = [
+   ["Is a pack worth what I pay?", "At list price, every pack is worth at least what you pay. Rarer cards push it higher."],
+   ["What is My favourites?", "A pack weighted 50, 30 and 20 percent towards your top 3 picks (anime titles first, then topics). Set them in My interests."],
+   ["What is a Legendary?", "A custom sticker, up to 4 x 6 cm, included in the pack price. Send your picture on the order page after you order."],
+-  ["How do I pay?", "Send your order, then pay using the options sent on WhatsApp. Unpaid orders cancel after 1 week."],
++  ["How do I pay?", "Send your order on WhatsApp, then pay using the options shown on your order page. Unpaid orders cancel after 1 week."],
+   ["How does delivery work?", `Hand over at MUBAS or KUHES, or send by CTS only. Delivery outside MUBAS and KUHES starts at ${mk(MIN_DELIVERY)}. We agree the fee on WhatsApp.`],
+   ["What do streaks give?", "Paid orders within 30 days of each other: 2 orders gives 1 extra spin, 3 gives 1 free random sticker, 5 gives 1 free custom sticker."],
+   ["Can I win a prize?", `Each month the top two customers (above ${mk(WINNER_MIN)} paid) win a prize worth up to ${mk(WINNER_CAP)} at list price: stock stickers or a custom sticker.`],
+diff --git a/src/pages/Login.tsx b/src/pages/Login.tsx
+new file mode 100644
+index 0000000..858002b
+--- /dev/null
++++ b/src/pages/Login.tsx
+@@ -0,0 +1,28 @@
++import { useState } from "react"
++import { Btn, Page } from "../app/ui"
++import { logIn, signUp } from "../lib/auth"
++import { savedName, savedNumber } from "../lib/server"
++import { waLink } from "../lib/wa"
++const field = "mt-1 block h-11 w-full border border-border bg-card px-3"
++export default function Login({ create }: { create: boolean }) {
++  const [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [pw, setPw] = useState(""), [show, setShow] = useState(false), [err, setErr] = useState(""), [busy, setBusy] = useState(false)
++  const submit = async (e: React.FormEvent) => {
++    e.preventDefault(); setErr(""); setBusy(true)
++    try { await (create ? signUp(name, num, pw) : logIn(num, pw)); location.hash = "/account" }
++    catch (x) { setErr((x as Error).message); setBusy(false) }
++  }
++  return (<Page title={create ? "Create account" : "Log in"} lead={create ? "An account keeps your orders, streaks and rewards under your name." : "Welcome back. Use your WhatsApp number and password."}>
++    <form onSubmit={submit} className="max-w-[420px] space-y-4">
++      {create && <label className="block"><span className="eyebrow">Your name</span><input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>}
++      <label className="block"><span className="eyebrow">WhatsApp number</span><input required type="tel" autoComplete="username" placeholder="0890 123 456" value={num} onChange={(e) => setNum(e.target.value)} className={field} /></label>
++      <label className="block"><span className="eyebrow">Password</span><input required type={show ? "text" : "password"} autoComplete={create ? "new-password" : "current-password"} value={pw} onChange={(e) => setPw(e.target.value)} className={field} />
++        {create && <span className="mt-1 block text-[12px] text-muted-foreground">At least 8 characters.</span>}</label>
++      <label className="flex items-center gap-2"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />Show password</label>
++      {err && <p role="alert" className="text-destructive">{err}</p>}
++      <Btn type="submit" className="w-full" disabled={busy}>{busy ? "One moment..." : create ? "Create account" : "Log in"}</Btn>
++      <p>{create ? "Already have an account? " : "New here? "}<a className="font-semibold text-accent underline" href={create ? "#/login" : "#/signup"}>{create ? "Log in" : "Create an account"}</a></p>
++      {!create && <p><a className="underline" target="_blank" rel="noreferrer" href={waLink("I forgot my Prince's Store password.")}>Forgot your password? Message us</a></p>}
++      <p><a className="underline" href="#/shop">Continue as a guest</a></p>
++      <p className="border-t border-border pt-3 text-[12px] text-muted-foreground">Test mode: accounts are saved on this phone only until the database is connected.</p>
++    </form></Page>)
++}
+diff --git a/src/pages/Order.tsx b/src/pages/Order.tsx
+index e04519c..da235d9 100644
+--- a/src/pages/Order.tsx
++++ b/src/pages/Order.tsx
+@@ -5,14 +5,19 @@ import { getOrder, patchCustom, patchOrder, useTick, type Status } from "../lib/
+ import { fmtDate } from "../lib/cx"
+ import { STATUS_STYLE } from "./Orders"
+ const FLOW: Status[] = ["Sent", "Paid", "Delivered"]
+-const wa = (t: string) => `https://wa.me/?text=${encodeURIComponent(t)}`
++import { orderMessage, waLink as wa } from "../lib/wa"
++import { getPayMethods } from "../lib/payments"
+ export default function OrderPage({ id }: { id: string }) {
+-  useTick(); const o = getOrder(id), [note, setNote] = useState(""), [stars, setStars] = useState(5), [text, setText] = useState("")
++  useTick(); const [copied, setCopied] = useState(""), o = getOrder(id), [note, setNote] = useState(""), [stars, setStars] = useState(5), [text, setText] = useState("")
+   if (!o) return <Page title="Order not found" lead="Check the link, or open your orders on the phone you ordered with."><a className="font-semibold text-accent underline" href="#/orders">Your orders</a></Page>
+   const at = FLOW.indexOf(o.status), c = o.custom
+-  return (<Page title={`Order ${o.id}`} lead={`Placed ${fmtDate(o.date)}. ${o.status === "Sent" ? "Pay with the options we sent on WhatsApp. Unpaid orders cancel after 1 week." : ""}`}><div className="max-w-[720px] space-y-8">
++  return (<Page title={`Order ${o.id}`} lead={`Placed ${fmtDate(o.date)}. ${o.status === "Sent" ? "Send us the order on WhatsApp, then pay. Unpaid orders cancel after 1 week." : ""}`}><div className="max-w-[720px] space-y-8">
+     <section aria-label="Status"><div className="flex flex-wrap items-center gap-2"><span className={`px-3 py-1 text-[13px] font-semibold ${STATUS_STYLE[o.status]}`}>{o.status}</span><a className="font-semibold text-accent underline" target="_blank" rel="noreferrer" href={wa("Question about order " + o.id)}>Ask about this order</a></div>
+       {o.status !== "Cancelled" && <ol className="mt-4 grid grid-cols-3 gap-2">{FLOW.map((s, i) => <li key={s} className={`border-t-4 pt-2 ${i <= at ? "border-[var(--flame)] font-semibold" : "border-border text-muted-foreground"}`}>{s}{i <= at && s !== "Sent" && o.paidAt && s === "Paid" ? <span className="block text-[12px] font-normal">{fmtDate(o.paidAt)}</span> : null}</li>)}</ol>}</section>
++    {o.status === "Sent" && <section aria-label="Resend order" className="border border-[var(--flame)] p-4"><h2 className="t-section">Didn't send the message?</h2><p className="mt-2 text-muted-foreground">We only get your order once you press send in WhatsApp. If you left before that, send it again. It keeps the same order number.</p>
++      <div className="mt-3 flex flex-wrap gap-2"><a className="inline-flex h-11 items-center bg-primary px-5 text-[14px] font-semibold text-primary-foreground" target="_blank" rel="noreferrer" href={wa(orderMessage(o))}>Resend on WhatsApp</a>
++        <Btn variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(orderMessage(o)); setCopied("Copied.") } catch { setCopied("Could not copy on this phone.") } }}>Copy message</Btn></div>{copied && <p role="status" className="mt-2">{copied}</p>}</section>}
++    {o.status === "Sent" && getPayMethods().length > 0 && <section aria-label="How to pay"><h2 className="t-section">How to pay</h2><ul className="mt-2 space-y-2">{getPayMethods().map((m) => <li key={m.id} className="border border-border p-3"><span className="eyebrow">{m.label}</span><p className="mono text-[18px] font-semibold">{m.number}</p>{m.name && <p className="text-muted-foreground">{m.name}</p>}</li>)}</ul><p className="mt-2 text-[13px] text-muted-foreground">Use {o.id} as the reference.</p></section>}
+     <section aria-label="Items"><h2 className="t-section">Items</h2><ul className="mt-2 list-disc pl-5">{o.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+       <p className="mt-3 t-card">Total {mk(o.total)}</p><p className="text-muted-foreground">{o.place}{o.branch ? `, nearest CTS branch: ${o.branch}` : ""}</p></section>
+     {c && <section aria-label="Custom sticker"><h2 className="t-section">Your custom sticker ({c.size} cm)</h2>

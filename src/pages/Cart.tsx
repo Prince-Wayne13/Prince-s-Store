@@ -4,6 +4,7 @@ import { mk, sizeOf } from "../data/sizes"
 import { PACK_PRICE } from "../data/stickers"
 import { findSticker } from "../lib/catalog"
 import { addSingle, digits, getCart, getRewards, getSingles, MIN_DELIVERY, newOrderId, PLACES, removeFromCart, saveNumber, savedNumber, saveOrder, savedName, saveName, useTick } from "../lib/server"
+import { waLink } from "../lib/wa"
 const field = "mt-1 block h-11 w-full border-0 border-b border-foreground/40 bg-transparent"
 export default function Cart() {
   useTick(); const packs = getCart(), singles = getSingles().filter((x) => sizeOf(x.size)), rewards = getRewards().filter((r) => !r.used)
@@ -15,8 +16,9 @@ export default function Cart() {
   const send = () => {
     const id = newOrderId()
     const lines = [...singles.map((x) => `${x.qty} x ${findSticker(x.id)?.name ?? x.id}, ${x.size}`), ...packs.map((p) => `Pack of ${p.size}: ${p.ids.map((i) => findSticker(i)?.name ?? "Custom sticker (Legendary)").join(", ")}`), ...rewards.map((r) => r.text + " (reward)")]
-    window.open("https://wa.me/?text=" + encodeURIComponent(`Order ${id}\n${lines.join("\n")}\nTotal: ${mk(total)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", nearest CTS branch: " + branch : ""}`), "_blank")
-    saveNumber(num); saveName(name.trim()); saveOrder({ id, lines, total, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: hasCustom ? { size: "4 x 6", text: "", approval: "waiting" } : undefined })
+    const message = `Order ${id}\n${lines.join("\n")}\nTotal: ${mk(total)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", nearest CTS branch: " + branch : ""}`
+    window.open(waLink(message), "_blank")
+    saveNumber(num); saveName(name.trim()); saveOrder({ id, message, lines, total, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: hasCustom ? { size: "4 x 6", text: "", approval: "waiting" } : undefined })
     location.hash = "/order/" + id
   }
   return (<Page title="Cart" lead="Check your stickers, say where they go, then send the order to us on WhatsApp. You pay after that.">{empty ? <p>Your cart is empty. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> : <div className="grid gap-8 md:grid-cols-[1fr_340px]">

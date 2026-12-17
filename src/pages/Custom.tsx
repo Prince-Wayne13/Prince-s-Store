@@ -3,14 +3,16 @@ import { Page } from "../app/ui"
 import { VoiceNote } from "../components/VoiceNote"
 import { mk, SIZES } from "../data/sizes"
 import { digits, MIN_DELIVERY, newOrderId, PLACES, savedName, saveName, saveNumber, savedNumber, saveOrder } from "../lib/server"
+import { waLink } from "../lib/wa"
 const field = "block w-full border border-border bg-card p-3"
 export default function Custom() {
   const [size, setSize] = useState("4 x 6"), [text, setText] = useState(""), [pic, setPic] = useState(""), [voice, setVoice] = useState(false), [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState("")
   const z = SIZES.find((x) => x.label === size)!, pl = PLACES.find((p) => p.id === place)!, short = pl.cts && z.custom! < MIN_DELIVERY, ok = !short && (!pl.cts || branch.trim().length > 1) && name.trim().length > 1 && digits(num).length >= 9 && (!!pic || voice || text.trim().length > 4)
   const send = () => {
     const id = newOrderId(), line = `Custom sticker, ${size} cm`
-    window.open("https://wa.me/?text=" + encodeURIComponent(`Order ${id}\n${line}. ${text}\n${pic ? "Picture attached below.\n" : ""}${voice ? "Voice note attached below.\n" : ""}Total: ${mk(z.custom!)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", " + branch : ""}`), "_blank")
-    saveNumber(num); saveName(name.trim()); saveOrder({ id, lines: [line + (text ? `: ${text}` : "")], total: z.custom!, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: { size, text, approval: "waiting" } }, true)
+    const message = `Order ${id}\n${line}. ${text}\n${pic ? "Picture attached below.\n" : ""}${voice ? "Voice note attached below.\n" : ""}Total: ${mk(z.custom!)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", " + branch : ""}`
+    window.open(waLink(message), "_blank")
+    saveNumber(num); saveName(name.trim()); saveOrder({ id, message, lines: [line + (text ? `: ${text}` : "")], total: z.custom!, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: { size, text, approval: "waiting" } }, true)
     location.hash = "/order/" + id
   }
   return (<Page title="Custom sticker" lead="Your own picture or idea, printed as a sticker. Nothing is printed until you have seen it and said yes." steps={["Send a picture, a description or a voice note.", "We show a preview on your order page.", "Approve it, pay, and we print it."]}><div className="max-w-[520px] space-y-4">

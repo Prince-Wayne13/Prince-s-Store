@@ -7,7 +7,7 @@ import { Icon, type IconName } from "../ui/icons"
 import { StreakPanel } from "../components/Streak"
 type L = [string, string, IconName]
 const MAIN: L[] = [["Home", "/", "home"], ["Shop", "/shop", "box"], ["Packs", "/packs", "gift"], ["Custom", "/custom", "image"], ["Orders", "/orders", "receipt"]]
-const MORE: L[] = [["Sizes", "/sizes", "sliders"], ["My interests", "/interests", "heart"], ["Winners", "/winners", "trophy"], ["Pulls board", "/board", "file"], ["Suggestions", "/ideas", "chat"], ["FAQ", "/faq", "help"]]
+const MORE: L[] = [["Sizes", "/sizes", "sliders"], ["My interests", "/interests", "heart"], ["Winners", "/winners", "trophy"], ["Pulls board", "/board", "file"], ["Suggestions", "/ideas", "chat"], ["FAQ", "/faq", "help"], ["Log in", "/login", "user"]]
 const theme = () => document.documentElement.dataset.theme ?? "light"
 export const toggleTheme = () => { const t = theme() === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; write("theme", t) }
 export const isDark = () => (read("theme", theme()) === "dark")
@@ -38,7 +38,7 @@ export function Nav() {
       {[...MAIN.slice(0, 3), ["Cart", "/cart", "cart"] as L].map(([l, p, i]) => <a key={p} href={"#" + p} className={cx("flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on(p) ? "text-accent" : "text-muted-foreground")}><Icon name={i} size={18} />{l}{p === "/cart" && n > 0 ? ` (${n})` : ""}</a>)}
       <button aria-expanded={open === "more"} onClick={() => toggle("more")} className="flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted-foreground"><Icon name="menu" size={18} />More</button></nav></>)
 }
-const COLS: [string, L[]][] = [["Buy", [...MAIN.slice(1, 4), MORE[0]]], ["Yours", [["Profile", "/account", "user"], MAIN[4], MORE[1], ["Cart", "/cart", "cart"]]], ["Community", MORE.slice(2)]]
+const COLS: [string, L[]][] = [["Buy", [...MAIN.slice(1, 4), MORE[0]]], ["Yours", [["Profile", "/account", "user"], MAIN[4], MORE[1], ["Cart", "/cart", "cart"], MORE[6]]], ["Community", MORE.slice(2, 6)]]
 export const Footer = () => (<footer className="mt-24 bg-footer text-[var(--palladian)]"><div className="wrap pb-10 pt-12">
   <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">{COLS.map(([h, ls]) => <div key={h}><p className="eyebrow !text-[var(--flame)]">{h}</p><ul className="mt-2">{ls.map(([l, p]) => <li key={p}><a href={"#" + p} className="inline-block py-1.5 hover:underline">{l}</a></li>)}</ul></div>)}</div>
   <p aria-hidden="true" className="display mt-10 select-none !text-[clamp(56px,15vw,200px)] !leading-[0.8]">Prince's</p>

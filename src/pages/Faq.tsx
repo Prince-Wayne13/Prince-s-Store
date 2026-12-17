@@ -10,7 +10,7 @@ const QA = [
   ["Is a pack worth what I pay?", "At list price, every pack is worth at least what you pay. Rarer cards push it higher."],
   ["What is My favourites?", "A pack weighted 50, 30 and 20 percent towards your top 3 picks (anime titles first, then topics). Set them in My interests."],
   ["What is a Legendary?", "A custom sticker, up to 4 x 6 cm, included in the pack price. Send your picture on the order page after you order."],
-  ["How do I pay?", "Send your order, then pay using the options sent on WhatsApp. Unpaid orders cancel after 1 week."],
+  ["How do I pay?", "Send your order on WhatsApp, then pay using the options shown on your order page. Unpaid orders cancel after 1 week."],
   ["How does delivery work?", `Hand over at MUBAS or KUHES, or send by CTS only. Delivery outside MUBAS and KUHES starts at ${mk(MIN_DELIVERY)}. We agree the fee on WhatsApp.`],
   ["What do streaks give?", "Paid orders within 30 days of each other: 2 orders gives 1 extra spin, 3 gives 1 free random sticker, 5 gives 1 free custom sticker."],
   ["Can I win a prize?", `Each month the top two customers (above ${mk(WINNER_MIN)} paid) win a prize worth up to ${mk(WINNER_CAP)} at list price: stock stickers or a custom sticker.`],

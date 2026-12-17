@@ -78,7 +78,7 @@ export const packTotal = () => getCart().reduce((n, p) => n + PACK_PRICE[p.size]
 export type Status = "Sent" | "Paid" | "Delivered" | "Cancelled"
 export type CustomJob = { size: string; text: string; preview?: string; approval: "waiting" | "ready" | "approved" | "changes"; note?: string }
 export type Review = { stars: number; text: string; hidden?: boolean }
-export type Order = { id: string; date: number; paidAt?: number; lines: string[]; status: Status; total: number; name: string; number: string; place: string; branch?: string; custom?: CustomJob; review?: Review }
+export type Order = { id: string; date: number; paidAt?: number; lines: string[]; status: Status; total: number; name: string; number: string; place: string; branch?: string; custom?: CustomJob; review?: Review; message?: string }
 export const PLACES = [{ id: "mubas", label: "Hand over at MUBAS", cts: false }, { id: "kuhes", label: "Hand over at KUHES", cts: false }, { id: "cts-bt", label: "CTS, in Blantyre", cts: true }, { id: "cts-other", label: "CTS, another town", cts: true }]
 export const getOrders = (): Order[] => read<Order[]>("orders", []).map((o) => (o.status === "Sent" && Date.now() - o.date > 7 * 86400000 ? { ...o, status: "Cancelled" as const } : o))
 export const getOrder = (id: string) => getOrders().find((o) => o.id === id)
