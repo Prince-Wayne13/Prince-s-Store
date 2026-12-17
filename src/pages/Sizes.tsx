@@ -4,7 +4,7 @@ import { SizeRef } from "../components/SizeRef"
 import { mk, SIZES } from "../data/sizes"
 export default function Sizes() {
   const [z, set] = useState(SIZES[0])
-  return (<Page title="Sizes" lead="Tap a size to see it on the A4 sheet."><div className="grid gap-6 md:grid-cols-2">
+  return (<Page title="Sizes" lead="See how big each sticker really is before you buy: next to a bank card and on an A4 sheet. Tap any size."><div className="grid gap-6 md:grid-cols-2">
     <div><div className="flex flex-wrap gap-2">{SIZES.map((x) => <Btn key={x.label} variant={x === z ? "primary" : "secondary"} aria-pressed={x === z} onClick={() => set(x)}>{x.label}</Btn>)}</div>
       <p className="mt-4 t-section">{mk(z.price)}{z.custom ? ` · custom ${mk(z.custom)}` : ""}</p><div className="mt-4"><SizeRef z={z} /></div></div>
     <figure><svg viewBox="0 0 21 29.7" className="mx-auto w-full max-w-[420px] border border-foreground/40 bg-white" role="img" aria-label={`A4 sheet ${z.board} with ${z.label} highlighted`}>

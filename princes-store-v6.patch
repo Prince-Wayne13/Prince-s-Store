@@ -1,0 +1,1117 @@
+diff --git a/README.md b/README.md
+index b46cc76..43f964d 100644
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,6 @@
+ # Prince's Store (demo)
+ 
+-Sticker pack shop. Built with Vite and React, in the T-Tech look with the new colours.
++Sticker shop for every interest (anime, memes, coding, money, health and more). The non-anime pictures in `public/stickers/topics` are placeholders. Built with Vite and React, in the T-Tech look with the new colours.
+ 
+ ## Run it on your computer
+ 1. Install Node.js (version 20 or newer).
+diff --git a/index.html b/index.html
+index 504cbec..98aa874 100644
+--- a/index.html
++++ b/index.html
+@@ -4,7 +4,8 @@
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+     <meta name="theme-color" content="#EEE9DF" />
+-    <title>Prince's Store: anime stickers</title>
++    <title>Prince's Store: stickers for whatever you are into</title>
++    <script>try{var t=JSON.parse(localStorage.getItem("ps.theme"))}catch(e){}document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+   </head>
+   <body>
+     <div id="root"></div>
+diff --git a/public/stickers/topics/accounting-1.svg b/public/stickers/topics/accounting-1.svg
+new file mode 100644
+index 0000000..e32362f
+--- /dev/null
++++ b/public/stickers/topics/accounting-1.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#FFB162" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">DEBITS</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">= CREDITS</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#1B2632">ACCOUNTING</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/accounting-2.svg b/public/stickers/topics/accounting-2.svg
+new file mode 100644
+index 0000000..ea0629c
+--- /dev/null
++++ b/public/stickers/topics/accounting-2.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#2C3B4D" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">IT</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">BALANCES!</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#FFB162">ACCOUNTING</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/accounting-3.svg b/public/stickers/topics/accounting-3.svg
+new file mode 100644
+index 0000000..17ac73e
+--- /dev/null
++++ b/public/stickers/topics/accounting-3.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#A35139" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">MONTH</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">END</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">SURVIVOR</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#EEE9DF">ACCOUNTING</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/business-1.svg b/public/stickers/topics/business-1.svg
+new file mode 100644
+index 0000000..90f1be8
+--- /dev/null
++++ b/public/stickers/topics/business-1.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#FFB162" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">SIDE</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">HUSTLE</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#1B2632">BUSINESS</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/business-2.svg b/public/stickers/topics/business-2.svg
+new file mode 100644
+index 0000000..99ed427
+--- /dev/null
++++ b/public/stickers/topics/business-2.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#2C3B4D" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">CEO OF</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">TRYING</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#FFB162">BUSINESS</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/business-3.svg b/public/stickers/topics/business-3.svg
+new file mode 100644
+index 0000000..3aaa7f8
+--- /dev/null
++++ b/public/stickers/topics/business-3.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#A35139" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">CLOSED</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">THE DEAL</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#EEE9DF">BUSINESS</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/coding-1.svg b/public/stickers/topics/coding-1.svg
+new file mode 100644
+index 0000000..ea7932d
+--- /dev/null
++++ b/public/stickers/topics/coding-1.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#FFB162" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">IT WORKS</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">ON MY</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">MACHINE</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#1B2632">CODING</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/coding-2.svg b/public/stickers/topics/coding-2.svg
+new file mode 100644
+index 0000000..a0badef
+--- /dev/null
++++ b/public/stickers/topics/coding-2.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#2C3B4D" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">git push</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">and pray</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#FFB162">CODING</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/coding-3.svg b/public/stickers/topics/coding-3.svg
+new file mode 100644
+index 0000000..7d3b9b6
+--- /dev/null
++++ b/public/stickers/topics/coding-3.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#A35139" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">404</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">SLEEP</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">NOT FOUND</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#EEE9DF">CODING</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/engineering-1.svg b/public/stickers/topics/engineering-1.svg
+new file mode 100644
+index 0000000..2918940
+--- /dev/null
++++ b/public/stickers/topics/engineering-1.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#FFB162" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">TRUST</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">THE</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">MATHS</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#1B2632">ENGINEERING</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/engineering-2.svg b/public/stickers/topics/engineering-2.svg
+new file mode 100644
+index 0000000..db7bdf9
+--- /dev/null
++++ b/public/stickers/topics/engineering-2.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#2C3B4D" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">MEASURE</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">TWICE</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#FFB162">ENGINEERING</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/engineering-3.svg b/public/stickers/topics/engineering-3.svg
+new file mode 100644
+index 0000000..c8c31d6
+--- /dev/null
++++ b/public/stickers/topics/engineering-3.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#A35139" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">PI = 3</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">CLOSE</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">ENOUGH</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#EEE9DF">ENGINEERING</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/finance-1.svg b/public/stickers/topics/finance-1.svg
+new file mode 100644
+index 0000000..3eb8f7c
+--- /dev/null
++++ b/public/stickers/topics/finance-1.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#FFB162" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">BUY LOW</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">CRY</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">LOWER</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#1B2632">FINANCE</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/finance-2.svg b/public/stickers/topics/finance-2.svg
+new file mode 100644
+index 0000000..2fe04f4
+--- /dev/null
++++ b/public/stickers/topics/finance-2.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#2C3B4D" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">CASH</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">FLOW</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">KING</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#FFB162">FINANCE</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/finance-3.svg b/public/stickers/topics/finance-3.svg
+new file mode 100644
+index 0000000..d674969
+--- /dev/null
++++ b/public/stickers/topics/finance-3.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#A35139" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">COMPOUND</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">INTEREST</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#EEE9DF">FINANCE</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/health-1.svg b/public/stickers/topics/health-1.svg
+new file mode 100644
+index 0000000..5bf6288
+--- /dev/null
++++ b/public/stickers/topics/health-1.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#FFB162" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">DRINK</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">WATER</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#1B2632">HEALTH</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/health-2.svg b/public/stickers/topics/health-2.svg
+new file mode 100644
+index 0000000..50d7a78
+--- /dev/null
++++ b/public/stickers/topics/health-2.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#2C3B4D" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">NIGHT</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">SHIFT</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">HERO</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#FFB162">HEALTH</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/health-3.svg b/public/stickers/topics/health-3.svg
+new file mode 100644
+index 0000000..1a2a4b4
+--- /dev/null
++++ b/public/stickers/topics/health-3.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#A35139" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">REST IS</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">WORK TOO</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#EEE9DF">HEALTH</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/memes-1.svg b/public/stickers/topics/memes-1.svg
+new file mode 100644
+index 0000000..200d17c
+--- /dev/null
++++ b/public/stickers/topics/memes-1.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#FFB162" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">IT IS</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">WHAT IT</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">IS</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#1B2632">MEMES</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/memes-2.svg b/public/stickers/topics/memes-2.svg
+new file mode 100644
+index 0000000..4b4e3f6
+--- /dev/null
++++ b/public/stickers/topics/memes-2.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#2C3B4D" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">SEND</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">HELP</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#FFB162">MEMES</text></svg>
+\ No newline at end of file
+diff --git a/public/stickers/topics/memes-3.svg b/public/stickers/topics/memes-3.svg
+new file mode 100644
+index 0000000..90c62bf
+--- /dev/null
++++ b/public/stickers/topics/memes-3.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#A35139" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">NO</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">THOUGHTS</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#EEE9DF">MEMES</text></svg>
+\ No newline at end of file
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index b84e05b..de94f31 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -13,7 +13,8 @@ import Custom from "../pages/Custom"
+ import Board from "../pages/Board"
+ import Ideas from "../pages/Ideas"
+ import Welcome from "../pages/Welcome"
+-import MyAnime from "../pages/MyAnime"
++import Interests from "../pages/Interests"
++import { CursorGrid } from "../components/CursorGrid"
+ import Account from "../pages/Account"
+ import OrderPage from "../pages/Order"
+ import Admin from "../pages/Admin"
+@@ -22,6 +23,6 @@ import { Page } from "./ui"
+ export default function App() {
+   const r = useRoute(); useEffect(() => { window.scrollTo(0, 0); if (r.path === "/" && !getTaste().done) location.hash = "/welcome" }, [r.path])
+   const k = r.segs[0] ?? ""
+-    const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "my-anime" ? <MyAnime /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
+-  return (<div className="min-h-dvh pb-14 md:pb-0"><Nav />{page}<Footer /></div>)
++    const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
++  return (<div className="min-h-dvh pb-14 md:pb-0"><CursorGrid /><Nav />{page}<Footer /></div>)
+ }
+diff --git a/src/app/Shell.tsx b/src/app/Shell.tsx
+index c94b848..0763374 100644
+--- a/src/app/Shell.tsx
++++ b/src/app/Shell.tsx
+@@ -1,26 +1,45 @@
+-import { useState } from "react"
++import { useEffect, useState } from "react"
+ import { cx } from "../lib/cx"
+ import { useRoute } from "./router"
+-import { cartCount, useTick } from "../lib/server"
++import { cartCount, orderStreak, REWARD_STEPS, streak, useTick } from "../lib/server"
++import { read, write } from "../lib/store"
+ import { Icon, type IconName } from "../ui/icons"
+-const LINKS: [string, string, IconName][] = [["Home", "/", "home"], ["Shop", "/shop", "box"], ["Packs", "/packs", "box"], ["Sizes", "/sizes", "file"], ["Custom", "/custom", "file"], ["Orders", "/orders", "receipt"], ["Winners", "/winners", "file"], ["FAQ", "/faq", "receipt"], ["Cart", "/cart", "truck"], ["Board", "/board", "file"], ["Ideas", "/ideas", "receipt"], ["My anime", "/my-anime", "user"], ["Account", "/account", "user"], ["Pick your style", "/welcome", "home"]]
+-const TOP = ["Home", "Shop", "Packs", "My anime", "Orders", "Account", "Cart"]
+-const Name = () => <a href="#/" className="display !text-[20px] !leading-none">Prince's</a>
++import { StreakPanel } from "../components/Streak"
++type L = [string, string, IconName]
++const MAIN: L[] = [["Home", "/", "home"], ["Shop", "/shop", "box"], ["Packs", "/packs", "gift"], ["Custom", "/custom", "image"], ["Orders", "/orders", "receipt"]]
++const MORE: L[] = [["Sizes", "/sizes", "sliders"], ["My interests", "/interests", "heart"], ["Winners", "/winners", "trophy"], ["Pulls board", "/board", "file"], ["Suggestions", "/ideas", "chat"], ["FAQ", "/faq", "help"]]
++const theme = () => document.documentElement.dataset.theme ?? "light"
++export const toggleTheme = () => { const t = theme() === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; write("theme", t) }
++export const isDark = () => (read("theme", theme()) === "dark")
++const icon = "grid size-11 shrink-0 place-items-center"
+ export function Nav() {
+-  const r = useRoute(); useTick(); const n = cartCount(); const [min, setMin] = useState(false)
++  const r = useRoute(); useTick(); const n = cartCount(), days = streak(), os = orderStreak(), [open, setOpen] = useState<"" | "streak" | "more">("")
++  useEffect(() => setOpen(""), [r.path])
++  useEffect(() => { const f = (e: KeyboardEvent) => e.key === "Escape" && setOpen(""); addEventListener("keydown", f); return () => removeEventListener("keydown", f) }, [])
+   const on = (p: string) => (p === "/" ? r.path === "/" : r.path.startsWith(p))
++  const next = REWARD_STEPS.find((s) => s.at > os.n)?.at ?? 5, toggle = (k: "streak" | "more") => setOpen(open === k ? "" : k)
++  const item = ([l, p, i]: L) => <a key={p} href={"#" + p} className={cx("flex h-11 items-center gap-3 px-3 font-semibold hover:bg-muted", on(p) && "bg-muted")}><Icon name={i} />{l}</a>
+   return (<>
+-    {min && <header className="sticky top-0 z-40 hidden h-16 justify-center pt-3 md:flex"><nav aria-label="Main (minimised)" className="nav-in flex items-center gap-1 rounded-ctl border border-border bg-card p-1 shadow-lg">
+-      {LINKS.map(([l, p, i]) => <a key={p} href={"#" + p} title={l} aria-label={l} className={cx("grid size-9 place-items-center", on(p) && "bg-black/[.08]")}><Icon name={i} size={18} /></a>)}
+-      <button aria-label="Expand the menu" onClick={() => setMin(false)} className="grid size-9 place-items-center"><Icon name="expand" size={18} /></button></nav></header>}
+-    <header className={cx("sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur", min && "md:hidden")}><div className="wrap nav-in flex h-14 items-center gap-4 md:h-16"><Name />
+-      <nav aria-label="Main" className="mx-auto hidden gap-1 md:flex">{LINKS.filter(([l]) => TOP.includes(l)).map(([l, p, i]) => <a key={p} href={"#" + p} aria-current={on(p) ? "page" : undefined} className={cx("relative inline-flex h-9 items-center gap-2 px-3.5 font-semibold", on(p) ? "text-foreground" : "text-muted-foreground")}><Icon name={i} size={16} />{l}{p === "/cart" && n > 0 && ` (${n})`}{on(p) && <span className="absolute inset-x-3 -bottom-[13px] h-[2px] bg-accent" />}</a>)}</nav>
+-      <button aria-label="Minimise the menu" onClick={() => setMin(true)} className="hidden size-9 place-items-center md:grid"><Icon name="collapse" size={18} /></button></div></header>
+-    <nav aria-label="Main (phone)" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
+-      {LINKS.filter(([l]) => ["Home", "Shop", "Packs", "Account", "Cart"].includes(l)).map(([l, p, i]) => <a key={p} href={"#" + p} className={cx("relative flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on(p) ? "text-foreground" : "text-muted-foreground")}><Icon name={i} size={18} />{l}{on(p) && <span className="absolute inset-x-4 top-0 h-[3px] bg-accent" />}</a>)}
+-    </nav></>)
++    {open && <div className="fixed inset-0 z-30" onClick={() => setOpen("")} />}
++    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur"><div className="wrap relative flex h-16 items-center gap-1 !px-3 md:!px-6">
++      <a href="#/" className="display mr-auto !text-[20px] !leading-none">Prince's</a>
++      <nav aria-label="Main" className="mr-auto hidden items-center lg:flex">{MAIN.map(([l, p]) => <a key={p} href={"#" + p} aria-current={on(p) ? "page" : undefined} className={cx("relative px-3 py-2 font-semibold", !on(p) && "text-muted-foreground")}>{l}{on(p) && <span className="absolute inset-x-3 bottom-0 h-[2px] bg-accent" />}</a>)}
++        <button aria-expanded={open === "more"} onClick={() => toggle("more")} className="flex items-center gap-1 px-3 py-2 font-semibold text-muted-foreground">More <Icon name="chevDown" size={14} /></button></nav>
++      <button aria-expanded={open === "streak"} aria-label={`${days}-day streak, ${os.n} order streak. Show details`} onClick={() => toggle("streak")} className="flex h-11 items-center gap-2 px-2">
++        <Icon name="flame" size={20} className={days > 0 ? "fill-[var(--flame)] text-accent" : "text-muted-foreground"} />
++        <span className="flex flex-col gap-1"><b className="text-left leading-none">{days}</b><span className="block h-1.5 w-10 bg-muted sm:w-16"><span className="block h-1.5 bg-[var(--flame)]" style={{ width: `${Math.min(100, (os.n / next) * 100)}%` }} /></span></span></button>
++      <button aria-label="Switch light or dark" onClick={toggleTheme} className={icon}><Icon name={theme() === "dark" ? "sun" : "moon"} size={20} /></button>
++      <a href="#/account" aria-label="Your profile" className={cx(icon, on("/account") && "text-accent")}><Icon name="user" size={20} /></a>
++      <a href="#/cart" aria-label={`Cart, ${n} items`} className={cx(icon, "relative hidden lg:grid", on("/cart") && "text-accent")}><Icon name="cart" size={20} />{n > 0 && <b className="round absolute right-0 top-1 min-w-4 bg-[var(--flame)] px-1 text-center text-[10px] text-[var(--deep)]">{n}</b>}</a>
++      {open === "streak" && <div role="dialog" aria-label="Your streaks" className="absolute right-3 top-[66px] max-h-[75dvh] w-[min(360px,calc(100vw-24px))] overflow-y-auto border border-border p-4 shadow-xl"><StreakPanel /><a href="#/account" className="mt-3 inline-block font-semibold text-accent underline">Open your profile</a></div>}
++    </div></header>
++    {open === "more" && <div className="fixed bottom-14 right-0 z-40 w-full border border-border p-2 shadow-xl lg:bottom-auto lg:right-[max(24px,calc((100vw-1200px)/2))] lg:top-16 lg:w-60"><div className="lg:hidden">{[MAIN[3], MAIN[4]].map(item)}</div>{MORE.map(item)}</div>}
++    <nav aria-label="Main (phone)" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
++      {[...MAIN.slice(0, 3), ["Cart", "/cart", "cart"] as L].map(([l, p, i]) => <a key={p} href={"#" + p} className={cx("flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on(p) ? "text-accent" : "text-muted-foreground")}><Icon name={i} size={18} />{l}{p === "/cart" && n > 0 ? ` (${n})` : ""}</a>)}
++      <button aria-expanded={open === "more"} onClick={() => toggle("more")} className="flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted-foreground"><Icon name="menu" size={18} />More</button></nav></>)
+ }
+-export const Footer = () => (<footer className="mt-24 bg-footer text-[var(--palladian)]"><div className="wrap pb-10 pt-16">
+-  <p aria-hidden="true" className="display select-none !text-[clamp(56px,15vw,200px)] !leading-[0.8]">Prince's</p>
+-  <div className="mt-12 flex flex-wrap gap-x-10 gap-y-3 border-t border-footer-line pt-6">{[...LINKS, ["Admin", "/admin"]].map(([l, p]) => <a key={p} href={"#" + p} className="hover:underline">{l}</a>)}</div>
++const COLS: [string, L[]][] = [["Buy", [...MAIN.slice(1, 4), MORE[0]]], ["Yours", [["Profile", "/account", "user"], MAIN[4], MORE[1], ["Cart", "/cart", "cart"]]], ["Community", MORE.slice(2)]]
++export const Footer = () => (<footer className="mt-24 bg-footer text-[var(--palladian)]"><div className="wrap pb-10 pt-12">
++  <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">{COLS.map(([h, ls]) => <div key={h}><p className="eyebrow !text-[var(--flame)]">{h}</p><ul className="mt-2">{ls.map(([l, p]) => <li key={p}><a href={"#" + p} className="inline-block py-1.5 hover:underline">{l}</a></li>)}</ul></div>)}</div>
++  <p aria-hidden="true" className="display mt-10 select-none !text-[clamp(56px,15vw,200px)] !leading-[0.8]">Prince's</p>
+   <p className="mt-6 text-[12px] text-footer-muted">© {new Date().getFullYear()} Prince's Store</p></div></footer>)
+diff --git a/src/app/ui.tsx b/src/app/ui.tsx
+index 817e2c4..582688f 100644
+--- a/src/app/ui.tsx
++++ b/src/app/ui.tsx
+@@ -2,9 +2,9 @@ import type { ReactNode, ButtonHTMLAttributes } from "react"
+ import { cx } from "../lib/cx"
+ export const Btn = ({ variant = "primary", className, ...r }: { variant?: "primary" | "secondary" | "flame" } & ButtonHTMLAttributes<HTMLButtonElement>) => (
+   <button {...r} className={cx("inline-flex h-11 items-center justify-center gap-2 rounded-ctl px-5 text-[14px] font-semibold transition-colors disabled:opacity-40",
+-    variant === "primary" && "bg-primary text-primary-foreground hover:bg-[var(--deep)]", variant === "secondary" && "border border-foreground/60 hover:bg-muted", variant === "flame" && "bg-[var(--flame)] text-[var(--deep)] hover:brightness-95", className)} />)
++    variant === "primary" && "bg-primary text-primary-foreground hover:opacity-90", variant === "secondary" && "border border-foreground/60 hover:bg-muted", variant === "flame" && "bg-[var(--flame)] text-[var(--deep)] hover:brightness-95", className)} />)
+ export const Link = ({ href, children, variant = "primary" }: { href: string; children: ReactNode; variant?: "primary" | "secondary" | "flame" }) => (
+   <a href={href} className={cx("inline-flex h-11 items-center justify-center rounded-ctl px-5 text-[14px] font-semibold transition-colors",
+     variant === "primary" && "bg-primary text-primary-foreground", variant === "secondary" && "border border-foreground/60 hover:bg-muted", variant === "flame" && "bg-[var(--flame)] text-[var(--deep)] hover:brightness-95")}>{children}</a>)
+-export const Page = ({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) => (
+-  <main id="main" className="wrap py-10 md:py-14"><h1 className="t-page" tabIndex={-1}>{title}</h1>{lead && <p className="mt-3 max-w-[60ch] text-[16px] text-muted-foreground">{lead}</p>}<div className="mt-8">{children}</div></main>)
++export const Page = ({ title, lead, children, steps }: { title: string; lead?: string; steps?: string[]; children: ReactNode }) => (
++  <main id="main" className="wrap py-10 md:py-14"><h1 className="t-page" tabIndex={-1}>{title}</h1>{lead && <p className="mt-3 max-w-[60ch] text-[16px] text-muted-foreground">{lead}</p>}{steps && <ol className="mt-5 grid gap-3 sm:grid-cols-3">{steps.map((s, i) => <li key={s} className="flex gap-3 border border-border p-3"><b className="mono text-accent">{i + 1}</b><span>{s}</span></li>)}</ol>}<div className="mt-8">{children}</div></main>)
+diff --git a/src/components/CursorGrid.tsx b/src/components/CursorGrid.tsx
+new file mode 100644
+index 0000000..572c8d6
+--- /dev/null
++++ b/src/components/CursorGrid.tsx
+@@ -0,0 +1,11 @@
++import { useEffect } from "react"
++// One grid behind every page; a brighter copy and a soft glow follow the pointer or finger.
++export function CursorGrid() {
++  useEffect(() => {
++    let raf = 0, x = 0, y = 0
++    const mv = (e: PointerEvent) => { x = e.clientX; y = e.clientY; raf ||= requestAnimationFrame(() => { raf = 0; const s = document.documentElement.style; s.setProperty("--mx", x + "px"); s.setProperty("--my", y + "px") }) }
++    addEventListener("pointermove", mv); addEventListener("pointerdown", mv)
++    return () => { removeEventListener("pointermove", mv); removeEventListener("pointerdown", mv); cancelAnimationFrame(raf) }
++  }, [])
++  return <div aria-hidden="true" className="cgrid"><div className="cgrid-base" /><div className="cgrid-glow" /><div className="cgrid-hi" /></div>
++}
+diff --git a/src/components/Streak.tsx b/src/components/Streak.tsx
+new file mode 100644
+index 0000000..5259f49
+--- /dev/null
++++ b/src/components/Streak.tsx
+@@ -0,0 +1,24 @@
++import { claimKey, claimReward, claims, orderStreak, pity, PITY_AT, REWARD_STEPS, streakInfo } from "../lib/server"
++import { dayNo } from "../lib/store"
++import { Btn } from "../app/ui"
++// Order streak ladder with claim buttons. Used by the nav meter and the profile.
++export function Rewards() {
++  const os = orderStreak()
++  return (<ul className="space-y-2">{REWARD_STEPS.map((r) => { const got = os.n > 0 && claims().includes(claimKey(r.at, os.start)), can = os.n >= r.at && !got
++    return <li key={r.at} className="border border-border p-3"><div className="flex items-center gap-3"><span className="flex-1"><b>{r.label}</b><br /><span className="text-[12px] text-muted-foreground">at {r.at} paid orders</span></span>
++      {got ? <b>Claimed</b> : can ? <Btn variant="flame" onClick={() => claimReward(r.at)}>Claim</Btn> : <span className="mono text-[12px]">{r.at - os.n} to go</span>}</div>
++      <div className="mt-2 h-1.5 bg-muted"><div className="h-1.5 bg-[var(--flame)]" style={{ width: `${Math.min(100, (os.n / r.at) * 100)}%` }} /></div></li> })}</ul>)
++}
++export function Week() {
++  const s = streakInfo(), today = dayNo()
++  return (<ol aria-label="Last 7 days" className="grid grid-cols-7 gap-1">{Array.from({ length: 7 }, (_, i) => { const d = today - 6 + i, lit = s.n > 0 && d <= s.last && d > s.last - s.n
++    return <li key={d} aria-label={lit ? "spun" : "no spin"} className={`grid h-8 place-items-center border text-[11px] font-semibold ${lit ? "border-[var(--flame)] bg-[var(--flame)] text-[var(--deep)]" : "border-border text-muted-foreground"}`}>{"TFSSMTW"[((d % 7) + 7) % 7]}</li> })}</ol>)
++}
++export function StreakPanel() {
++  const s = streakInfo()
++  return (<div className="space-y-4">
++    <div><p className="eyebrow">Day streak</p><p><b className="text-[28px]">{s.n}</b> {s.n === 1 ? "day" : "days"} in a row. Best {s.best}.</p><div className="mt-2"><Week /></div>
++      <p className="mt-1 text-[12px] text-muted-foreground">{s.today ? "Done for today." : "Spin a pack today to keep it going."} For bragging rights, no reward yet.</p></div>
++    <div><p className="eyebrow">Order streak (orders within 30 days)</p><div className="mt-2"><Rewards /></div></div>
++    <p className="text-[12px] text-muted-foreground">Guaranteed Legendary: {pity()} of {PITY_AT} packs.</p></div>)
++}
+diff --git a/src/components/TopicPicker.tsx b/src/components/TopicPicker.tsx
+new file mode 100644
+index 0000000..cbd99c2
+--- /dev/null
++++ b/src/components/TopicPicker.tsx
+@@ -0,0 +1,7 @@
++import { TOPICS } from "../data/stickers"
++import { cx } from "../lib/cx"
++const HINT: Record<string, string> = { Anime: "Characters and scenes", Memes: "Random and funny", Coding: "Bugs, git, late nights", Engineering: "Builders and maths", Finance: "Money moves", Accounting: "Debits and credits", Business: "Hustle", Health: "Care and wellness" }
++export function TopicPicker({ selected, onToggle }: { selected: string[]; onToggle: (t: string) => void }) {
++  return (<ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">{TOPICS.map((t) => { const on = selected.includes(t)
++    return <li key={t}><button aria-pressed={on} onClick={() => onToggle(t)} className={cx("h-full min-h-24 w-full border p-3 text-left", on ? "border-[var(--flame)] bg-[var(--flame)] text-[var(--deep)]" : "border-border bg-card")}><b className="t-card">{on ? "✓ " : ""}{t}</b><span className="mt-1 block text-[12px]">{HINT[t]}</span></button></li> })}</ul>)
++}
+diff --git a/src/data/stickers.ts b/src/data/stickers.ts
+index d5e3960..51be7e6 100644
+--- a/src/data/stickers.ts
++++ b/src/data/stickers.ts
+@@ -1,5 +1,5 @@
+ export type Tier = "common" | "rare" | "epic" | "legendary"
+-export type Sticker = { id: string; src: string; tier: Tier; name: string; anime: string; off?: boolean }
++export type Sticker = { id: string; src: string; tier: Tier; name: string; anime: string; topic: string; off?: boolean }
+ // Demo only: tiers are handed out by position until you tag each sticker in the admin area.
+ const COUNT = 52
+ const tierOf = (i: number): Tier => (i % 6 === 0 ? "epic" : i % 3 === 0 ? "rare" : "common")
+@@ -9,15 +9,19 @@ const GROUPS: Record<string, number[]> = {
+ }
+ const SKIP = [4, 17, 40, 41, 42] // repeats, and one picture that is not a sticker
+ const ANIME = [...Object.keys(GROUPS), "Other"]
+-export const STICKERS: Sticker[] = Array.from({ length: COUNT }, (_, k) => k + 1).filter((i) => !SKIP.includes(i)).map((i) => {
++const ANIME_STICKERS: Sticker[] = Array.from({ length: COUNT }, (_, k) => k + 1).filter((i) => !SKIP.includes(i)).map((i) => {
+   const id = "s" + String(i).padStart(2, "0"), anime = ANIME.find((a) => GROUPS[a]?.includes(i)) ?? "Other"
+-  return { id, src: `/stickers/${id}.jpg`, tier: tierOf(i), anime, name: `${anime} ${String(i).padStart(2, "0")}` }
++  return { id, src: `/stickers/${id}.jpg`, tier: tierOf(i), anime, topic: "Anime", name: `${anime} ${String(i).padStart(2, "0")}` }
+ })
++export const TOPICS = ["Anime", "Memes", "Coding", "Engineering", "Finance", "Accounting", "Business", "Health"]
++// Placeholder text designs until the real non-anime stickers are uploaded in Admin.
++const TOPIC_STICKERS: Sticker[] = TOPICS.slice(1).flatMap((topic, t) => [1, 2, 3].map((n) => ({ id: `${topic.toLowerCase()}-${n}`, src: `/stickers/topics/${topic.toLowerCase()}-${n}.svg`, tier: tierOf(t * 3 + n), anime: "Other", topic, name: `${topic} ${n}` })))
++export const STICKERS: Sticker[] = [...ANIME_STICKERS, ...TOPIC_STICKERS]
+ export const PACK_SIZE: Record<Tier, string> = { common: "3 x 5", rare: "4 x 4", epic: "4 x 6", legendary: "up to 4 x 6" }
+ export const LIST_PRICE: Record<Tier, number> = { common: 800, rare: 800, epic: 950, legendary: 1425 }
+ export const PACK_PRICE: Record<number, number> = { 5: 4000, 10: 8000 }
+ // Legendary is never a stock sticker: it is a custom one
+-export const customCard = (n: number): Sticker => ({ id: "custom-" + n, src: "", tier: "legendary", anime: "Custom", name: "Custom sticker" })
++export const customCard = (n: number): Sticker => ({ id: "custom-" + n, src: "", tier: "legendary", anime: "Custom", topic: "Custom", name: "Custom sticker" })
+ export const TIERS: { tier: Tier; label: string; chance: number }[] = [
+   { tier: "common", label: "Common", chance: 0.65 }, { tier: "rare", label: "Rare", chance: 0.23 },
+   { tier: "epic", label: "Epic", chance: 0.1 }, { tier: "legendary", label: "Legendary", chance: 0.02 },
+diff --git a/src/lib/catalog.ts b/src/lib/catalog.ts
+index 4c197ee..cc1f2f7 100644
+--- a/src/lib/catalog.ts
++++ b/src/lib/catalog.ts
+@@ -2,12 +2,12 @@ import { STICKERS, type Sticker, type Tier } from "../data/stickers"
+ import { ANIME_LIST, type Anime } from "../data/anime"
+ import { read, write } from "./store"
+ // Stickers the admin tagged or added, and anime the admin added from requests.
+-export type Tag = { tier?: Tier; anime?: string; off?: boolean }
++export type Tag = { tier?: Tier; anime?: string; topic?: string; off?: boolean }
+ export const getTags = () => read<Record<string, Tag>>("tags", {})
+ export const setTag = (id: string, t: Tag) => write("tags", { ...getTags(), [id]: { ...getTags()[id], ...t } })
+ export const getExtra = () => read<Sticker[]>("extra", [])
+ export const addExtra = (s: Sticker) => write("extra", [...getExtra(), s])
+-export const allStickers = (): Sticker[] => { const tags = getTags(); return [...STICKERS, ...getExtra()].map((s) => ({ ...s, ...(tags[s.id]?.tier ? { tier: tags[s.id].tier! } : {}), ...(tags[s.id]?.anime ? { anime: tags[s.id].anime! } : {}), off: !!tags[s.id]?.off })) }
++export const allStickers = (): Sticker[] => { const tags = getTags(); return [...STICKERS, ...getExtra()].map((s) => ({ ...s, topic: tags[s.id]?.topic ?? s.topic ?? "Anime", ...(tags[s.id]?.tier ? { tier: tags[s.id].tier! } : {}), ...(tags[s.id]?.anime ? { anime: tags[s.id].anime! } : {}), off: !!tags[s.id]?.off })) }
+ export const liveStickers = () => allStickers().filter((s) => !s.off)
+ export const findSticker = (id: string) => allStickers().find((s) => s.id === id)
+ export const getAnimeExtra = () => read<string[]>("animeExtra", [])
+diff --git a/src/lib/server.ts b/src/lib/server.ts
+index 2b5f057..84a14cc 100644
+--- a/src/lib/server.ts
++++ b/src/lib/server.ts
+@@ -48,7 +48,7 @@ export function spin(size: 5 | 10, mode: PackMode = "random"): { cards: Sticker[
+     if (i !== slot && count >= CAP[t]) t = "common"
+     if (t === "legendary") { out.push(customCard(i)); continue }
+     let pool = all.filter((s) => s.tier === t && !out.includes(s))
+-    if (fav.length) { const a = pickAnime(), sub = pool.filter((s) => s.anime === a); if (sub.length) pool = sub }
++    if (fav.length) { const a = pickAnime(), sub = pool.filter((s) => s.anime === a || s.topic === a); if (sub.length) pool = sub }
+     if (!pool.length) pool = all.filter((s) => !out.includes(s))
+     out.push(pool[Math.floor(Math.random() * pool.length)])
+   }
+@@ -89,8 +89,8 @@ export const patchCustom = (id: string, p: Partial<CustomJob>) => { const o = ge
+ export const saveOrder = (o: Omit<Order, "date" | "status">, keepCart = false) => {
+   putOrders([{ ...o, date: Date.now(), status: "Sent" }, ...getOrders()])
+   write("rounds", { n: 0, last: 0 })
+-  write("rewards", getRewards().map((r) => (r.used ? r : { ...r, used: true })))
+-  if (!keepCart) { write("cart", []); write("singles", []) }
++  // A custom-only order keeps the cart, so it must not use up cart rewards.
++  if (!keepCart) { write("rewards", getRewards().map((r) => (r.used ? r : { ...r, used: true }))); write("cart", []); write("singles", []) }
+ }
+ 
+ // ---------- order streak and rewards: paid orders within 30 days of each other ----------
+@@ -120,6 +120,8 @@ export const getVerify = (): Verify => read<Verify>("verify", { code: "", status
+ export const startVerify = (number: string) => { const v = getVerify(); write("verify", { code: v.code || "PS-" + Math.random().toString(36).slice(2, 7).toUpperCase(), status: "sent", number: digits(number) }) }
+ export const adminVerify = () => { const v = getVerify(); if (v.status === "sent") write("verify", { ...v, status: "verified" }) }
+ export const isVerified = () => { const v = getVerify(); return v.status === "verified" && v.number === digits(savedNumber()) }
++export const savedName = () => read<string>("name", "")
++export const saveName = (n: string) => write("name", n)
+ export const consent = () => read<boolean>("consent", false)
+ export const setConsent = (v: boolean) => write("consent", v)
+ 
+diff --git a/src/lib/taste.ts b/src/lib/taste.ts
+index 92f9713..c96b720 100644
+--- a/src/lib/taste.ts
++++ b/src/lib/taste.ts
+@@ -3,18 +3,21 @@ import { liveStickers } from "./catalog"
+ import type { Sticker } from "../data/stickers"
+ // Taste: what the buyer told us (ranking, watched) and what they reacted to (like, see less, wishlist, not sure).
+ // Every reaction changes the weights, and the weights choose the next sticker shown, so the feed adapts while you feed it.
+-export type Taste = { rank: string[]; watched: string[]; likes: string[]; less: string[]; wish: string[]; neutral: string[]; done: boolean }
+-const EMPTY: Taste = { rank: [], watched: [], likes: [], less: [], wish: [], neutral: [], done: false }
++export type Taste = { rank: string[]; watched: string[]; likes: string[]; less: string[]; wish: string[]; neutral: string[]; topics: string[]; done: boolean }
++const EMPTY: Taste = { rank: [], watched: [], likes: [], less: [], wish: [], neutral: [], topics: [], done: false }
+ export const getTaste = (): Taste => ({ ...EMPTY, ...read<Partial<Taste>>("taste", {}) })
+ export const saveTaste = (t: Taste) => write("taste", t)
++// Anime stickers are learned by title, everything else by topic.
++export const keyOf = (s: Sticker) => (s.topic === "Anime" ? s.anime : s.topic)
+ export const weights = (t: Taste): Record<string, number> => {
+   const w: Record<string, number> = {}, add = (a: string, n: number) => { if (a !== "Other" && a !== "Quotes") w[a] = (w[a] ?? 0) + n }
++  t.topics.forEach((a) => add(a, 2))
+   t.rank.slice(0, 10).forEach((a, i) => add(a, 3 - i * 0.25))
+   t.watched.forEach((a) => add(a, 0.6))
+-  for (const s of liveStickers()) { if (t.likes.includes(s.id)) add(s.anime, 1); if (t.wish.includes(s.id)) add(s.anime, 1.5); if (t.less.includes(s.id)) add(s.anime, -1.25) }
++  for (const s of liveStickers()) { const k = keyOf(s); if (t.likes.includes(s.id)) add(k, 1); if (t.wish.includes(s.id)) add(k, 1.5); if (t.less.includes(s.id)) add(k, -1.25) }
+   return w
+ }
+-export const score = (w: Record<string, number>, s: Sticker) => w[s.anime] ?? 0
++export const score = (w: Record<string, number>, s: Sticker) => (w[s.anime] ?? 0) + (w[s.topic] ?? 0)
+ export const topAnime = (t: Taste, n = 3) => Object.entries(weights(t)).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, n)
+ // 25% of picks ignore the weights, so a neutral buyer still sees variety and the feed cannot lock in.
+ export function nextCard(t: Taste, seen: string[]): Sticker | null {
+@@ -27,4 +30,4 @@ export function nextCard(t: Taste, seen: string[]): Sticker | null {
+   for (let i = 0; i < pool.length; i++) { r -= ws[i]; if (r <= 0) return pool[i] }
+   return pool[pool.length - 1]
+ }
+-export const favTop3 = (t: Taste) => t.rank.slice(0, 3)
++export const favTop3 = (t: Taste) => [...t.rank, ...t.topics.filter((x) => x !== "Anime" || !t.rank.length)].slice(0, 3)
+diff --git a/src/pages/Account.tsx b/src/pages/Account.tsx
+index 8fb33ba..7a26ae8 100644
+--- a/src/pages/Account.tsx
++++ b/src/pages/Account.tsx
+@@ -1,30 +1,50 @@
++import { useState, type ReactNode } from "react"
+ import { Btn, Page } from "../app/ui"
+-import { claimKey, claimReward, claims, consent, digits, getRewards, getVerify, isVerified, orderStreak, REWARD_STEPS, savedNumber, setConsent, startVerify, streakInfo, useTick, getOrders } from "../lib/server"
+-import { dateOf } from "../lib/store"
++import { Rewards, Week } from "../components/Streak"
++import { toggleTheme, isDark } from "../app/Shell"
++import { consent, digits, getRewards, getVerify, getOrders, isVerified, monthCandidates, savedName, saveName, savedNumber, saveNumber, setConsent, startVerify, streakInfo, useTick, WINNER_MIN } from "../lib/server"
++import { getTaste, saveTaste } from "../lib/taste"
++import { findSticker } from "../lib/catalog"
+ import { mk } from "../data/sizes"
++import { STATUS_STYLE } from "./Orders"
++const TABS = ["Overview", "Orders", "Wishlist", "Settings"] as const
++const field = "mt-1 block h-11 w-full border border-border bg-card px-3"
++const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="border border-border p-4"><h2 className="t-section">{title}</h2><div className="mt-3">{children}</div></section>
+ export default function Account() {
+-  useTick(); const v = getVerify(), ok = isVerified(), num = savedNumber(), s = streakInfo(), os = orderStreak(), rewards = getRewards().filter((r) => !r.used), orders = getOrders()
+-  const spent = orders.filter((o) => o.status === "Paid" || o.status === "Delivered").reduce((n, o) => n + o.total, 0)
+-  const need = digits(num).length >= 9
+-  return (<Page title="Account" lead="No password. Your number is your account once we check it."><div className="grid max-w-[900px] gap-10 md:grid-cols-2">
+-    <section aria-label="Your number"><h2 className="t-section">Your number</h2>
+-      <p className="mt-1 text-muted-foreground">{need ? `Saved: ${"•".repeat(Math.max(0, digits(num).length - 3))}${digits(num).slice(-3)}` : "Enter your number on the Packs or Cart page first."}</p>
+-      {need && (ok ? <p className="mt-2 font-semibold">Verified. Your streak, orders and suggestions are linked to this number.</p> :
+-        v.status === "sent" && v.number === digits(num) ? <p className="mt-2">Waiting for us to confirm your message. This can take a little while.</p> :
+-        <><p className="mt-2">Check your number so you can keep a streak and post suggestions straight away.</p>
+-          <Btn className="mt-3" onClick={() => { startVerify(num); const c = getVerify().code; window.open("https://wa.me/?text=" + encodeURIComponent(`Verify my number: ${c}`), "_blank") }}>Verify on WhatsApp</Btn></>)}
+-      {v.status === "sent" && v.number === digits(num) && <p className="mt-2 text-[13px] text-muted-foreground">Your code: <b className="mono">{v.code}</b>. Send it to us on WhatsApp if you have not yet.</p>}
+-      <label className="mt-6 flex gap-2"><input type="checkbox" checked={consent()} onChange={(e) => setConsent(e.target.checked)} />If I win Customer of the Month, my first name may appear on the Winners page.</label>
+-      <p className="mt-6 text-[13px] text-muted-foreground">We store your number, name, orders and choices to run your orders. Delete everything on request:{" "}
+-        <button className="underline" onClick={() => { if (confirm("Delete everything saved on this phone?")) { Object.keys(localStorage).filter((k) => k.startsWith("ps.")).forEach((k) => localStorage.removeItem(k)); location.hash = "/"; location.reload() } }}>clear this phone</button>.</p></section>
+-    <section aria-label="Streaks"><h2 className="t-section">Day streak</h2>
+-      <p className="mt-1"><b className="display !text-[44px]">{s.n}</b> {s.n === 1 ? "day" : "days"} in a row with a spin. Best: {s.best}.</p>
+-      <p className="mt-1 text-[13px] text-muted-foreground">{s.today ? "You spun today." : s.n > 0 ? "Spin today to keep it going." : "Spin a pack to start one."}</p>
+-      <h2 className="t-section mt-8">Order streak</h2><p className="mt-1 text-muted-foreground">Paid orders no more than 30 days apart. You have {os.n}.{os.n > 0 ? ` Your streak started ${dateOf(Math.floor(os.start / 86400000))}.` : ""}</p>
+-      <ul className="mt-3 space-y-2">{REWARD_STEPS.map((r) => { const got = claims().includes(claimKey(r.at, os.start)), can = os.n >= r.at && !got
+-        return <li key={r.at} className={`flex items-center gap-3 border p-3 ${os.n >= r.at ? "border-[var(--flame)]" : "border-border text-muted-foreground"}`}><b className="mono w-14">{r.at} orders</b><span className="flex-1">{r.label}</span>
+-          {got ? <span className="font-semibold">Claimed</span> : <Btn variant={can ? "flame" : "secondary"} disabled={!can} className="!h-11" onClick={() => claimReward(r.at)}>{can ? "Claim" : `${r.at - os.n} to go`}</Btn>}</li> })}</ul>
+-      {rewards.length > 0 && <p className="mt-3 font-semibold">Waiting in your next order: {rewards.map((r) => r.text).join(", ")}.</p>}
+-      <p className="mt-6 text-muted-foreground">Paid so far: {mk(spent)} across {orders.filter((o) => o.status === "Paid" || o.status === "Delivered").length} orders. <a href="#/orders" className="font-semibold text-accent underline">All orders</a></p></section>
+-  </div></Page>)
++  useTick(); const [tab, setTab] = useState<(typeof TABS)[number]>("Overview")
++  const v = getVerify(), ok = isVerified(), num = savedNumber(), name = savedName(), s = streakInfo(), orders = getOrders(), taste = getTaste(), rewards = getRewards().filter((r) => !r.used)
++  const paid = orders.filter((o) => o.status === "Paid" || o.status === "Delivered"), now = new Date()
++  const month = paid.filter((o) => { const d = new Date(o.paidAt ?? o.date); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear() }).reduce((n, o) => n + o.total, 0)
++  const hasNum = digits(num).length >= 9, waiting = v.status === "sent" && v.number === digits(num), ranked = monthCandidates().some((c) => c.number === digits(num))
++  const stats: [string, ReactNode][] = [["Orders", orders.length], ["Paid so far", mk(paid.reduce((n, o) => n + o.total, 0))], ["Day streak", s.n], ["Wishlist", taste.wish.length]]
++  return (<Page title="Profile" lead="Your streaks, rewards, orders, wishlist and details in one place. No password: your WhatsApp number is your account.">
++    <header className="flex flex-wrap items-center gap-4 border border-border p-4">
++      <span aria-hidden="true" className="round display grid size-16 place-items-center bg-[var(--flame)] !text-[26px] text-[var(--deep)]">{(name.trim()[0] ?? "?").toUpperCase()}</span>
++      <div className="mr-auto"><p className="t-section">{name || "Add your name"}</p><p className="text-muted-foreground">{hasNum ? `Number ending ${digits(num).slice(-3)}` : "No number yet"} · {ok ? "Verified" : waiting ? "Waiting for confirmation" : "Not verified"}</p>
++        {taste.topics.length > 0 && <p className="mt-1 text-[12px]">Into {taste.topics.join(", ")}</p>}</div>
++      {!ok && <Btn variant="flame" onClick={() => setTab("Settings")}>{hasNum ? "Verify number" : "Set up profile"}</Btn>}
++    </header>
++    <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">{stats.map(([k, x]) => <div key={k} className="border border-border p-4"><dt className="eyebrow">{k}</dt><dd className="mt-1 text-[24px] font-semibold">{x}</dd></div>)}</dl>
++    <div role="tablist" className="mt-6 flex gap-2 overflow-x-auto">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}</div>
++    <div className="mt-4">
++      {tab === "Overview" && <div className="grid gap-4 md:grid-cols-2">
++        <Card title="Order streak and rewards"><Rewards />{rewards.length > 0 && <p className="mt-3 font-semibold">In your next order: {rewards.map((r) => r.text).join(", ")}.</p>}</Card>
++        <div className="space-y-4"><Card title="Day streak"><Week /><p className="mt-2 text-muted-foreground">{s.n} now, best {s.best}. Spin a pack each day to keep it.</p></Card>
++          <Card title="Customer of the Month"><p>{mk(month)} paid this month.</p><div className="mt-2 h-2 bg-muted"><div className="h-2 bg-[var(--flame)]" style={{ width: `${Math.min(100, (month / WINNER_MIN) * 100)}%` }} /></div>
++            <p className="mt-2 text-muted-foreground">{ranked ? "You are in the top two right now." : month > WINNER_MIN ? "You qualify. The top two totals win." : `Go above ${mk(WINNER_MIN)} to qualify.`}</p></Card></div></div>}
++      {tab === "Orders" && (!orders.length ? <p>No orders yet. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> :
++        <ul className="space-y-3">{orders.map((o) => <li key={o.id}><a href={`#/order/${o.id}`} className="lift flex flex-wrap items-center gap-3 border border-border p-4"><b className="mono mr-auto">{o.id}</b><span>{mk(o.total)}</span><span className={`px-3 py-1 text-[12px] font-semibold ${STATUS_STYLE[o.status]}`}>{o.status}</span></a></li>)}</ul>)}
++      {tab === "Wishlist" && (!taste.wish.length ? <p>Nothing saved yet. Tap a sticker in the <a href="#/shop" className="font-semibold text-accent underline">Shop</a> and add it to your wishlist.</p> :
++        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">{taste.wish.map((id) => { const st = findSticker(id); return st && <li key={id}><div className={`r-${st.tier} pcard !h-auto aspect-[3/4]`}><img src={st.src} alt={st.name} /></div><button className="mt-1 h-11 underline" onClick={() => saveTaste({ ...taste, wish: taste.wish.filter((x) => x !== id) })}>Remove</button></li> })}</ul>)}
++      {tab === "Settings" && <div className="grid gap-4 md:grid-cols-2">
++        <Card title="Your details"><label className="block">Name<input value={name} onChange={(e) => saveName(e.target.value)} className={field} /></label>
++          <label className="mt-3 block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => saveNumber(e.target.value)} className={field} /></label>
++          {ok ? <p className="mt-3 font-semibold">Verified. Your suggestions post straight away.</p> : waiting ? <p className="mt-3">Send code <b className="mono">{v.code}</b> to us on WhatsApp. We then confirm your number.</p> :
++            <Btn className="mt-3" disabled={!hasNum} onClick={() => { startVerify(num); window.open("https://wa.me/?text=" + encodeURIComponent(`Verify my number: ${getVerify().code}`), "_blank") }}>Verify on WhatsApp</Btn>}</Card>
++        <Card title="Preferences"><Btn variant="secondary" onClick={toggleTheme}>Switch to {isDark() ? "light" : "dark"} theme</Btn>
++          <p className="mt-3"><a href="#/interests" className="font-semibold text-accent underline">Change what you are into</a></p>
++          <label className="mt-3 flex gap-2"><input type="checkbox" checked={consent()} onChange={(e) => setConsent(e.target.checked)} />If I win, my first name may appear on the Winners page.</label></Card>
++        <Card title="Your data"><p className="text-muted-foreground">We keep your name, number, orders and choices to run your orders.</p>
++          <Btn variant="secondary" className="mt-3" onClick={() => { if (confirm("Delete everything saved on this phone?")) { Object.keys(localStorage).filter((k) => k.startsWith("ps.")).forEach((k) => localStorage.removeItem(k)); location.hash = "/"; location.reload() } }}>Delete everything on this phone</Btn></Card></div>}
++    </div></Page>)
+ }
+diff --git a/src/pages/Admin.tsx b/src/pages/Admin.tsx
+index d55bfd7..b982dc1 100644
+--- a/src/pages/Admin.tsx
++++ b/src/pages/Admin.tsx
+@@ -5,7 +5,7 @@ import { allAnime, addAnimeExtra, addExtra, allStickers, setTag } from "../lib/c
+ import { adminVerify, getAnimeRequests, getIdeas, getOrders, getVerify, getWinners, liftPauses, markRequestAdded, monthCandidates, monthName, patchCustom, patchIdea, patchOrder, publishWinner, removeWinner, setStatus, WINNER_CAP, useTick, type Status } from "../lib/server"
+ import { shrink } from "../lib/img"
+ import { cx, fmtDate } from "../lib/cx"
+-import type { Tier } from "../data/stickers"
++import { TOPICS, type Tier } from "../data/stickers"
+ // DEMO GATE: this passcode sits in the page code, so it is not security. The backend replaces it with a real login.
+ const PASS = "admin"
+ const TABS = ["Orders", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
+@@ -30,13 +30,15 @@ function Orders() {
+       {o.custom.preview && <img src={o.custom.preview} alt="Preview" className="mt-2 max-h-40 border border-border" />}</div>}</li>)}</ul>)
+ }
+ function Stickers() {
+-  const list = allStickers(), names = [...allAnime().map((a) => a.name), "Quotes", "Other"], [anime, setAnime] = useState("Other"), [tier, setTier] = useState<Tier>("common"), [msg, setMsg] = useState("")
+-  const add = async (f?: File) => { if (!f) return; try { const src = await shrink(f), id = "x" + Date.now().toString(36); addExtra({ id, src, tier, anime, name: `${anime} ${f.name.replace(/\.\w+$/, "").slice(0, 20)}` }); setMsg("Added.") } catch (x) { setMsg((x as Error).message) } }
+-  return (<div><div className="flex flex-wrap items-end gap-3 border border-border p-3"><label><span className="eyebrow block">Anime</span><select value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}>{names.map((n) => <option key={n}>{n}</option>)}</select></label>
++  const list = allStickers(), names = [...allAnime().map((a) => a.name), "Quotes", "Other"], [anime, setAnime] = useState("Other"), [tier, setTier] = useState<Tier>("common"), [msg, setMsg] = useState(""), [topic, setTopic] = useState("Anime")
++  const add = async (f?: File) => { if (!f) return; try { const src = await shrink(f), id = "x" + Date.now().toString(36); addExtra({ id, src, tier, anime, topic, name: `${topic === "Anime" ? anime : topic} ${f.name.replace(/\.\w+$/, "").slice(0, 20)}` }); setMsg("Added.") } catch (x) { setMsg((x as Error).message) } }
++  return (<div><div className="flex flex-wrap items-end gap-3 border border-border p-3"><label><span className="eyebrow block">Topic</span><select value={topic} onChange={(e) => setTopic(e.target.value)} className={sel}>{TOPICS.map((n) => <option key={n}>{n}</option>)}</select></label>
++    <label><span className="eyebrow block">Anime</span><select value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}>{names.map((n) => <option key={n}>{n}</option>)}</select></label>
+     <label><span className="eyebrow block">Tier</span><select value={tier} onChange={(e) => setTier(e.target.value as Tier)} className={sel}>{["common", "rare", "epic"].map((t) => <option key={t}>{t}</option>)}</select></label>
+     <label><span className="eyebrow block">Picture</span><input type="file" accept="image/*" onChange={(e) => add(e.target.files?.[0])} /></label>{msg && <span role="status">{msg}</span>}</div>
+     <p className="mt-3 text-muted-foreground">Legendary is always a custom sticker, so it is not a tier you can tag.</p>
+     <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">{list.map((s) => <li key={s.id} className={cx("border border-border p-2", s.off && "opacity-50")}><div className={`r-${s.tier} pcard !h-auto aspect-[3/4]`}><img src={s.src} alt={s.name} loading="lazy" /></div>
++      <select aria-label={`Topic for ${s.name}`} value={s.topic} onChange={(e) => setTag(s.id, { topic: e.target.value })} className={`${sel} mt-2 w-full`}>{TOPICS.map((n) => <option key={n}>{n}</option>)}</select>
+       <select aria-label={`Anime for ${s.name}`} value={s.anime} onChange={(e) => setTag(s.id, { anime: e.target.value })} className={`${sel} mt-2 w-full`}>{[...new Set([...names, s.anime])].map((n) => <option key={n}>{n}</option>)}</select>
+       <select aria-label={`Tier for ${s.name}`} value={s.tier} onChange={(e) => setTag(s.id, { tier: e.target.value as Tier })} className={`${sel} mt-1 w-full`}>{["common", "rare", "epic"].map((t) => <option key={t}>{t}</option>)}</select>
+       <label className="mt-1 flex items-center gap-2"><input type="checkbox" checked={!s.off} onChange={(e) => setTag(s.id, { off: !e.target.checked })} />Available</label></li>)}</ul></div>)
+diff --git a/src/pages/Board.tsx b/src/pages/Board.tsx
+index 4f33337..490aacc 100644
+--- a/src/pages/Board.tsx
++++ b/src/pages/Board.tsx
+@@ -3,7 +3,7 @@ import { findSticker } from "../lib/catalog"
+ import { likeShare, getShares, useTick } from "../lib/server"
+ export default function Board() {
+   useTick(); const all = getShares()
+-  return (<Page title="Pulls board" lead="Real packs that buyers chose to share.">{!all.length ? <p>Nothing shared yet. <a href="#/packs" className="font-semibold text-accent underline">Open a pack</a></p> :
++  return (<Page title="Pulls board" lead="Packs that buyers opened and chose to show off. Like your favourites, or share yours from the Packs page.">{!all.length ? <p>Nothing shared yet. <a href="#/packs" className="font-semibold text-accent underline">Open a pack</a></p> :
+     <ul className="grid gap-4 md:grid-cols-2">{all.map((p) => <li key={p.id} className="border border-border p-4">
+       <div className="flex flex-wrap gap-2">{p.ids.map((id) => { const s = findSticker(id); return s ? <div key={id} className={`r-${s.tier} pcard !h-20 !w-14`}><img src={s.src} alt={s.name} /></div> : <span key={id} className="grid h-20 w-14 place-items-center bg-[var(--flame)] text-[10px] font-semibold text-[var(--deep)]">Custom</span> })}</div>
+       <button aria-pressed={p.liked} onClick={() => likeShare(p.id)} className="mt-3 h-11 font-semibold">{p.liked ? "♥ Liked" : "♡ Like"}</button></li>)}</ul>}</Page>)
+diff --git a/src/pages/Cart.tsx b/src/pages/Cart.tsx
+index ce97207..544ac30 100644
+--- a/src/pages/Cart.tsx
++++ b/src/pages/Cart.tsx
+@@ -3,12 +3,12 @@ import { Btn, Page } from "../app/ui"
+ import { mk, sizeOf } from "../data/sizes"
+ import { PACK_PRICE } from "../data/stickers"
+ import { findSticker } from "../lib/catalog"
+-import { addSingle, digits, getCart, getRewards, getSingles, MIN_DELIVERY, newOrderId, PLACES, removeFromCart, saveNumber, savedNumber, saveOrder, useTick } from "../lib/server"
++import { addSingle, digits, getCart, getRewards, getSingles, MIN_DELIVERY, newOrderId, PLACES, removeFromCart, saveNumber, savedNumber, saveOrder, savedName, saveName, useTick } from "../lib/server"
+ const field = "mt-1 block h-11 w-full border-0 border-b border-foreground/40 bg-transparent"
+ export default function Cart() {
+   useTick(); const packs = getCart(), singles = getSingles().filter((x) => sizeOf(x.size)), rewards = getRewards().filter((r) => !r.used)
+   const total = singles.reduce((n, x) => n + x.qty * sizeOf(x.size)!.price, 0) + packs.reduce((n, p) => n + PACK_PRICE[p.size], 0)
+-  const [name, setName] = useState(""), [num, setNum] = useState(savedNumber()), [agree, setAgree] = useState(false), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState("")
++  const [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [agree, setAgree] = useState(false), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState("")
+   const pl = PLACES.find((p) => p.id === place)!, short = pl.cts && total < MIN_DELIVERY
+   const empty = !packs.length && !singles.length, hasCustom = packs.some((p) => p.ids.some((id) => !findSticker(id)))
+   const ok = !empty && agree && name.trim().length > 1 && digits(num).length >= 9 && !short && (!pl.cts || branch.trim().length > 1)
+@@ -16,10 +16,10 @@ export default function Cart() {
+     const id = newOrderId()
+     const lines = [...singles.map((x) => `${x.qty} x ${findSticker(x.id)?.name ?? x.id}, ${x.size}`), ...packs.map((p) => `Pack of ${p.size}: ${p.ids.map((i) => findSticker(i)?.name ?? "Custom sticker (Legendary)").join(", ")}`), ...rewards.map((r) => r.text + " (reward)")]
+     window.open("https://wa.me/?text=" + encodeURIComponent(`Order ${id}\n${lines.join("\n")}\nTotal: ${mk(total)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", nearest CTS branch: " + branch : ""}`), "_blank")
+-    saveNumber(num); saveOrder({ id, lines, total, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: hasCustom ? { size: "4 x 6", text: "", approval: "waiting" } : undefined })
++    saveNumber(num); saveName(name.trim()); saveOrder({ id, lines, total, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: hasCustom ? { size: "4 x 6", text: "", approval: "waiting" } : undefined })
+     location.hash = "/order/" + id
+   }
+-  return (<Page title="Cart">{empty ? <p>Your cart is empty. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> : <div className="grid gap-8 md:grid-cols-[1fr_340px]">
++  return (<Page title="Cart" lead="Check your stickers, say where they go, then send the order to us on WhatsApp. You pay after that.">{empty ? <p>Your cart is empty. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> : <div className="grid gap-8 md:grid-cols-[1fr_340px]">
+     <ul className="space-y-3">
+       {singles.map((x) => <li key={x.id + x.size} className="flex items-center gap-3 border border-border p-3"><img src={findSticker(x.id)?.src} alt="" className="h-16 w-12 object-contain" /><span className="flex-1"><b>{findSticker(x.id)?.name}</b><br />{x.size} cm, {mk(sizeOf(x.size)!.price)}</span>
+         <Btn variant="secondary" aria-label="One fewer" onClick={() => addSingle(x.id, x.size, -1)}>−</Btn><b>{x.qty}</b><Btn variant="secondary" aria-label="One more" onClick={() => addSingle(x.id, x.size)}>+</Btn></li>)}
+diff --git a/src/pages/Custom.tsx b/src/pages/Custom.tsx
+index a2131e4..bdac81f 100644
+--- a/src/pages/Custom.tsx
++++ b/src/pages/Custom.tsx
+@@ -2,18 +2,18 @@ import { useState } from "react"
+ import { Page } from "../app/ui"
+ import { VoiceNote } from "../components/VoiceNote"
+ import { mk, SIZES } from "../data/sizes"
+-import { digits, newOrderId, saveNumber, savedNumber, saveOrder } from "../lib/server"
++import { digits, MIN_DELIVERY, newOrderId, PLACES, savedName, saveName, saveNumber, savedNumber, saveOrder } from "../lib/server"
+ const field = "block w-full border border-border bg-card p-3"
+ export default function Custom() {
+-  const [size, setSize] = useState("4 x 6"), [text, setText] = useState(""), [pic, setPic] = useState(""), [voice, setVoice] = useState(false), [name, setName] = useState(""), [num, setNum] = useState(savedNumber())
+-  const z = SIZES.find((x) => x.label === size)!, ok = name.trim().length > 1 && digits(num).length >= 9 && (!!pic || voice || text.trim().length > 4)
++  const [size, setSize] = useState("4 x 6"), [text, setText] = useState(""), [pic, setPic] = useState(""), [voice, setVoice] = useState(false), [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState("")
++  const z = SIZES.find((x) => x.label === size)!, pl = PLACES.find((p) => p.id === place)!, short = pl.cts && z.custom! < MIN_DELIVERY, ok = !short && (!pl.cts || branch.trim().length > 1) && name.trim().length > 1 && digits(num).length >= 9 && (!!pic || voice || text.trim().length > 4)
+   const send = () => {
+     const id = newOrderId(), line = `Custom sticker, ${size} cm`
+-    window.open("https://wa.me/?text=" + encodeURIComponent(`Order ${id}\n${line}. ${text}\n${pic ? "Picture attached below.\n" : ""}${voice ? "Voice note attached below.\n" : ""}Total: ${mk(z.custom!)}\nName: ${name}\nNumber: ${num}`), "_blank")
+-    saveNumber(num); saveOrder({ id, lines: [line + (text ? `: ${text}` : "")], total: z.custom!, name: name.trim(), number: num, place: "Hand over at MUBAS", custom: { size, text, approval: "waiting" } }, true)
++    window.open("https://wa.me/?text=" + encodeURIComponent(`Order ${id}\n${line}. ${text}\n${pic ? "Picture attached below.\n" : ""}${voice ? "Voice note attached below.\n" : ""}Total: ${mk(z.custom!)}\nName: ${name}\nNumber: ${num}\nDelivery: ${pl.label}${pl.cts ? ", " + branch : ""}`), "_blank")
++    saveNumber(num); saveName(name.trim()); saveOrder({ id, lines: [line + (text ? `: ${text}` : "")], total: z.custom!, name: name.trim(), number: num, place: pl.label, branch: pl.cts ? branch.trim() : undefined, custom: { size, text, approval: "waiting" } }, true)
+     location.hash = "/order/" + id
+   }
+-  return (<Page title="Custom sticker" lead="Tell us what you want. We send a preview first. We print after you approve it and pay."><div className="max-w-[520px] space-y-4">
++  return (<Page title="Custom sticker" lead="Your own picture or idea, printed as a sticker. Nothing is printed until you have seen it and said yes." steps={["Send a picture, a description or a voice note.", "We show a preview on your order page.", "Approve it, pay, and we print it."]}><div className="max-w-[520px] space-y-4">
+     <label className="block"><span className="eyebrow">Size</span><select value={size} onChange={(e) => setSize(e.target.value)} className={`${field} mt-1`}>{SIZES.filter((x) => x.custom).map((x) => <option key={x.label} value={x.label}>{x.label} cm, {mk(x.custom!)}</option>)}</select></label>
+     <label className="block"><span className="eyebrow">Picture</span><input type="file" accept="image/*" className="mt-1 block" onChange={(e) => { const f = e.target.files?.[0]; setPic(f ? URL.createObjectURL(f) : "") }} /></label>
+     {pic && <img src={pic} alt="Your picture" className="max-h-64 border border-border" />}
+@@ -21,6 +21,9 @@ export default function Custom() {
+     <div><span className="eyebrow">Or say it</span><div className="mt-1"><VoiceNote onChange={setVoice} /></div></div>
+     <label className="block"><span className="eyebrow">Your name</span><input value={name} onChange={(e) => setName(e.target.value)} className={`${field} mt-1 !p-0 h-11 px-3`} /></label>
+     <label className="block"><span className="eyebrow">WhatsApp number</span><input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value)} className={`${field} mt-1 !p-0 h-11 px-3`} /></label>
++    <label className="block"><span className="eyebrow">Delivery</span><select value={place} onChange={(e) => setPlace(e.target.value)} className={`${field} mt-1`}>{PLACES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
++    {pl.cts && <label className="block"><span className="eyebrow">Nearest CTS branch</span><input value={branch} onChange={(e) => setBranch(e.target.value)} className={`${field} mt-1`} /></label>}
++    {short && <p role="alert" className="text-destructive">CTS delivery starts at {mk(MIN_DELIVERY)}. Choose a hand over or a bigger size.</p>}
+     <p className="t-section">{mk(z.custom!)}</p>
+     <button disabled={!ok} onClick={send} className="inline-flex h-11 items-center bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-40">Send on WhatsApp</button>
+     <p className="text-[12px] text-muted-foreground">WhatsApp opens with your order. Attach your picture and voice note in the chat; they cannot travel inside the link.</p></div></Page>)
+diff --git a/src/pages/Faq.tsx b/src/pages/Faq.tsx
+index bc8d99e..51eff3f 100644
+--- a/src/pages/Faq.tsx
++++ b/src/pages/Faq.tsx
+@@ -3,19 +3,20 @@ import { TIERS } from "../data/stickers"
+ import { MAX_SPINS, MIN_DELIVERY, PITY_AT, WINNER_CAP, WINNER_MIN } from "../lib/server"
+ import { mk } from "../data/sizes"
+ const QA = [
+-  ["How many spins do I get?", `${MAX_SPINS} for each pack size, then a 2-day rest. If you spin again, you keep the new result. If you have 3 spin days in a row and no order, spinning pauses for a week.`],
++  ["How many spins do I get?", `${MAX_SPINS} for each pack size, then a 2-day rest. If you spin again, you keep the new result. If you have 3 spin days without an order, spinning pauses for a week.`],
+   ["What are my chances?", `Per card: ${TIERS.map((t) => `${t.label} ${Math.round(t.chance * 100)}%`).join(", ")}. The Packs page shows each size and list price.`],
+   ["Is there a limit per pack?", "At most 2 Rare, 2 Epic and 1 Legendary. Any extra becomes a Common, so real chances are a little lower than listed."],
+   ["Is a Legendary guaranteed?", `After ${PITY_AT} packs added to your cart without one, the next pack has one.`],
+   ["Is a pack worth what I pay?", "At list price, every pack is worth at least what you pay. Rarer cards push it higher."],
+-  ["What is My favourites?", "A pack weighted 50, 30 and 20 percent towards your top 3 anime. Rank them in My anime."],
++  ["What is My favourites?", "A pack weighted 50, 30 and 20 percent towards your top 3 picks (anime titles first, then topics). Set them in My interests."],
+   ["What is a Legendary?", "A custom sticker, up to 4 x 6 cm, included in the pack price. Send your picture on the order page after you order."],
+   ["How do I pay?", "Send your order, then pay using the options sent on WhatsApp. Unpaid orders cancel after 1 week."],
+   ["How does delivery work?", `Hand over at MUBAS or KUHES, or send by CTS only. Delivery outside MUBAS and KUHES starts at ${mk(MIN_DELIVERY)}. We agree the fee on WhatsApp.`],
+   ["What do streaks give?", "Paid orders within 30 days of each other: 2 orders gives 1 extra spin, 3 gives 1 free random sticker, 5 gives 1 free custom sticker."],
+   ["Can I win a prize?", `Each month the top two customers (above ${mk(WINNER_MIN)} paid) win a prize worth up to ${mk(WINNER_CAP)} at list price: stock stickers or a custom sticker.`],
++  ["Is it only anime?", "No. There are stickers for memes, coding, engineering, finance, accounting, business, health and anime. Missing your thing? Post it in Suggestions."],
+   ["Is this the final shop?", "This is a demo. Results are saved on your phone only."],
+ ]
+ export default function Faq() {
+-  return (<Page title="FAQ"><div className="max-w-[720px] border-t border-border">{QA.map(([q, a]) => <details key={q} className="border-b border-border py-4"><summary className="t-card cursor-pointer">{q}</summary><p className="mt-2 text-muted-foreground">{a}</p></details>)}</div></Page>)
++  return (<Page title="FAQ" lead="Straight answers about spins, chances, paying, delivery, streaks and prizes."><div className="max-w-[720px] border-t border-border">{QA.map(([q, a]) => <details key={q} className="border-b border-border py-4"><summary className="t-card cursor-pointer">{q}</summary><p className="mt-2 text-muted-foreground">{a}</p></details>)}</div></Page>)
+ }
+diff --git a/src/pages/Home.tsx b/src/pages/Home.tsx
+index 995a94a..1faa103 100644
+--- a/src/pages/Home.tsx
++++ b/src/pages/Home.tsx
+@@ -1,8 +1,10 @@
+ import { liveStickers } from "../lib/catalog"
+ import { Link } from "../app/ui"
+-import { Band } from "../components/Band"
++import { Icon } from "../ui/icons"
++import { getTaste, score, weights } from "../lib/taste"
++import { TOPICS } from "../data/stickers"
+ import { CutoutCard, HeroSlides } from "../components/blocks"
+-import { getOrders, streak, useTick } from "../lib/server"
++import { getOrders, useTick } from "../lib/server"
+ const order = { legendary: 0, epic: 1, rare: 2, common: 3 }
+ const CARDS = [
+   { src: "/hero/law.webp", pin: "Start", label: "01", title: "Open a pack", description: "Five or ten surprise stickers.", cta: "Open now", href: "#/packs" },
+@@ -10,17 +12,18 @@ const CARDS = [
+   { src: "/hero/ace.webp", pin: "Guide", label: "03", title: "How it works", description: "Spins, chances and ordering.", cta: "Read the FAQ", href: "#/faq" },
+ ]
+ export default function Home() {
+-  useTick(); const s = streak(), FEATURED = [...liveStickers()].sort((a, b) => order[a.tier] - order[b.tier]).slice(0, 8), reviews = getOrders().filter((o) => o.review && !o.review.hidden).slice(0, 3)
++  useTick(); const mine = getTaste().topics, topics = [...mine, ...TOPICS.filter((t) => !mine.includes(t))], FEATURED = [...liveStickers()].sort((a, b) => score(weights(getTaste()), b) - score(weights(getTaste()), a) || order[a.tier] - order[b.tier]).slice(0, 8), reviews = getOrders().filter((o) => o.review && !o.review.hidden).slice(0, 3)
+   return (<main id="main" className="home-depth">
+-    <Band kind="grid" tone="sky" cover={92} side="left" className="mt-6 pb-10 pt-8"><div className="wrap">
++    <div className="mt-6 pb-4"><div className="wrap">
+       <HeroSlides>
+-        <h1 className="display max-w-[9ch]" tabIndex={-1}>Open a pack.</h1>
+-        <p className="mt-4 max-w-[36ch] text-[17px]">Anime stickers, with a surprise in every pack.</p>
+-        <div className="mt-6 flex flex-wrap items-center gap-3"><Link href="#/packs" variant="flame">Open a pack</Link>
+-          {s > 0 && <span className="rounded-ctl border border-[var(--flame)] px-3 py-2 text-[13px] font-semibold text-[var(--flame)]">{s}-day streak</span>}</div>
++        <h1 className="display max-w-[9ch]" tabIndex={-1}>Stick what you love.</h1>
++        <p className="mt-4 max-w-[36ch] text-[17px]">Anime, memes, code, money, health and more. Buy the one you want, open a surprise pack, or have your own made.</p>
++        <div className="mt-6 flex flex-wrap items-center gap-3"><Link href="#/packs" variant="flame">Open a pack</Link><Link href="#/shop" variant="flame">Browse the shop</Link></div>
+       </HeroSlides>
+       <ul className="relative z-10 mx-4 -mt-6 grid gap-6 md:grid-cols-3">{CARDS.map((c) => <li key={c.title} className="flex"><CutoutCard {...c} /></li>)}</ul>
+-    </div></Band>
++    </div></div>
++    <section className="wrap mt-10" aria-label="Browse by interest"><h2 className="t-section">What are you into?</h2><p className="mt-1 text-muted-foreground">Not only anime. Jump to your thing.</p>
++      <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{topics.map((t) => <li key={t}><a href={`#/shop?topic=${t}`} className="lift flex h-20 items-center justify-between border border-border px-4 font-semibold">{t}<Icon name="arrowRight" /></a></li>)}</ul></section>
+     <section className="mt-12" aria-label="Featured stickers"><h2 className="t-section wrap">Featured stickers</h2>
+       <ul className="car car-track mt-6">{FEATURED.map((s) => <li key={s.id} className={`car-card r-${s.tier} !w-[200px] !flex-[0_0_200px]`}><div className="pcard"><img src={s.src} alt={s.name} loading="lazy" /><span className="badge">{s.tier}</span></div></li>)}</ul></section>
+     {reviews.length > 0 && <section className="wrap mt-12" aria-label="Reviews"><h2 className="t-section">What buyers say</h2><ul className="mt-4 grid gap-4 md:grid-cols-3">{reviews.map((o) => <li key={o.id} className="border border-border p-4"><p>{"★".repeat(o.review!.stars)}</p><p className="mt-1">{o.review!.text}</p><p className="mt-2 text-[12px] text-muted-foreground">{o.name.split(" ")[0]}</p></li>)}</ul></section>}
+diff --git a/src/pages/Ideas.tsx b/src/pages/Ideas.tsx
+index 651d02c..e238d1f 100644
+--- a/src/pages/Ideas.tsx
++++ b/src/pages/Ideas.tsx
+@@ -4,7 +4,7 @@ import { addIdea, commentIdea, getIdeas, isVerified, likeIdea, useTick } from ".
+ const field = "h-11 w-full border border-border bg-card px-3"
+ export default function Ideas() {
+   useTick(); const [text, setText] = useState("")
+-  return (<Page title="Suggestion box"><div className="max-w-[640px]">
++  return (<Page title="Suggestions" lead="Tell us which stickers, topics or features you want. Like other people's ideas; we mark them Planned or Added."><div className="max-w-[640px]">
+     {!isVerified() && <p className="mb-3 text-muted-foreground">Verified numbers post straight away. Others wait for approval. <a href="#/account" className="underline">Verify your number</a></p>}
+     <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { addIdea(text.trim()); setText("") } }}><input aria-label="Your suggestion" placeholder="Your suggestion" value={text} onChange={(e) => setText(e.target.value)} className={field} /><Btn type="submit">Post</Btn></form>
+     <ul className="mt-6 space-y-4">{getIdeas().filter((i) => i.state !== "hidden").map((i) => <li key={i.id} className="border border-border p-4"><p className="t-card">{i.text}</p>{i.state === "pending" ? <span className="text-[12px] text-muted-foreground">Waiting for approval</span> : i.mark ? <span className="bg-[var(--flame)] px-2 py-0.5 text-[12px] font-semibold text-[var(--deep)]">{i.mark}</span> : null}
+diff --git a/src/pages/Interests.tsx b/src/pages/Interests.tsx
+new file mode 100644
+index 0000000..ab6a65f
+--- /dev/null
++++ b/src/pages/Interests.tsx
+@@ -0,0 +1,26 @@
++import { Btn, Page } from "../app/ui"
++import { AnimeSearch } from "../components/AnimeSearch"
++import { getTaste, saveTaste, topAnime } from "../lib/taste"
++import { TopicPicker } from "../components/TopicPicker"
++import { useTick } from "../lib/store"
++import { Icon } from "../ui/icons"
++const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
++export default function Interests() {
++  useTick(); const t = getTaste()
++  const move = (i: number, by: number) => { const r = [...t.rank], j = i + by; if (j < 0 || j >= r.length) return; [r[i], r[j]] = [r[j], r[i]]; saveTaste({ ...t, rank: r }) }
++  return (<Page title="My interests" lead="What you are into. The shop sorts by this, and My favourites packs lean towards your top 3.">
++    <TopicPicker selected={t.topics} onToggle={(n) => saveTaste({ ...t, topics: flip(t.topics, n) })} />
++    {!t.topics.includes("Anime") ? <p className="mt-6 text-muted-foreground">Pick Anime above to rank your favourite titles.</p> : <div className="mt-8 grid gap-10 md:grid-cols-2">
++      <section aria-label="Favourites"><h2 className="t-section">Favourites, best first</h2>
++        {!t.rank.length ? <p className="mt-2 text-muted-foreground">Nothing ranked yet. Search below and tap to add.</p> :
++          <ol className="mt-3 space-y-2">{t.rank.map((a, i) => <li key={a} className="flex items-center gap-2 border border-border p-2"><b className="mono w-6 text-center">{i + 1}</b><span className="flex-1 font-semibold">{a}{i < 3 ? <span className="ml-2 text-[12px] font-normal text-muted-foreground">{["50%", "30%", "20%"][i]} of a favourites pack</span> : null}</span>
++            <Btn variant="secondary" className="!h-11 !w-11 !px-0" aria-label={`Move ${a} up`} disabled={i === 0} onClick={() => move(i, -1)}><Icon name="chevDown" className="rotate-180" /></Btn>
++            <Btn variant="secondary" className="!h-11 !w-11 !px-0" aria-label={`Move ${a} down`} disabled={i === t.rank.length - 1} onClick={() => move(i, 1)}><Icon name="chevDown" /></Btn>
++            <Btn variant="secondary" className="!h-11 !w-11 !px-0" aria-label={`Remove ${a}`} onClick={() => saveTaste({ ...t, rank: flip(t.rank, a) })}><Icon name="x" /></Btn></li>)}</ol>}
++        <h3 className="t-card mt-6">Add favourites</h3><div className="mt-2"><AnimeSearch ordered selected={t.rank} onToggle={(n) => saveTaste({ ...t, rank: flip(t.rank, n) })} /></div></section>
++      <section aria-label="Watched"><h2 className="t-section">Watched ({t.watched.length})</h2><p className="mt-1 text-muted-foreground">Tap to tick or untick.</p>
++        <div className="mt-3"><AnimeSearch selected={t.watched} onToggle={(n) => saveTaste({ ...t, watched: flip(t.watched, n) })} /></div>
++        {topAnime(t).length > 0 && <p className="mt-6 text-muted-foreground">Your shop leans towards: {topAnime(t).map(([a]) => a).join(", ")}.</p>}
++        <a href="#/welcome" className="mt-4 inline-block font-semibold text-accent underline">Redo Pick your style</a></section>
++    </div>}</Page>)
++}
+diff --git a/src/pages/Orders.tsx b/src/pages/Orders.tsx
+index 9fd7fdf..e2d8e35 100644
+--- a/src/pages/Orders.tsx
++++ b/src/pages/Orders.tsx
+@@ -4,7 +4,7 @@ import { getOrders, useTick } from "../lib/server"
+ export const STATUS_STYLE: Record<string, string> = { Sent: "bg-muted text-foreground", Paid: "bg-[var(--flame)] text-[var(--deep)]", Delivered: "bg-primary text-primary-foreground", Cancelled: "bg-destructive text-destructive-foreground" }
+ export default function Orders() {
+   useTick(); const orders = getOrders()
+-  return (<Page title="Orders" lead="Tap an order to follow it, approve a custom preview or leave a review.">{!orders.length ? <p>No orders yet. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> :
++  return (<Page title="Orders" lead="Everything you have ordered. Each moves from Sent to Paid to Delivered. Tap one to follow it, approve a preview or review it.">{!orders.length ? <p>No orders yet. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> :
+     <ul className="space-y-4">{orders.map((o) => <li key={o.id}><a href={`#/order/${o.id}`} className="lift block border border-border p-4">
+       <div className="flex flex-wrap justify-between gap-2"><b className="mono">{o.id}</b><span className={`px-3 py-1 text-[12px] font-semibold ${STATUS_STYLE[o.status]}`}>{o.status}</span></div>
+       <p className="mt-1 text-[12px] text-muted-foreground">{new Date(o.date).toLocaleDateString("en-GB")}{o.total ? `, ${mk(o.total)}` : ""}{o.custom?.approval === "ready" ? ", preview ready" : ""}</p>
+diff --git a/src/pages/Packs.tsx b/src/pages/Packs.tsx
+index 4cd49e8..ee4af30 100644
+--- a/src/pages/Packs.tsx
++++ b/src/pages/Packs.tsx
+@@ -3,9 +3,9 @@ import FlipCardJs from "../vendor/FlipCard"
+ import "../vendor/FlipCard.css"
+ import { Btn, Page } from "../app/ui"
+ import { LIST_PRICE, PACK_PRICE, PACK_SIZE, TIERS, type Sticker } from "../data/stickers"
+-import { addToCart, bonusSpins, favouritesReady, listValue, MAX_SPINS, pausedUntil, pity, PITY_AT, restUntil, saveNumber, savedNumber, sharePack, spin, spinsLeft, streak, useTick, type PackMode, digits } from "../lib/server"
++import { addToCart, bonusSpins, favouritesReady, listValue, MAX_SPINS, pausedUntil, pity, PITY_AT, restUntil, saveNumber, savedNumber, sharePack, spin, spinsLeft, useTick, type PackMode, digits } from "../lib/server"
+ import { dateOf } from "../lib/store"
+-import { getTaste } from "../lib/taste"
++import { favTop3, getTaste } from "../lib/taste"
+ import { mk } from "../data/sizes"
+ const FlipCard: any = FlipCardJs
+ export default function Packs() {
+@@ -14,7 +14,7 @@ export default function Packs() {
+   const [flip, setFlip] = useState<boolean[]>([]), [done, setDone] = useState(false), [flash, setFlash] = useState(false), [added, setAdded] = useState(false), [pityHit, setPityHit] = useState(false)
+   const timers = useRef<number[]>([]); const clear = () => { timers.current.forEach(clearTimeout); timers.current = [] }
+   useEffect(() => clear, [])
+-  const ok = digits(num).length >= 9, left = spinsLeft(size), busy = !!cards && !done, paused = pausedUntil(), rest = restUntil(size), fav = favouritesReady(), top3 = getTaste().rank.slice(0, 3)
++  const ok = digits(num).length >= 9, left = spinsLeft(size), busy = !!cards && !done, paused = pausedUntil(), rest = restUntil(size), fav = favouritesReady(), top3 = favTop3(getTaste())
+   const open = () => {
+     if (!ok || left <= 0 || busy) return
+     clear(); saveNumber(num); const r = spin(size, fav ? mode : "random"); setCards(r.cards); setPityHit(r.pityHit); setFlip(r.cards.map(() => false)); setDone(false); setAdded(false)
+@@ -23,9 +23,9 @@ export default function Packs() {
+       if (last) { setDone(true); if (r.cards.some((c) => c.tier === "legendary")) { setFlash(true); timers.current.push(window.setTimeout(() => setFlash(false), 1400)) } }
+     }, 700 + i * 450 + (last ? 700 : 0))) })
+   }
+-  const legend = cards?.some((c) => c.tier === "legendary"), worth = cards ? listValue(cards) : 0, s = streak()
++  const legend = cards?.some((c) => c.tier === "legendary"), worth = cards ? listValue(cards) : 0
+   const why = !ok ? "Enter your number first" : paused ? `Paused until ${dateOf(paused)}` : left <= 0 ? (rest > 0 ? `Next spins ${dateOf(rest)}` : "No spins left") : cards ? "Spin again" : "Open pack"
+-  return (<Page title="Packs">
++  return (<Page title="Packs" lead={`A surprise set of 5 or 10 stickers, always worth at least what you pay. You get ${MAX_SPINS} spins a day; keep the one you like.`} steps={["Choose a size, a type and enter your number.", "Spin and watch the cards flip. Spin once more if you like.", "Add the pack to your cart and order on WhatsApp."]}>
+     {flash && <div className="legend-flash" aria-hidden="true" />}
+     <div className="grid gap-8 md:grid-cols-[320px_1fr]">
+       <div className="space-y-5">
+@@ -33,16 +33,15 @@ export default function Packs() {
+         <fieldset><legend className="eyebrow">Pack type</legend><div className="mt-2 flex flex-wrap gap-2">
+           <Btn variant={mode === "random" || !fav ? "primary" : "secondary"} aria-pressed={mode === "random" || !fav} onClick={() => !busy && setMode("random")}>Pure random</Btn>
+           <Btn variant={mode === "favourites" && fav ? "primary" : "secondary"} aria-pressed={mode === "favourites" && fav} disabled={!fav} onClick={() => !busy && setMode("favourites")}>My favourites</Btn></div>
+-          <p className="mt-2 text-[12px] text-muted-foreground">{fav ? (mode === "favourites" ? `Weighted to your top ${top3.length}: ${top3.map((a, i) => `${a} ${["50", "30", "20"][i]}%`).join(", ")}.` : "Any anime. Your favourites are ignored.") : <>Rank your anime in <a href="#/my-anime" className="underline">My anime</a> to unlock this.</>}</p></fieldset>
++          <p className="mt-2 text-[12px] text-muted-foreground">{fav ? (mode === "favourites" ? `Weighted to your top ${top3.length}: ${top3.map((a, i) => `${a} ${["50", "30", "20"][i]}%`).join(", ")}.` : "Any topic. Your interests are ignored.") : <>Pick what you like in <a href="#/interests" className="underline">My interests</a> to unlock this.</>}</p></fieldset>
+         <label className="block"><span className="eyebrow">Your WhatsApp number</span><input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="e.g. 0999 123 456" className="mt-1 block h-11 w-full border-0 border-b border-foreground/40 bg-transparent text-[16px] focus:border-foreground focus:outline-none" /></label>
+-        <div><span className="eyebrow">Spins left</span><div className="mt-2 flex items-center gap-2" aria-label={`${left} spins left`}>{Array.from({ length: Math.max(MAX_SPINS, left) }, (_, i) => <span key={i} className={`size-4 rounded-full border-2 border-[var(--blue)] ${i < left ? "bg-[var(--flame)]" : ""}`} />)}
++        <div><span className="eyebrow">Spins left</span><div className="mt-2 flex items-center gap-2" aria-label={`${left} spins left`}>{Array.from({ length: Math.max(MAX_SPINS, left) }, (_, i) => <span key={i} className={`size-4 rounded-full border-2 border-foreground ${i < left ? "bg-[var(--flame)]" : ""}`} />)}
+           {bonusSpins() > 0 && <span className="text-[12px] font-semibold">{bonusSpins()} bonus</span>}</div>
+-          <p className="mt-1 text-[12px] text-muted-foreground">{MAX_SPINS} spins a day, then a 2-day rest.{rest > 0 && left === 0 ? ` Next spins on ${dateOf(rest)}.` : ""}{paused ? ` Spinning is paused until ${dateOf(paused)}: three spin days in a row without an order.` : ""}</p></div>
+-        {s > 0 && <p className="inline-block rounded-ctl border border-[var(--truffle)] px-3 py-1 text-[13px] font-semibold">{s}-day streak</p>}
++          <p className="mt-1 text-[12px] text-muted-foreground">{MAX_SPINS} spins a day, then a 2-day rest.{rest > 0 && left === 0 ? ` Next spins on ${dateOf(rest)}.` : ""}{paused ? ` Spinning is paused until ${dateOf(paused)}: three spin days without an order.` : ""}</p></div>
+         <div><span className="eyebrow">Guaranteed Legendary</span><div className="mt-2 h-2 bg-muted"><div className="h-2 bg-[var(--flame)] transition-all" style={{ width: `${Math.min(100, (pity() / PITY_AT) * 100)}%` }} /></div><a href="#/faq" className="mt-1 inline-block text-[12px] underline">{pity()} of {PITY_AT} packs</a></div>
+         <Btn variant="flame" className="w-full" disabled={!ok || left <= 0 || busy || !!paused} onClick={open}>{why}</Btn>
+       </div>
+-      <div>{!cards ? <div className="grid min-h-[280px] place-items-center border border-dashed border-border"><button className="pack" onClick={open} disabled={!ok || left <= 0 || !!paused} aria-label="Open pack">Open<br />me</button></div> : <>
++      <div className="min-w-0">{!cards ? <div className="grid min-h-[280px] place-items-center border border-dashed border-border"><button className="pack" onClick={open} disabled={!ok || left <= 0 || !!paused} aria-label="Open pack">Open<br />me</button></div> : <>
+         <ul className="flex flex-wrap justify-center gap-3 md:justify-start">{cards.map((c, i) => (<li key={c.id} className={`r-${c.tier}`}><FlipCard width={size === 10 ? 104 : 148} height={size === 10 ? 144 : 206} radius={4} background="transparent" flipped={flip[i]} onFlipChange={(v: boolean) => setFlip((f) => f.map((x, j) => (j === i ? v : x)))}
+           front={<div className="cover" data-hint={c.tier === "common" ? "" : c.tier}>P</div>} back={<div className="pcard">{c.src ? <img src={c.src} alt={c.name} /> : <b className="p-2 text-center">Custom sticker</b>}<span className="badge">{c.tier}<br />{PACK_SIZE[c.tier]} cm</span></div>} /></li>))}</ul>
+         {done && <div className="mt-6 border border-border bg-muted p-4"><p className="t-card">{legend ? "Legendary! That is a rare find." : "Pack opened."}{pityHit ? " This pack had your guaranteed Legendary." : ""}</p>
+diff --git a/src/pages/Shop.tsx b/src/pages/Shop.tsx
+index 367a536..6718340 100644
+--- a/src/pages/Shop.tsx
++++ b/src/pages/Shop.tsx
+@@ -1,7 +1,8 @@
+ import { useState } from "react"
++import { useRoute } from "../app/router"
+ import { Btn, Page } from "../app/ui"
+ import { SizeRef } from "../components/SizeRef"
+-import type { Sticker } from "../data/stickers"
++import { TOPICS, type Sticker } from "../data/stickers"
+ import { liveStickers } from "../lib/catalog"
+ import { allAnime } from "../lib/catalog"
+ import { norm } from "../data/anime"
+@@ -11,21 +12,22 @@ import { addSingle, cartCount, useTick } from "../lib/server"
+ const sel = "h-11 border border-border bg-card px-3"
+ export default function Shop() {
+   useTick()
+-  const [q, setQ] = useState(""), [anime, setAnime] = useState(""), [hand, setHand] = useState(false), [pick, setPick] = useState<Sticker | null>(null), [z, setZ] = useState(SIZES[0])
+-  const taste = getTaste(), [wish, setWish] = useState(false), all = liveStickers(), w = weights(taste), animes = [...new Set(all.map((s) => s.anime))]
++  const [q, setQ] = useState(""), [anime, setAnime] = useState(""), [topic, setTopic] = useState(useRoute().query.get("topic") ?? ""), [hand, setHand] = useState(false), [pick, setPick] = useState<Sticker | null>(null), [z, setZ] = useState(SIZES[0])
++  const taste = getTaste(), [wish, setWish] = useState(false), all = liveStickers(), w = weights(taste), animes = [...new Set(all.filter((s) => s.topic === "Anime").map((s) => s.anime))]
+   const aliases = (a: string) => [a, ...(allAnime().find((x) => x.name === a)?.alias ?? [])].map(norm)
+-  const hit = (s: Sticker) => { const n = norm(q); return !n || norm(s.name).includes(n) || aliases(s.anime).some((x) => x.includes(n)) }
+-  const list = all.filter((s) => !taste.less.includes(s.id) && (!wish || taste.wish.includes(s.id)) && (!anime || s.anime === anime) && (!hand || IN_HAND[s.id]) && hit(s)).sort((a, b) => score(w, b) - score(w, a))
++  const hit = (s: Sticker) => { const n = norm(q); return !n || norm(s.name).includes(n) || norm(s.topic).includes(n) || aliases(s.anime).some((x) => x.includes(n)) }
++  const list = all.filter((s) => !taste.less.includes(s.id) && (!wish || taste.wish.includes(s.id)) && (!topic || s.topic === topic) && (!anime || s.anime === anime) && (!hand || IN_HAND[s.id]) && hit(s)).sort((a, b) => score(w, b) - score(w, a))
+   const open = (s: Sticker) => { setPick(s); setZ(SIZES.find((x) => x.label === IN_HAND[s.id]) ?? SIZES[0]) }
+-  return (<Page title="Shop">
++  return (<Page title="Shop" lead="Buy single stickers. Pick a topic, tap a sticker, choose its size and add it to your cart.">
++    <div className="mb-3 flex gap-2 overflow-x-auto pb-1">{["", ...TOPICS].map((t) => <Btn key={t} className="shrink-0" variant={topic === t ? "primary" : "secondary"} aria-pressed={topic === t} onClick={() => { setTopic(t); setAnime("") }}>{t || "Everything"}</Btn>)}</div>
+     <div className="flex flex-wrap items-center gap-2">
+-      <input aria-label="Search" placeholder="Search anime or sticker" value={q} onChange={(e) => setQ(e.target.value)} className={sel} />
+-      <select aria-label="Anime" value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}><option value="">All anime</option>{animes.map((a) => <option key={a}>{a}</option>)}</select>
++      <input aria-label="Search" placeholder="Search stickers or topics" value={q} onChange={(e) => setQ(e.target.value)} className={sel} />
++      {(!topic || topic === "Anime") && <select aria-label="Anime" value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}><option value="">All anime</option>{animes.map((a) => <option key={a}>{a}</option>)}</select>}
+       <Btn variant={hand ? "primary" : "secondary"} aria-pressed={hand} onClick={() => setHand(!hand)}>In hand</Btn>
+       <Btn variant={wish ? "primary" : "secondary"} aria-pressed={wish} onClick={() => setWish(!wish)}>Wishlist</Btn>
+       <a href="#/cart" className="ml-auto font-semibold text-accent underline">Cart ({cartCount()})</a>
+     </div>
+-    {taste.done && Object.keys(w).length > 0 && !anime && !q && <p className="mt-3 text-[13px] text-muted-foreground">Sorted for you. <a href="#/my-anime" className="underline">Change your anime</a></p>}
++    {taste.done && Object.keys(w).length > 0 && !anime && !q && <p className="mt-3 text-[13px] text-muted-foreground">Sorted for you. <a href="#/interests" className="underline">Change your interests</a></p>}
+     {!list.length && <p className="mt-4">{hand ? "No stickers are marked in hand yet." : "No stickers match."}</p>}
+     <ul className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{list.map((s) => <li key={s.id}><button className="w-full text-left" onClick={() => open(s)}>
+       <div className={`r-${s.tier} pcard !h-auto aspect-[3/4]`}><img src={s.src} alt={s.name} loading="lazy" /></div>
+diff --git a/src/pages/Sizes.tsx b/src/pages/Sizes.tsx
+index c8a8890..e9b472c 100644
+--- a/src/pages/Sizes.tsx
++++ b/src/pages/Sizes.tsx
+@@ -4,7 +4,7 @@ import { SizeRef } from "../components/SizeRef"
+ import { mk, SIZES } from "../data/sizes"
+ export default function Sizes() {
+   const [z, set] = useState(SIZES[0])
+-  return (<Page title="Sizes" lead="Tap a size to see it on the A4 sheet."><div className="grid gap-6 md:grid-cols-2">
++  return (<Page title="Sizes" lead="See how big each sticker really is before you buy: next to a bank card and on an A4 sheet. Tap any size."><div className="grid gap-6 md:grid-cols-2">
+     <div><div className="flex flex-wrap gap-2">{SIZES.map((x) => <Btn key={x.label} variant={x === z ? "primary" : "secondary"} aria-pressed={x === z} onClick={() => set(x)}>{x.label}</Btn>)}</div>
+       <p className="mt-4 t-section">{mk(z.price)}{z.custom ? ` · custom ${mk(z.custom)}` : ""}</p><div className="mt-4"><SizeRef z={z} /></div></div>
+     <figure><svg viewBox="0 0 21 29.7" className="mx-auto w-full max-w-[420px] border border-foreground/40 bg-white" role="img" aria-label={`A4 sheet ${z.board} with ${z.label} highlighted`}>
+diff --git a/src/pages/Welcome.tsx b/src/pages/Welcome.tsx
+index 0e302ca..d540995 100644
+--- a/src/pages/Welcome.tsx
++++ b/src/pages/Welcome.tsx
+@@ -3,13 +3,22 @@ import { Btn, Page } from "../app/ui"
+ import { AnimeSearch } from "../components/AnimeSearch"
+ import { SwipeCard, type Act } from "../components/SwipeCard"
+ import { nextCard, saveTaste, getTaste, topAnime, weights, type Taste } from "../lib/taste"
++import { TopicPicker } from "../components/TopicPicker"
+ import type { Sticker } from "../data/stickers"
+ const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
+-const TITLES = ["Your best anime", "What you have watched", "Pick your style"]
+-const LEADS = ["Search and tap in order, best first. You can skip any step.", "Tap everything you have seen.", "Swipe or tap. Each answer changes what you see next. Not sure? Tap Not sure."]
++const COPY = {
++  topics: ["What are you into?", "Pick as many as you like. This shapes your shop and packs. Skip to see everything."],
++  rank: ["Your best anime", "Search and tap in order, best first."],
++  watched: ["What you have watched", "Tap everything you have seen."],
++  swipe: ["Pick your style", "Swipe or tap. Each answer changes what you see next. Not sure? Tap Not sure."],
++} as const
++type Step = keyof typeof COPY
+ export default function Welcome() {
+-  const [step, setStep] = useState(0), [t, setT] = useState<Taste>(getTaste), [seen, setSeen] = useState<string[]>([])
+-  const [card, setCard] = useState<Sticker | null>(() => nextCard(getTaste(), []))
++  const [at, setStep] = useState(0), [t, setT] = useState<Taste>(getTaste), [seen, setSeen] = useState<string[]>([])
++  const [card, setCard] = useState<Sticker | null>(null)
++  // Anime questions only appear for people who picked Anime.
++  const steps: Step[] = t.topics.includes("Anime") ? ["topics", "rank", "watched", "swipe"] : ["topics", "swipe"]
++  const step = steps[at], last = at === steps.length - 1
+   const finish = (x: Taste = t) => { saveTaste({ ...x, done: true }); location.hash = "/shop" }
+   const react = (a: Act | "neutral") => {
+     if (!card) return
+@@ -17,23 +26,28 @@ export default function Welcome() {
+     const next = { ...t, [key]: [...new Set([...t[key], card.id])] }, ids = [...seen, card.id]
+     setT(next); setSeen(ids); setCard(nextCard(next, ids)); saveTaste(next)
+   }
+-  const go = (n: number) => { if (n === 1 && !t.watched.length) setT({ ...t, watched: [...t.rank] }); setStep(n) }
++  const go = (n: number) => {
++    const next = steps[n] === "watched" && !t.watched.length ? { ...t, watched: [...t.rank] } : t
++    setT(next); saveTaste(next); setStep(n); if (steps[n] === "swipe") setCard(nextCard(next, seen))
++  }
++  const picked = step === "topics" ? t.topics : step === "rank" ? t.rank : t.watched
+   const w = weights(t), top = topAnime(t, 3), max = Math.max(1, ...top.map(([, v]) => v))
+-  return (<Page title={TITLES[step]} lead={LEADS[step]}><div className="max-w-[560px]">
+-    <p className="mb-4 text-[12px] text-muted-foreground" aria-live="polite">Step {step + 1} of 3. {step < 2 ? "Skip is fine: we will just show everything." : ""}</p>
+-    {step === 0 && <><AnimeSearch ordered selected={t.rank} onToggle={(n) => setT({ ...t, rank: flip(t.rank, n) })} />
++  return (<Page title={COPY[step][0]} lead={COPY[step][1]}><div className="max-w-[640px]">
++    <p className="mb-4 text-[12px] text-muted-foreground" aria-live="polite">Step {at + 1} of {steps.length}.</p>
++    {step === "topics" && <TopicPicker selected={t.topics} onToggle={(n) => setT({ ...t, topics: flip(t.topics, n) })} />}
++    {step === "rank" && <><AnimeSearch ordered selected={t.rank} onToggle={(n) => setT({ ...t, rank: flip(t.rank, n) })} />
+       {t.rank.length > 0 && <p className="mt-4 text-muted-foreground">Your order: {t.rank.map((n, i) => `${i + 1}. ${n}`).join(", ")}</p>}</>}
+-    {step === 1 && <AnimeSearch selected={t.watched} onToggle={(n) => setT({ ...t, watched: flip(t.watched, n) })} placeholder="Search what you have watched" />}
+-    {step === 2 && <>{card ? <><SwipeCard key={card.id} s={card} onAct={react} />
+-      <p className="mt-2 text-center font-semibold">{card.anime}</p>
++    {step === "watched" && <AnimeSearch selected={t.watched} onToggle={(n) => setT({ ...t, watched: flip(t.watched, n) })} placeholder="Search what you have watched" />}
++    {step === "swipe" && <>{card ? <><SwipeCard key={card.id} s={card} onAct={react} />
++      <p className="mt-2 text-center font-semibold">{card.topic === "Anime" ? card.anime : card.topic}</p>
+       <div className="mt-3 grid grid-cols-4 gap-2"><Btn variant="secondary" className="!px-1" onClick={() => react("less")}>See less</Btn><Btn variant="secondary" className="!px-1" onClick={() => react("neutral")}>Not sure</Btn><Btn variant="flame" className="!px-1" onClick={() => react("like")}>Like</Btn><Btn className="!px-1" onClick={() => react("wish")}>Wishlist</Btn></div></> :
+       <p>You have seen every sticker. Tap Finish.</p>}
+       <div className="mt-6" aria-live="polite"><span className="eyebrow">Your feed is learning ({seen.length} answered)</span>
+         {top.length ? <ul className="mt-2 space-y-2">{top.map(([a, v]) => <li key={a}><div className="flex justify-between text-[13px]"><span>{a}</span><span>{Math.round((v / max) * 100)}%</span></div><div className="h-2 bg-muted"><div className="h-2 bg-[var(--flame)] transition-all" style={{ width: `${(v / max) * 100}%` }} /></div></li>)}</ul> : <p className="mt-2 text-muted-foreground">No lean yet. That is fine.</p>}
+-        {Object.values(w).some((v) => v < 0) && <p className="mt-2 text-[12px] text-muted-foreground">Anime you marked "see less" now show up less.</p>}</div></>}
++        {Object.values(w).some((v) => v < 0) && <p className="mt-2 text-[12px] text-muted-foreground">Things you marked "see less" now show up less.</p>}</div></>}
+     <div className="mt-6 flex flex-wrap gap-2">
+-      {step > 0 && <Btn variant="secondary" onClick={() => go(step - 1)}>Back</Btn>}
+-      {step < 2 ? <Btn variant="flame" className="flex-1" onClick={() => go(step + 1)}>{(step === 0 ? t.rank : t.watched).length ? "Next" : "Skip this step"}</Btn> : <Btn variant="flame" className="flex-1" onClick={() => finish()}>Finish</Btn>}
++      {at > 0 && <Btn variant="secondary" onClick={() => go(at - 1)}>Back</Btn>}
++      {!last ? <Btn variant="flame" className="flex-1" onClick={() => go(at + 1)}>{picked.length ? "Next" : "Skip this step"}</Btn> : <Btn variant="flame" className="flex-1" onClick={() => finish()}>Finish</Btn>}
+     </div>
+     <button onClick={() => finish()} className="mt-3 h-11 w-full underline">Skip all and go to the shop</button></div></Page>)
+ }
+diff --git a/src/pages/Winners.tsx b/src/pages/Winners.tsx
+index 2273fa3..8601f02 100644
+--- a/src/pages/Winners.tsx
++++ b/src/pages/Winners.tsx
+@@ -3,9 +3,9 @@ import { mk } from "../data/sizes"
+ import { getWinners, WINNER_CAP, WINNER_MIN, useTick } from "../lib/server"
+ export default function Winners() {
+   useTick(); const list = getWinners()
+-  return (<Page title="Winners" lead="Each month, our top two customers win a prize. Winners who agree appear here.">
+-    <section aria-label="Preview of the winner screen" className="deep-panel relative overflow-hidden"><div className="absolute inset-0" style={{ background: "radial-gradient(circle at 50% 0%, rgba(255,177,98,.45), transparent 60%)" }} />
+-      <div className="relative px-6 py-12 text-center md:py-16"><p className="eyebrow !text-[var(--flame)]">Preview of the winner screen</p>
++  return (<Page title="Winners" lead="Every month the two customers who paid the most win a free prize. Winners who agree to be named appear here.">
++    <section aria-label="The prize" className="deep-panel relative overflow-hidden"><div className="absolute inset-0" style={{ background: "radial-gradient(circle at 50% 0%, rgba(255,177,98,.45), transparent 60%)" }} />
++      <div className="relative px-6 py-12 text-center md:py-16"><p className="eyebrow !text-[var(--flame)]">This could be you</p>
+         <h2 className="display mt-3 !text-[clamp(32px,6vw,64px)]">You are our<br /><span className="text-[var(--flame)]">Customer of the Month</span></h2>
+         <p className="mx-auto mt-4 max-w-[46ch] text-[var(--oat)]">Thank you for being part of Prince's Store. Pick your prize: stock stickers, or one custom sticker, worth up to {mk(WINNER_CAP)} at list price.</p></div></section>
+     <ul className="mt-8 grid gap-3 text-muted-foreground md:grid-cols-3"><li className="border border-border p-4">The two customers with the highest paid total in the month win.</li><li className="border border-border p-4">Your total must be above {mk(WINNER_MIN)}. A tie goes to whoever got there first.</li><li className="border border-border p-4">Claim within 30 days or the prize expires.</li></ul>
+diff --git a/src/styles/index.css b/src/styles/index.css
+index 69b8e3b..5da3aae 100644
+--- a/src/styles/index.css
++++ b/src/styles/index.css
+@@ -4,7 +4,7 @@
+ :root {
+   --background: #EEE9DF;      /* page */
+   --foreground: #1B2632;      /* text */
+-  --card: #EEE9DF;            /* paper */
++  --card: #F5F2EB;            /* paper */
+   --card-foreground: #1B2632;
+   --muted: #E3DDD0;           /* surface 2 */
+   --muted-foreground: #4A5666;
+@@ -57,8 +57,8 @@
+ 
+ @layer base {
+ html { -webkit-text-size-adjust: 100%; }
++html { background: var(--background); }
+ body {
+-  background: var(--background);
+   color: var(--foreground);
+   font-family: var(--font-body);
+   font-size: 14px;
+@@ -149,24 +149,6 @@ h1:focus, h1:focus-visible { outline: none; }
+ .cs [data-state="active"][data-v="danger"] { filter: brightness(.8); }
+ .cs [data-state="focus"] { outline: 2px solid var(--ring); outline-offset: 2px; }
+ 
+-/* ---------- Section bands: grid and dot fields (PROPOSED) ---------- */
+-:root { --grid-line: rgba(0,0,0,0.066); --grid-hi: rgba(0,0,0,0.336); --glow: rgba(15,108,189,0.11); --band-tint: rgba(255,255,255,0.5);
+-  /* soft tones: tints of the one accent hue plus neutral stone and sage, so sections differ but stay calm */
+-  --tone-sky: #e3ecf5; --tone-stone: #efece6; --tone-sage: #e6ece7; --tone-paper: rgba(255,255,255,0.5); }
+-.band-bg, .band-hi { position: absolute; top: 0; bottom: 0; pointer-events: none; z-index: 0; }
+-.band-bg[data-side="left"], .band-hi[data-side="left"] { left: 0; --fade: 90deg; }
+-.band-bg[data-side="right"], .band-hi[data-side="right"] { right: 0; --fade: 270deg; }
+-/* soft fade on the open end only, hairlines stay crisp top and bottom */
+-.band-bg, .band-hi { -webkit-mask-image: linear-gradient(var(--fade), #000 0, #000 78%, transparent 100%); mask-image: linear-gradient(var(--fade), #000 0, #000 78%, transparent 100%); }
+-.band-bg { border-block: 1px solid var(--border); }
+-.band-bg[data-tone="sky"] { --band-tint: var(--tone-sky); } .band-bg[data-tone="stone"] { --band-tint: var(--tone-stone); } .band-bg[data-tone="sage"] { --band-tint: var(--tone-sage); } .band-bg[data-tone="paper"] { --band-tint: var(--tone-paper); }
+-.band-bg[data-tint="1"] { background-color: var(--band-tint); }
+-.band-bg[data-kind="grid"] { background-image: linear-gradient(to right, var(--grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px); background-size: 24px 24px; }
+-.band-hi[data-kind="grid"] { background-image: linear-gradient(to right, var(--grid-hi) 1px, transparent 1px), linear-gradient(to bottom, var(--grid-hi) 1px, transparent 1px); background-size: 24px 24px; }
+-.band-hi[data-kind="wash"] { background-image: none; }
+-.band-hi { -webkit-mask-image: radial-gradient(190px 190px at var(--mx, -999px) var(--my, -999px), #000, transparent); mask-image: radial-gradient(190px 190px at var(--mx, -999px) var(--my, -999px), #000, transparent); }
+-@media (hover: none), (prefers-reduced-motion: reduce) { .band-hi { display: none; } }
+-
+ /* Soft shadow under a card on hover (requested) */
+ .lift { transition: box-shadow 200ms var(--ease), border-color 150ms, transform 200ms var(--ease); }
+ .lift:hover { box-shadow: 0 10px 22px -10px rgba(0,0,0,0.22), 0 2px 5px -2px rgba(0,0,0,0.1); transform: translateY(-2px); }
+@@ -177,19 +159,6 @@ h1:focus, h1:focus-visible { outline: none; }
+ .nav-in { animation: navin 220ms var(--ease); }
+ @media (prefers-reduced-motion: reduce) { .nav-in { animation: none; } }
+ 
+-/* the glow: a faint accent-tinted spot under the pointer, so you can see a cursor passing (grid and wash) */
+-.band-glow { position: absolute; top: 0; bottom: 0; pointer-events: none; z-index: 0; background: radial-gradient(230px 230px at var(--mx, -999px) var(--my, -999px), var(--glow), transparent); }
+-.band-glow[data-side="left"] { left: 0; } .band-glow[data-side="right"] { right: 0; }
+-@media (hover: none), (prefers-reduced-motion: reduce) { .band-glow { display: none; } }
+-
+-/* Home depth: soft resting shadows on cards and a blurred shadow where each section ends (requested) */
+-.home-depth .lift { box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 14px 26px -18px rgba(0,0,0,.28); }
+-.home-depth .lift:hover { box-shadow: 0 18px 34px -16px rgba(0,0,0,.32), 0 3px 8px -3px rgba(0,0,0,.12); }
+-.home-end { position: relative; }
+-.home-end::after { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 72px; pointer-events: none; z-index: 1;
+-  background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,.035) 55%, rgba(0,0,0,.09) 100%); filter: blur(6px); }
+-@media (prefers-reduced-motion: reduce) { .home-end::after { filter: none; } }
+-
+ :root { --flame: #FFB162; --deep: #1B2632; --truffle: #A35139; --oat: #C9C1B1; --blue: #2C3B4D; --palladian: #EEE9DF;
+   --font-display: "Public Sans", Arial, sans-serif; --font-body: "Source Sans 3", Arial, sans-serif; --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+   --display-weight: 800; --display-tracking: -0.025em; --display-leading: .92; --display-case: uppercase; }
+@@ -213,6 +182,21 @@ h1:focus, h1:focus-visible { outline: none; }
+ .pack::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 14px; background: repeating-linear-gradient(90deg, var(--flame) 0 6px, transparent 6px 12px); opacity: .8; }
+ .pack:active { transform: scale(.97); }
+ 
+-:root{--tone-sky:#E3DDD0;--tone-stone:#E6E0D4;--tone-sage:#E8E2D6;--tone-paper:#EEE9DF;--grid-line:rgba(27,38,50,.08);--grid-hi:rgba(163,81,57,.75);--glow:rgba(255,177,98,.28)}
+-.home-end::after{display:none}
+ .slide{position:absolute;inset:0;opacity:0;transition:opacity .9s}.slide[data-on="true"]{opacity:1}.slide img{width:100%;height:100%;object-fit:cover}
++
++/* ---------- dark theme: same palette, roles swapped ---------- */
++:root { color-scheme: light; --grid-line: rgba(27,38,50,.08); --grid-hi: rgba(163,81,57,.7); --glow: rgba(255,177,98,.28); }
++:root[data-theme="dark"] { color-scheme: dark;
++  --background: #1B2632; --foreground: #EEE9DF; --card: #22303F; --card-foreground: #EEE9DF; --muted: #2C3B4D; --muted-foreground: #C9C1B1;
++  --primary: #EEE9DF; --primary-foreground: #1B2632; --accent: #FFB162; --accent-foreground: #1B2632; --border: #3B4C61; --ring: #FFB162;
++  --destructive: #F09A80; --destructive-foreground: #1B2632; --footer: #131B24; --footer-line: #2C3B4D;
++  --grid-line: rgba(238,233,223,.065); --grid-hi: rgba(255,177,98,.65); --glow: rgba(255,177,98,.13); }
++/* ---------- cursor grid behind every page ---------- */
++.cgrid, .cgrid > div { position: fixed; inset: 0; pointer-events: none; }
++.cgrid { z-index: -1; }
++.cgrid-base, .cgrid-hi { background-image: linear-gradient(to right, var(--line) 1px, transparent 1px), linear-gradient(to bottom, var(--line) 1px, transparent 1px); background-size: 28px 28px; }
++.cgrid-base { --line: var(--grid-line); } .cgrid-hi { --line: var(--grid-hi); -webkit-mask-image: radial-gradient(200px 200px at var(--mx,-999px) var(--my,-999px), #000, transparent); mask-image: radial-gradient(200px 200px at var(--mx,-999px) var(--my,-999px), #000, transparent); }
++.cgrid-glow { background: radial-gradient(260px 260px at var(--mx,-999px) var(--my,-999px), var(--glow), transparent); }
++@media (prefers-reduced-motion: reduce) { .cgrid-hi, .cgrid-glow { display: none; } }
++/* boxed content sits on paper so the grid never runs through text */
++@layer components { .border-border { background-color: var(--card); } }
+diff --git a/src/ui/icons.tsx b/src/ui/icons.tsx
+index 67c94c8..a4aa272 100644
+--- a/src/ui/icons.tsx
++++ b/src/ui/icons.tsx
+@@ -1,5 +1,7 @@
+ import type { SVGProps } from "react"
+ const P: Record<string, string> = {
++  flame: "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 3-5 0 2 1 3 2 3 1-3-1-6 1-9z", sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19", moon: "M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z",
++  cart: "M3 4h3l2 11h10l2-8H7M9 20v.5M17 20v.5", gift: "M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7C9 7 7 3 9.5 3S12 7 12 7s0-4 2.5-4S15 7 12 7", heart: "M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z", trophy: "M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 14v5M8 20h8",
+   arrowRight: "M5 12h14M13 6l6 6-6 6", arrowLeft: "M19 12H5M11 6l-6 6 6 6", arrowUpRight: "M7 17L17 7M8 7h9v9",
+   check: "M5 12.5l4.5 4.5L19 7.5", x: "M6 6l12 12M18 6L6 18", plus: "M12 5v14M5 12h14", minus: "M5 12h14",
+   mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4", stop: "M7 7h10v10H7z",

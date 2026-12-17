@@ -1,6 +1,6 @@
 # Prince's Store (demo)
 
-Sticker pack shop. Built with Vite and React, in the T-Tech look with the new colours.
+Sticker shop for every interest (anime, memes, coding, money, health and more). The non-anime pictures in `public/stickers/topics` are placeholders. Built with Vite and React, in the T-Tech look with the new colours.
 
 ## Run it on your computer
 1. Install Node.js (version 20 or newer).
