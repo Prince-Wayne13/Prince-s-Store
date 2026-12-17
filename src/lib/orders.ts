@@ -1,5 +1,6 @@
 import { db } from "./supabase"
 import { read, write } from "./store"
+import { loadStickers } from "./catalog"
 import { afterOrder, type Order } from "./server"
 
 const need = () => { if (!db) throw new Error("Orders need the database. See SETUP.md."); return db }
@@ -13,8 +14,8 @@ export async function loadOrders() {
 }
 
 export type Items = {
-  singles?: { name: string; size: string; qty: number }[]
-  packs?: { size: number; names: string[] }[]
+  singles?: { id: string; name: string; size: string; qty: number }[]
+  packs?: { size: number; ids: string[]; names: string[] }[]
   rewards?: string[]
   custom?: { size: string; text: string; in_pack?: boolean }
 }
@@ -24,13 +25,14 @@ export async function placeOrder(o: NewOrder, keepCart = false): Promise<Order> 
   const sig = JSON.stringify(o), last = read<{ sig: string; key: string } | null>("pending", null)
   const key = last?.sig === sig ? last.key : crypto.randomUUID()
   write("pending", { sig, key })
-  const { data, error } = await need().rpc("place_order", { request: key, ...o })
+  const { data, error } = await need().rpc("order_with_stock", { request: key, ...o })
   if (error) throw fail(error)
   const { data: { session } } = await need().auth.getSession()
   if (!session) write("orderKeys", [key, ...guestKeys()].slice(0, 50))
   write("pending", null)
   write("orders", [data, ...read<Order[]>("orders", []).filter((x) => x.id !== data.id)])
   afterOrder(keepCart)
+  loadStickers()
   return data
 }
 

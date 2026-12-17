@@ -23,11 +23,12 @@ import { currentUser } from "../lib/auth"
 import { read, write, useTick } from "../lib/store"
 import { refreshUser } from "../lib/auth"
 import { loadPayMethods } from "../lib/payments"
+import { loadStickers } from "../lib/catalog"
 import { loadOrders } from "../lib/orders"
 import { getTaste } from "../lib/taste"
 import { Page } from "./ui"
 export default function App() {
-  const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }).then(loadOrders); loadPayMethods() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
+  const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }).then(loadOrders); loadPayMethods(); loadStickers() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
   useTick(); const me = currentUser(), guest = read("guest", false)
   // First visit asks how to come in. Onboarding questions are only for new accounts.
   useEffect(() => { if (r.path !== "/") return; if (!me && !guest) location.hash = "/start"; else if (me && !getTaste().done) location.hash = "/welcome" }, [r.path, !!me, guest])

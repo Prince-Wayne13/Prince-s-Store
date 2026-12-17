@@ -1,0 +1,424 @@
+diff --git a/SETUP.md b/SETUP.md
+index 89620b0..593f068 100644
+--- a/SETUP.md
++++ b/SETUP.md
+@@ -6,6 +6,7 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+ 2. **Make the tables.** In Supabase open *SQL Editor*, paste everything from `supabase/migrations/0001_foundation.sql`, press *Run*.
+ 3. **Sign-in.** Run `supabase/migrations/0002_email_google.sql` too. Under *Authentication → URL Configuration* set the Site URL to your site and add it (and `http://localhost:5173/**`) to Redirect URLs. Under *Providers* enable **Google** with a client ID and secret from Google Cloud. For reset emails to reach customers, set up *SMTP*.
+    Then run `supabase/migrations/0003_orders.sql` the same way. It adds orders, payments and the private upload folder.
++   Then run `supabase/migrations/0004_stickers.sql` (stickers, stock, likes).
+ 4. **Make yourself admin.** *Authentication → Users → Add user*: your real email, a strong password, auto-confirm on. Then in *SQL Editor* run this with your email:
+    ```sql
+    insert into public.admins select id from auth.users where email = 'you@example.com';
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index 7a41bc7..7c77e94 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -23,11 +23,12 @@ import { currentUser } from "../lib/auth"
+ import { read, write, useTick } from "../lib/store"
+ import { refreshUser } from "../lib/auth"
+ import { loadPayMethods } from "../lib/payments"
++import { loadStickers } from "../lib/catalog"
+ import { loadOrders } from "../lib/orders"
+ import { getTaste } from "../lib/taste"
+ import { Page } from "./ui"
+ export default function App() {
+-  const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }).then(loadOrders); loadPayMethods() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
++  const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }).then(loadOrders); loadPayMethods(); loadStickers() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
+   useTick(); const me = currentUser(), guest = read("guest", false)
+   // First visit asks how to come in. Onboarding questions are only for new accounts.
+   useEffect(() => { if (r.path !== "/") return; if (!me && !guest) location.hash = "/start"; else if (me && !getTaste().done) location.hash = "/welcome" }, [r.path, !!me, guest])
+diff --git a/src/data/stickers.ts b/src/data/stickers.ts
+index 51be7e6..93da5a6 100644
+--- a/src/data/stickers.ts
++++ b/src/data/stickers.ts
+@@ -1,5 +1,5 @@
+ export type Tier = "common" | "rare" | "epic" | "legendary"
+-export type Sticker = { id: string; src: string; tier: Tier; name: string; anime: string; topic: string; off?: boolean }
++export type Sticker = { id: string; src: string; tier: Tier; name: string; anime: string; topic: string; off?: boolean; source?: "ordered" | "made"; stock?: number; days?: number; likes?: number; hot?: number }
+ // Demo only: tiers are handed out by position until you tag each sticker in the admin area.
+ const COUNT = 52
+ const tierOf = (i: number): Tier => (i % 6 === 0 ? "epic" : i % 3 === 0 ? "rare" : "common")
+diff --git a/src/lib/catalog.ts b/src/lib/catalog.ts
+index cc1f2f7..9d4750f 100644
+--- a/src/lib/catalog.ts
++++ b/src/lib/catalog.ts
+@@ -1,14 +1,47 @@
+ import { STICKERS, type Sticker, type Tier } from "../data/stickers"
+ import { ANIME_LIST, type Anime } from "../data/anime"
+ import { read, write } from "./store"
++import { db } from "./supabase"
+ // Stickers the admin tagged or added, and anime the admin added from requests.
+ export type Tag = { tier?: Tier; anime?: string; topic?: string; off?: boolean }
+ export const getTags = () => read<Record<string, Tag>>("tags", {})
+ export const setTag = (id: string, t: Tag) => write("tags", { ...getTags(), [id]: { ...getTags()[id], ...t } })
+ export const getExtra = () => read<Sticker[]>("extra", [])
+ export const addExtra = (s: Sticker) => write("extra", [...getExtra(), s])
+-export const allStickers = (): Sticker[] => { const tags = getTags(); return [...STICKERS, ...getExtra()].map((s) => ({ ...s, topic: tags[s.id]?.topic ?? s.topic ?? "Anime", ...(tags[s.id]?.tier ? { tier: tags[s.id].tier! } : {}), ...(tags[s.id]?.anime ? { anime: tags[s.id].anime! } : {}), off: !!tags[s.id]?.off })) }
+-export const liveStickers = () => allStickers().filter((s) => !s.off)
++type Row = Omit<Sticker, "src"> & { image: string }
++export async function loadStickers() {
++  if (!db) return
++  const { data } = await db.rpc("shop")
++  if (data) write("stickers", (data as Row[]).map(({ image, ...s }) => ({ ...s, src: image })))
++}
++export const soldOut = (s: Sticker) => s.source === "ordered" && !s.stock
++export const stockLabel = (s: Sticker) => (s.stock ? `Available, ${s.stock} left` : soldOut(s) ? "Sold out" : `Made to order, ${s.days ?? 3} days`)
++export async function editSticker(id: string, fields: Record<string, unknown>) {
++  if (!db) return
++  const { error } = await db.from("stickers").update(fields).eq("id", id)
++  if (error) throw new Error("Not saved. Check your internet, or log in to admin again.")
++  await loadStickers()
++}
++export async function newSticker(picture: Blob, fields: { name: string; topic: string; anime: string; tier: string }) {
++  const id = "x" + Date.now().toString(36), store = db!.storage.from("stickers")
++  const { error } = await store.upload(id + ".jpg", picture, { contentType: "image/jpeg", cacheControl: "31536000" })
++  if (error) throw new Error("The picture did not upload.")
++  const { error: e } = await db!.from("stickers").insert({ id, image: store.getPublicUrl(id + ".jpg").data.publicUrl, ...fields })
++  if (e) throw new Error("Not saved. Try again.")
++  await loadStickers()
++}
++const visitor = () => { let v = read<string>("visitor", ""); if (!v) write("visitor", (v = crypto.randomUUID())); return v }
++export const reacted = (id: string, kind: "like" | "notify") => read<string[]>(kind, []).includes(id)
++export async function react(id: string, kind: "like" | "notify", on: boolean, number?: string) {
++  if (!db) return
++  const { error } = await db.rpc("react", { sticker: id, who: visitor(), what: kind, is_on: on, number })
++  if (error) throw new Error(error.code === "P0001" ? error.message : "That did not work. Check your internet.")
++  write(kind, on ? [...read<string[]>(kind, []), id] : read<string[]>(kind, []).filter((x) => x !== id))
++  await loadStickers()
++}
++export const allStickers = (): Sticker[] => { const live = read<Sticker[]>("stickers", []); if (live.length) return live; const tags = getTags(); return [...STICKERS, ...getExtra()].map((s) => ({ ...s, topic: tags[s.id]?.topic ?? s.topic ?? "Anime", ...(tags[s.id]?.tier ? { tier: tags[s.id].tier! } : {}), ...(tags[s.id]?.anime ? { anime: tags[s.id].anime! } : {}), off: !!tags[s.id]?.off })) }
++export const liveStickers = () => allStickers().filter((s) => !s.off && !soldOut(s))
++export const shopStickers = () => allStickers().filter((s) => !s.off)
+ export const findSticker = (id: string) => allStickers().find((s) => s.id === id)
+ export const getAnimeExtra = () => read<string[]>("animeExtra", [])
+ export const addAnimeExtra = (name: string) => write("animeExtra", [...new Set([...getAnimeExtra(), name])])
+diff --git a/src/lib/orders.ts b/src/lib/orders.ts
+index 9fa5919..46e72c6 100644
+--- a/src/lib/orders.ts
++++ b/src/lib/orders.ts
+@@ -1,5 +1,6 @@
+ import { db } from "./supabase"
+ import { read, write } from "./store"
++import { loadStickers } from "./catalog"
+ import { afterOrder, type Order } from "./server"
+ 
+ const need = () => { if (!db) throw new Error("Orders need the database. See SETUP.md."); return db }
+@@ -13,8 +14,8 @@ export async function loadOrders() {
+ }
+ 
+ export type Items = {
+-  singles?: { name: string; size: string; qty: number }[]
+-  packs?: { size: number; names: string[] }[]
++  singles?: { id: string; name: string; size: string; qty: number }[]
++  packs?: { size: number; ids: string[]; names: string[] }[]
+   rewards?: string[]
+   custom?: { size: string; text: string; in_pack?: boolean }
+ }
+@@ -24,13 +25,14 @@ export async function placeOrder(o: NewOrder, keepCart = false): Promise<Order>
+   const sig = JSON.stringify(o), last = read<{ sig: string; key: string } | null>("pending", null)
+   const key = last?.sig === sig ? last.key : crypto.randomUUID()
+   write("pending", { sig, key })
+-  const { data, error } = await need().rpc("place_order", { request: key, ...o })
++  const { data, error } = await need().rpc("order_with_stock", { request: key, ...o })
+   if (error) throw fail(error)
+   const { data: { session } } = await need().auth.getSession()
+   if (!session) write("orderKeys", [key, ...guestKeys()].slice(0, 50))
+   write("pending", null)
+   write("orders", [data, ...read<Order[]>("orders", []).filter((x) => x.id !== data.id)])
+   afterOrder(keepCart)
++  loadStickers()
+   return data
+ }
+ 
+diff --git a/src/pages/Admin.tsx b/src/pages/Admin.tsx
+index 24aa020..c959274 100644
+--- a/src/pages/Admin.tsx
++++ b/src/pages/Admin.tsx
+@@ -3,7 +3,7 @@ import { adminDb, live } from "../lib/supabase"
+ import { AdminLogin } from "../components/AdminLogin"
+ import { Btn, Page } from "../app/ui"
+ import { mk } from "../data/sizes"
+-import { allAnime, addAnimeExtra, addExtra, allStickers, setTag } from "../lib/catalog"
++import { allAnime, addAnimeExtra, allStickers, editSticker, loadStickers, newSticker } from "../lib/catalog"
+ import { adminVerify, getAnimeRequests, getIdeas, getVerify, getWinners, liftPauses, markRequestAdded, monthCandidates, monthName, patchIdea, publishWinner, removeWinner, WINNER_CAP, useTick } from "../lib/server"
+ import { shrink } from "../lib/img"
+ import { AdminOrders } from "../components/AdminOrders"
+@@ -23,7 +23,7 @@ export default function Admin() {
+   if (!ok && live) return <AdminLogin onIn={() => setOk(true)} />
+   if (!ok) return (<Page title="Admin" lead="Demo passcode: admin. A real login replaces this when the backend is added."><form className="flex max-w-[360px] gap-2" onSubmit={(e) => { e.preventDefault(); if (pw === PASS) { sessionStorage.setItem("ps.admin", "1"); setOk(true) } }}>
+     <input type="password" aria-label="Passcode" value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 flex-1 border border-border bg-card px-3" /><Btn type="submit">Enter</Btn></form></Page>)
+-  return (<Page title="Admin" lead={live ? "Orders, payments, payment details and number checks are live. Stickers, anime and suggestions still save on this phone." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
++  return (<Page title="Admin" lead={live ? "Orders, payments, payment details and number checks are live. Stickers are live too. Anime requests and suggestions still save on this phone." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
+     <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); adminDb?.auth.signOut({ scope: "local" }); setOk(false) }}>Lock</Btn></div>
+     <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Payments" ? <Payments /> : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners orders={orders} /> : <Posts orders={orders} reload={reload} />}</div></Page>)
+ }
+@@ -48,18 +48,21 @@ function Payments() {
+     {msg && <p role="status">{msg}</p>}</div>)
+ }
+ function Stickers() {
+-  const list = allStickers(), names = [...allAnime().map((a) => a.name), "Quotes", "Other"], [anime, setAnime] = useState("Other"), [tier, setTier] = useState<Tier>("common"), [msg, setMsg] = useState(""), [topic, setTopic] = useState("Anime")
+-  const add = async (f?: File) => { if (!f) return; try { const src = await shrink(f), id = "x" + Date.now().toString(36); addExtra({ id, src, tier, anime, topic, name: `${topic === "Anime" ? anime : topic} ${f.name.replace(/\.\w+$/, "").slice(0, 20)}` }); setMsg("Added.") } catch (x) { setMsg((x as Error).message) } }
++  const list = allStickers(), names = [...allAnime().map((a) => a.name), "Quotes", "Other"], [anime, setAnime] = useState("Other"), [tier, setTier] = useState<Tier>("common"), [msg, setMsg] = useState(""), [topic, setTopic] = useState("Anime"), [waiting, setWaiting] = useState<{ sticker_id: string; phone: string }[]>([])
++  useEffect(() => { loadStickers(); adminDb?.from("reactions").select("sticker_id,phone").eq("kind", "notify").then(({ data }) => setWaiting(data ?? [])) }, [])
++  const run = async (f: () => Promise<void>, done = "Saved.") => { setMsg("Saving..."); try { await f(); setMsg(done) } catch (x) { setMsg((x as Error).message) } }
++  const add = (f?: File) => { if (f) run(async () => newSticker(await (await fetch(await shrink(f))).blob(), { tier, anime, topic, name: `${topic === "Anime" ? anime : topic} ${f.name.replace(/\.\w+$/, "").slice(0, 20)}` }), "Added.") }
+   return (<div><div className="flex flex-wrap items-end gap-3 border border-border p-3"><label><span className="eyebrow block">Topic</span><select value={topic} onChange={(e) => setTopic(e.target.value)} className={sel}>{TOPICS.map((n) => <option key={n}>{n}</option>)}</select></label>
+     <label><span className="eyebrow block">Anime</span><select value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}>{names.map((n) => <option key={n}>{n}</option>)}</select></label>
+     <label><span className="eyebrow block">Tier</span><select value={tier} onChange={(e) => setTier(e.target.value as Tier)} className={sel}>{["common", "rare", "epic"].map((t) => <option key={t}>{t}</option>)}</select></label>
+-    <label><span className="eyebrow block">Picture</span><input type="file" accept="image/*" onChange={(e) => add(e.target.files?.[0])} /></label>{msg && <span role="status">{msg}</span>}</div>
+-    <p className="mt-3 text-muted-foreground">Legendary is always a custom sticker, so it is not a tier you can tag.</p>
+-    <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">{list.map((s) => <li key={s.id} className={cx("border border-border p-2", s.off && "opacity-50")}><div className={`r-${s.tier} pcard !h-auto aspect-[3/4]`}><img src={s.src} alt={s.name} loading="lazy" /></div>
+-      <select aria-label={`Topic for ${s.name}`} value={s.topic} onChange={(e) => setTag(s.id, { topic: e.target.value })} className={`${sel} mt-2 w-full`}>{TOPICS.map((n) => <option key={n}>{n}</option>)}</select>
+-      <select aria-label={`Anime for ${s.name}`} value={s.anime} onChange={(e) => setTag(s.id, { anime: e.target.value })} className={`${sel} mt-2 w-full`}>{[...new Set([...names, s.anime])].map((n) => <option key={n}>{n}</option>)}</select>
+-      <select aria-label={`Tier for ${s.name}`} value={s.tier} onChange={(e) => setTag(s.id, { tier: e.target.value as Tier })} className={`${sel} mt-1 w-full`}>{["common", "rare", "epic"].map((t) => <option key={t}>{t}</option>)}</select>
+-      <label className="mt-1 flex items-center gap-2"><input type="checkbox" checked={!s.off} onChange={(e) => setTag(s.id, { off: !e.target.checked })} />Available</label></li>)}</ul></div>)
++    <label><span className="eyebrow block">Picture</span><input type="file" accept="image/*" onChange={(e) => add(e.target.files?.[0])} /></label></div>
++    {msg && <p role="status" className="mt-2">{msg}</p>}
++    <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">{list.map((s) => <li key={s.id} className={cx("space-y-1 border border-border p-2", s.off && "opacity-50")}><img src={s.src} alt={s.name} loading="lazy" className="aspect-[3/4] w-full object-contain" /><b className="block">{s.name}</b>
++      <select aria-label={`Source of ${s.name}`} value={s.source ?? "made"} onChange={(e) => run(() => editSticker(s.id, { source: e.target.value }))} className={`${sel} w-full`}><option value="made">Made</option><option value="ordered">Ordered</option></select>
++      <label className="flex items-center justify-between gap-2">On hand<input key={s.stock} type="number" min={0} defaultValue={s.stock ?? 0} onBlur={(e) => { const n = Math.max(0, Math.round(+e.target.value)); if (n !== (s.stock ?? 0)) run(() => editSticker(s.id, { stock: n })) }} className={`${sel} w-20`} /></label>
++      {s.source !== "ordered" && <label className="flex items-center justify-between gap-2">Days to make<input type="number" min={1} max={60} defaultValue={s.days ?? 3} onBlur={(e) => { const n = Math.min(60, Math.max(1, Math.round(+e.target.value))); if (n !== s.days) run(() => editSticker(s.id, { days: n })) }} className={`${sel} w-20`} /></label>}
++      <label className="flex items-center gap-2"><input type="checkbox" checked={!s.off} onChange={(e) => run(() => editSticker(s.id, { off: !e.target.checked }))} />Show in shop</label>
++      {waiting.filter((r) => r.sticker_id === s.id).map((r) => <a key={r.phone} className="block underline" target="_blank" rel="noreferrer" href={`https://wa.me/${r.phone}?text=${encodeURIComponent(s.name + " is back in stock.")}`}>Tell +{r.phone}</a>)}</li>)}</ul></div>)
+ }
+ function AnimeTab() {
+   const reqs = getAnimeRequests()
+diff --git a/src/pages/Cart.tsx b/src/pages/Cart.tsx
+index 57b3b48..1b01a79 100644
+--- a/src/pages/Cart.tsx
++++ b/src/pages/Cart.tsx
+@@ -22,8 +22,8 @@ export default function Cart() {
+     try {
+       saveNumber(num); saveName(name.trim())
+       const o = await placeOrder({ buyer_name: name.trim(), buyer_phone: num, place, branch: pl.cts ? branch.trim() : "", items: {
+-        singles: singles.map((x) => ({ name: findSticker(x.id)?.name ?? x.id, size: x.size, qty: x.qty })),
+-        packs: packs.map((p) => ({ size: p.size, names: p.ids.map((i) => findSticker(i)?.name ?? "Custom sticker (Legendary)") })),
++        singles: singles.map((x) => ({ id: x.id, name: findSticker(x.id)?.name ?? x.id, size: x.size, qty: x.qty })),
++        packs: packs.map((p) => ({ size: p.size, ids: p.ids, names: p.ids.map((i) => findSticker(i)?.name ?? "Custom sticker (Legendary)") })),
+         rewards: rewards.map((r) => r.text), custom: hasCustom ? { size: "4 x 6", text: "", in_pack: true } : undefined } })
+       if (chat) chat.location.href = waLink(orderMessage(o))
+       location.hash = "/order/" + o.id
+diff --git a/src/pages/Shop.tsx b/src/pages/Shop.tsx
+index 6718340..e74786b 100644
+--- a/src/pages/Shop.tsx
++++ b/src/pages/Shop.tsx
+@@ -3,7 +3,8 @@ import { useRoute } from "../app/router"
+ import { Btn, Page } from "../app/ui"
+ import { SizeRef } from "../components/SizeRef"
+ import { TOPICS, type Sticker } from "../data/stickers"
+-import { liveStickers } from "../lib/catalog"
++import { react, reacted, shopStickers, soldOut, stockLabel } from "../lib/catalog"
++import { savedNumber } from "../lib/server"
+ import { allAnime } from "../lib/catalog"
+ import { norm } from "../data/anime"
+ import { getTaste, saveTaste, score, weights } from "../lib/taste"
+@@ -12,32 +13,35 @@ import { addSingle, cartCount, useTick } from "../lib/server"
+ const sel = "h-11 border border-border bg-card px-3"
+ export default function Shop() {
+   useTick()
+-  const [q, setQ] = useState(""), [anime, setAnime] = useState(""), [topic, setTopic] = useState(useRoute().query.get("topic") ?? ""), [hand, setHand] = useState(false), [pick, setPick] = useState<Sticker | null>(null), [z, setZ] = useState(SIZES[0])
+-  const taste = getTaste(), [wish, setWish] = useState(false), all = liveStickers(), w = weights(taste), animes = [...new Set(all.filter((s) => s.topic === "Anime").map((s) => s.anime))]
++  const [q, setQ] = useState(""), [anime, setAnime] = useState(""), [topic, setTopic] = useState(useRoute().query.get("topic") ?? ""), [hand, setHand] = useState(false), [pick, setPick] = useState<Sticker | null>(null), [z, setZ] = useState(SIZES[0]), [num, setNum] = useState(savedNumber()), [msg, setMsg] = useState("")
++  const taste = getTaste(), [wish, setWish] = useState(false), all = shopStickers(), w = weights(taste), animes = [...new Set(all.filter((s) => s.topic === "Anime").map((s) => s.anime))]
+   const aliases = (a: string) => [a, ...(allAnime().find((x) => x.name === a)?.alias ?? [])].map(norm)
+   const hit = (s: Sticker) => { const n = norm(q); return !n || norm(s.name).includes(n) || norm(s.topic).includes(n) || aliases(s.anime).some((x) => x.includes(n)) }
+-  const list = all.filter((s) => !taste.less.includes(s.id) && (!wish || taste.wish.includes(s.id)) && (!topic || s.topic === topic) && (!anime || s.anime === anime) && (!hand || IN_HAND[s.id]) && hit(s)).sort((a, b) => score(w, b) - score(w, a))
+-  const open = (s: Sticker) => { setPick(s); setZ(SIZES.find((x) => x.label === IN_HAND[s.id]) ?? SIZES[0]) }
++  const list = all.filter((s) => !taste.less.includes(s.id) && (!wish || taste.wish.includes(s.id)) && (!topic || s.topic === topic) && (!anime || s.anime === anime) && (!hand || !!s.stock) && hit(s)).sort((a, b) => score(w, b) - score(w, a) || (b.hot ?? 0) - (a.hot ?? 0))
++  const act = (f: Promise<void>) => { setMsg(""); f.catch((x) => setMsg((x as Error).message)) }
++  const open = (s: Sticker) => { setMsg(""); setPick(s); setZ(SIZES.find((x) => x.label === IN_HAND[s.id]) ?? SIZES[0]) }
+   return (<Page title="Shop" lead="Buy single stickers. Pick a topic, tap a sticker, choose its size and add it to your cart.">
+     <div className="mb-3 flex gap-2 overflow-x-auto pb-1">{["", ...TOPICS].map((t) => <Btn key={t} className="shrink-0" variant={topic === t ? "primary" : "secondary"} aria-pressed={topic === t} onClick={() => { setTopic(t); setAnime("") }}>{t || "Everything"}</Btn>)}</div>
+     <div className="flex flex-wrap items-center gap-2">
+       <input aria-label="Search" placeholder="Search stickers or topics" value={q} onChange={(e) => setQ(e.target.value)} className={sel} />
+       {(!topic || topic === "Anime") && <select aria-label="Anime" value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}><option value="">All anime</option>{animes.map((a) => <option key={a}>{a}</option>)}</select>}
+-      <Btn variant={hand ? "primary" : "secondary"} aria-pressed={hand} onClick={() => setHand(!hand)}>In hand</Btn>
++      <Btn variant={hand ? "primary" : "secondary"} aria-pressed={hand} onClick={() => setHand(!hand)}>Available now</Btn>
+       <Btn variant={wish ? "primary" : "secondary"} aria-pressed={wish} onClick={() => setWish(!wish)}>Wishlist</Btn>
+       <a href="#/cart" className="ml-auto font-semibold text-accent underline">Cart ({cartCount()})</a>
+     </div>
+     {taste.done && Object.keys(w).length > 0 && !anime && !q && <p className="mt-3 text-[13px] text-muted-foreground">Sorted for you. <a href="#/interests" className="underline">Change your interests</a></p>}
+-    {!list.length && <p className="mt-4">{hand ? "No stickers are marked in hand yet." : "No stickers match."}</p>}
++    {!list.length && <p className="mt-4">{hand ? "Nothing is on hand right now." : "No stickers match."}</p>}
+     <ul className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{list.map((s) => <li key={s.id}><button className="w-full text-left" onClick={() => open(s)}>
+       <div className={`r-${s.tier} pcard !h-auto aspect-[3/4]`}><img src={s.src} alt={s.name} loading="lazy" /></div>
+-      <span className="mt-2 block font-semibold">{s.name}</span>{IN_HAND[s.id] && <span className="inline-block bg-[var(--flame)] px-2 py-0.5 text-[12px] font-semibold text-[var(--deep)]">In hand: {IN_HAND[s.id]}</span>}</button></li>)}</ul>
++      <span className="mt-2 block font-semibold">{s.name}</span><span className="block text-[12px] text-muted-foreground">{stockLabel(s)}{s.likes ? `, ${s.likes} ${s.likes === 1 ? "like" : "likes"}` : ""}</span></button></li>)}</ul>
+     {pick && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={() => setPick(null)}>
+       <div role="dialog" aria-label={pick.name} className="max-h-[90dvh] w-full max-w-[460px] overflow-y-auto bg-background p-5 pb-8" onClick={(e) => e.stopPropagation()}>
+         <div className="flex justify-between"><b className="t-section">{pick.name}</b><button aria-label="Close" className="size-11 text-[24px]" onClick={() => setPick(null)}>×</button></div>
+-        <div className="my-2 flex gap-2"><Btn variant="secondary" onClick={() => saveTaste({ ...taste, wish: taste.wish.includes(pick.id) ? taste.wish.filter((x) => x !== pick.id) : [...taste.wish, pick.id] })}>{taste.wish.includes(pick.id) ? "Remove from wishlist" : "Add to wishlist"}</Btn><Btn variant="secondary" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); setPick(null) }}>See less</Btn></div>
++        <div className="my-2 flex flex-wrap gap-2"><Btn variant="secondary" aria-pressed={reacted(pick.id, "like")} onClick={() => act(react(pick.id, "like", !reacted(pick.id, "like")))}>{reacted(pick.id, "like") ? "Liked" : "Like"}</Btn><Btn variant="secondary" onClick={() => saveTaste({ ...taste, wish: taste.wish.includes(pick.id) ? taste.wish.filter((x) => x !== pick.id) : [...taste.wish, pick.id] })}>{taste.wish.includes(pick.id) ? "Remove from wishlist" : "Add to wishlist"}</Btn><Btn variant="secondary" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); setPick(null) }}>See less</Btn></div>
++        {soldOut(pick) ? (reacted(pick.id, "notify") ? <p className="font-semibold">We will message you when it is back.</p> : <div className="space-y-2"><label className="block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value)} className={`${sel} mt-1 block w-full`} /></label><Btn className="w-full" onClick={() => act(react(pick.id, "notify", true, num))}>Tell me when it's back</Btn></div>) : <>
+         <SizeRef z={z} />
+         <div className="mt-3 grid grid-cols-3 gap-2">{SIZES.map((x) => <Btn key={x.label} variant={x === z ? "primary" : "secondary"} className="!px-2" onClick={() => setZ(x)}>{x.label}</Btn>)}</div>
+-        <Btn variant="flame" className="mt-4 w-full" onClick={() => { addSingle(pick.id, z.label); setPick(null) }}>Add to cart, {mk(z.price)}</Btn></div></div>}
++        <Btn variant="flame" className="mt-4 w-full" onClick={() => { addSingle(pick.id, z.label); setPick(null) }}>Add to cart, {mk(z.price)}</Btn></>}
++        {msg && <p role="alert" className="mt-2 text-destructive">{msg}</p>}</div></div>}
+   </Page>)
+ }
+diff --git a/supabase/migrations/0004_stickers.sql b/supabase/migrations/0004_stickers.sql
+new file mode 100644
+index 0000000..09ac99a
+--- /dev/null
++++ b/supabase/migrations/0004_stickers.sql
+@@ -0,0 +1,158 @@
++-- Stickers, stock, shared likes. Run once, after 0003.
++create table public.stickers (
++  id text primary key, name text not null, topic text not null, anime text not null default 'Other',
++  tier text not null default 'common' check (tier in ('common','rare','epic')), image text not null,
++  source text not null default 'made' check (source in ('ordered','made')),
++  stock int not null default 0 check (stock >= 0), days int not null default 3 check (days between 1 and 60),
++  off boolean not null default false
++);
++insert into public.stickers (id,name,topic,anime,tier,image) values
++('s01','Quotes 01','Anime','Quotes','common','/stickers/s01.jpg'),
++('s02','Other 02','Anime','Other','common','/stickers/s02.jpg'),
++('s03','Attack on Titan 03','Anime','Attack on Titan','rare','/stickers/s03.jpg'),
++('s05','Quotes 05','Anime','Quotes','common','/stickers/s05.jpg'),
++('s06','Other 06','Anime','Other','epic','/stickers/s06.jpg'),
++('s07','Quotes 07','Anime','Quotes','common','/stickers/s07.jpg'),
++('s08','Attack on Titan 08','Anime','Attack on Titan','common','/stickers/s08.jpg'),
++('s09','Other 09','Anime','Other','rare','/stickers/s09.jpg'),
++('s10','Attack on Titan 10','Anime','Attack on Titan','common','/stickers/s10.jpg'),
++('s11','Bleach 11','Anime','Bleach','common','/stickers/s11.jpg'),
++('s12','Attack on Titan 12','Anime','Attack on Titan','epic','/stickers/s12.jpg'),
++('s13','Attack on Titan 13','Anime','Attack on Titan','common','/stickers/s13.jpg'),
++('s14','Other 14','Anime','Other','common','/stickers/s14.jpg'),
++('s15','Berserk 15','Anime','Berserk','rare','/stickers/s15.jpg'),
++('s16','Other 16','Anime','Other','common','/stickers/s16.jpg'),
++('s18','Frieren: Beyond Journey''s End 18','Anime','Frieren: Beyond Journey''s End','epic','/stickers/s18.jpg'),
++('s19','Frieren: Beyond Journey''s End 19','Anime','Frieren: Beyond Journey''s End','common','/stickers/s19.jpg'),
++('s20','Frieren: Beyond Journey''s End 20','Anime','Frieren: Beyond Journey''s End','common','/stickers/s20.jpg'),
++('s21','Frieren: Beyond Journey''s End 21','Anime','Frieren: Beyond Journey''s End','rare','/stickers/s21.jpg'),
++('s22','Naruto 22','Anime','Naruto','common','/stickers/s22.jpg'),
++('s23','Naruto 23','Anime','Naruto','common','/stickers/s23.jpg'),
++('s24','Naruto 24','Anime','Naruto','epic','/stickers/s24.jpg'),
++('s25','Naruto 25','Anime','Naruto','common','/stickers/s25.jpg'),
++('s26','Berserk 26','Anime','Berserk','common','/stickers/s26.jpg'),
++('s27','Berserk 27','Anime','Berserk','rare','/stickers/s27.jpg'),
++('s28','The Apothecary Diaries 28','Anime','The Apothecary Diaries','common','/stickers/s28.jpg'),
++('s29','The Apothecary Diaries 29','Anime','The Apothecary Diaries','common','/stickers/s29.jpg'),
++('s30','Bleach 30','Anime','Bleach','epic','/stickers/s30.jpg'),
++('s31','Bleach 31','Anime','Bleach','common','/stickers/s31.jpg'),
++('s32','Bleach 32','Anime','Bleach','common','/stickers/s32.jpg'),
++('s33','Bleach 33','Anime','Bleach','rare','/stickers/s33.jpg'),
++('s34','Bleach 34','Anime','Bleach','common','/stickers/s34.jpg'),
++('s35','Bleach 35','Anime','Bleach','common','/stickers/s35.jpg'),
++('s36','Attack on Titan 36','Anime','Attack on Titan','epic','/stickers/s36.jpg'),
++('s37','Attack on Titan 37','Anime','Attack on Titan','common','/stickers/s37.jpg'),
++('s38','Other 38','Anime','Other','common','/stickers/s38.jpg'),
++('s39','One Piece 39','Anime','One Piece','rare','/stickers/s39.jpg'),
++('s43','One Piece 43','Anime','One Piece','common','/stickers/s43.jpg'),
++('s44','One Piece 44','Anime','One Piece','common','/stickers/s44.jpg'),
++('s45','One Piece 45','Anime','One Piece','rare','/stickers/s45.jpg'),
++('s46','One Piece 46','Anime','One Piece','common','/stickers/s46.jpg'),
++('s47','Quotes 47','Anime','Quotes','common','/stickers/s47.jpg'),
++('s48','Other 48','Anime','Other','epic','/stickers/s48.jpg'),
++('s49','Other 49','Anime','Other','common','/stickers/s49.jpg'),
++('s50','Quotes 50','Anime','Quotes','common','/stickers/s50.jpg'),
++('s51','One Piece 51','Anime','One Piece','rare','/stickers/s51.jpg'),
++('s52','Attack on Titan 52','Anime','Attack on Titan','common','/stickers/s52.jpg'),
++('memes-1','Memes 1','Memes','Other','common','/stickers/topics/memes-1.svg'),
++('memes-2','Memes 2','Memes','Other','common','/stickers/topics/memes-2.svg'),
++('memes-3','Memes 3','Memes','Other','rare','/stickers/topics/memes-3.svg'),
++('coding-1','Coding 1','Coding','Other','common','/stickers/topics/coding-1.svg'),
++('coding-2','Coding 2','Coding','Other','common','/stickers/topics/coding-2.svg'),
++('coding-3','Coding 3','Coding','Other','epic','/stickers/topics/coding-3.svg'),
++('engineering-1','Engineering 1','Engineering','Other','common','/stickers/topics/engineering-1.svg'),
++('engineering-2','Engineering 2','Engineering','Other','common','/stickers/topics/engineering-2.svg'),
++('engineering-3','Engineering 3','Engineering','Other','rare','/stickers/topics/engineering-3.svg'),
++('finance-1','Finance 1','Finance','Other','common','/stickers/topics/finance-1.svg'),
++('finance-2','Finance 2','Finance','Other','common','/stickers/topics/finance-2.svg'),
++('finance-3','Finance 3','Finance','Other','epic','/stickers/topics/finance-3.svg'),
++('accounting-1','Accounting 1','Accounting','Other','common','/stickers/topics/accounting-1.svg'),
++('accounting-2','Accounting 2','Accounting','Other','common','/stickers/topics/accounting-2.svg'),
++('accounting-3','Accounting 3','Accounting','Other','rare','/stickers/topics/accounting-3.svg'),
++('business-1','Business 1','Business','Other','common','/stickers/topics/business-1.svg'),
++('business-2','Business 2','Business','Other','common','/stickers/topics/business-2.svg'),
++('business-3','Business 3','Business','Other','epic','/stickers/topics/business-3.svg'),
++('health-1','Health 1','Health','Other','common','/stickers/topics/health-1.svg'),
++('health-2','Health 2','Health','Other','common','/stickers/topics/health-2.svg'),
++('health-3','Health 3','Health','Other','rare','/stickers/topics/health-3.svg');
++create table public.reactions (
++  sticker_id text references public.stickers on delete cascade, visitor uuid,
++  kind text check (kind in ('like','notify')), phone text, created_at timestamptz not null default now(),
++  primary key (sticker_id, visitor, kind)
++);
++alter table public.stickers enable row level security;
++alter table public.reactions enable row level security;
++create policy "anyone sees stickers" on public.stickers for select using (true);
++create policy "admin manages stickers" on public.stickers for all using (public.is_admin()) with check (public.is_admin());
++create policy "admin reads reactions" on public.reactions for select using (public.is_admin());
++create policy "admin clears reactions" on public.reactions for delete using (public.is_admin());
++grant select on public.stickers to anon, authenticated;
++grant insert, update on public.stickers to authenticated;
++grant select, delete on public.reactions to authenticated;
++
++create function public.shop() returns jsonb language sql stable security definer set search_path = '' as
++$$
++  select coalesce(jsonb_agg(to_jsonb(s) || jsonb_build_object('likes',
++    (select count(*) from public.reactions r where r.sticker_id = s.id and r.kind = 'like'),
++    'hot', (select count(*) from public.reactions r where r.sticker_id = s.id and r.kind = 'like' and r.created_at > now() - interval '30 days'))
++    order by s.id), '[]') from public.stickers s
++$$;
++create function public.react(sticker text, who uuid, what text, is_on boolean, number text default null) returns void
++language plpgsql security definer set search_path = '' as
++$$
++declare ph text := public.norm_phone(number);
++begin
++  if not is_on then delete from public.reactions where sticker_id = sticker and visitor = who and kind = what; return; end if;
++  if what = 'notify' and ph is null then raise exception 'Enter a Malawi WhatsApp number.'; end if;
++  if (select count(*) from public.reactions where visitor = who and created_at > now() - interval '1 minute') >= 60 then raise exception 'Slow down a little.'; end if;
++  insert into public.reactions (sticker_id, visitor, kind, phone) values (sticker, who, what, ph) on conflict do nothing;
++end $$;
++
++-- Stock is taken in the same step as the order, with the sticker locked, so two people cannot buy the last one.
++alter table public.orders add column taken jsonb not null default '{}';
++create function public.order_with_stock(request uuid, buyer_name text, buyer_phone text, place text, branch text, items jsonb)
++returns jsonb language plpgsql security definer set search_path = '' as
++$$
++declare had boolean; res jsonb; w record; s public.stickers; n int; took jsonb := '{}';
++begin
++  perform pg_advisory_xact_lock(hashtext(request::text));
++  had := exists (select 1 from public.orders where request_key = request);
++  res := public.place_order(request, buyer_name, buyer_phone, place, branch, items);
++  if had then return res; end if;
++  for w in
++    select id, sum(q)::int q from (
++      select x->>'id' id, (x->>'qty')::int q from jsonb_array_elements(coalesce(items->'singles','[]')) x
++      union all
++      select v, 1 from jsonb_array_elements(coalesce(items->'packs','[]')) p, jsonb_array_elements_text(coalesce(p->'ids','[]')) v
++    ) t where id is not null group by id order by id
++  loop
++    select * into s from public.stickers where id = w.id for update;
++    if not found then continue; end if;
++    if s.off or (s.source = 'ordered' and s.stock < w.q) then
++      raise exception '% is sold out or has too few left. Change your cart.', s.name;
++    end if;
++    n := least(s.stock, w.q);
++    update public.stickers set stock = stock - n where id = s.id;
++    took := took || jsonb_build_object(s.id, n);
++  end loop;
++  update public.orders set taken = took where id = res->>'id';
++  return res;
++end $$;
++revoke execute on function public.place_order(uuid,text,text,text,text,jsonb) from public, anon, authenticated;
++
++-- Cancelling puts stock back; reopening takes it again.
++create function public.restock() returns trigger language plpgsql security definer set search_path = '' as
++$$
++declare k text; v int; dir int := case when new.status = 'Cancelled' then 1 else -1 end;
++begin
++  for k, v in select key, value::int from jsonb_each_text(new.taken) loop
++    update public.stickers set stock = greatest(stock + dir * v, 0) where id = k;
++  end loop;
++  return new;
++end $$;
++create trigger on_cancel after update of status on public.orders for each row
++when ((old.status = 'Cancelled') <> (new.status = 'Cancelled')) execute function public.restock();
++
++insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
++values ('stickers', 'stickers', true, 1048576, array['image/jpeg','image/png','image/webp']);
++create policy "admin adds sticker pictures" on storage.objects for insert with check (bucket_id = 'stickers' and public.is_admin());

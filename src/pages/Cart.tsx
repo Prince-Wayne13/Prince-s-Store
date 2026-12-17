@@ -22,8 +22,8 @@ export default function Cart() {
     try {
       saveNumber(num); saveName(name.trim())
       const o = await placeOrder({ buyer_name: name.trim(), buyer_phone: num, place, branch: pl.cts ? branch.trim() : "", items: {
-        singles: singles.map((x) => ({ name: findSticker(x.id)?.name ?? x.id, size: x.size, qty: x.qty })),
-        packs: packs.map((p) => ({ size: p.size, names: p.ids.map((i) => findSticker(i)?.name ?? "Custom sticker (Legendary)") })),
+        singles: singles.map((x) => ({ id: x.id, name: findSticker(x.id)?.name ?? x.id, size: x.size, qty: x.qty })),
+        packs: packs.map((p) => ({ size: p.size, ids: p.ids, names: p.ids.map((i) => findSticker(i)?.name ?? "Custom sticker (Legendary)") })),
         rewards: rewards.map((r) => r.text), custom: hasCustom ? { size: "4 x 6", text: "", in_pack: true } : undefined } })
       if (chat) chat.location.href = waLink(orderMessage(o))
       location.hash = "/order/" + o.id
