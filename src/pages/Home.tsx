@@ -19,7 +19,7 @@ export default function Home() {
       <HeroSlides>
         <h1 className="display max-w-[9ch]" tabIndex={-1}>Stick what you love.</h1>
         <p className="mt-4 max-w-[36ch] text-[17px]">Anime, memes, code, money, health and more. Buy the one you want, open a surprise pack, or have your own made.</p>
-        <div className="mt-6 flex flex-wrap items-center gap-3"><Link href="#/packs" variant="flame">Open a pack</Link><Link href="#/shop" variant="flame">Browse the shop</Link></div>
+        <div className="mt-6 flex flex-wrap items-center gap-3"><Link href="#/packs" variant="flame">Open a pack</Link><Link href="#/shop" variant="secondary">Browse the shop</Link></div>
       </HeroSlides>
       <ul className="relative z-10 mx-4 -mt-6 grid gap-6 md:grid-cols-3">{CARDS.map((c) => <li key={c.title} className="flex"><CutoutCard {...c} /></li>)}</ul>
     </div></div>

@@ -195,9 +195,9 @@ h1:focus, h1:focus-visible { outline: none; }
 .cgrid, .cgrid > div { position: fixed; inset: 0; pointer-events: none; }
 .cgrid { z-index: -1; }
 /* One cool colour covers 60% of the backdrop so the grid and the dark text read clearly */
-.cgrid-wash { background: var(--wash); opacity: .6; }
+.cgrid-wash { background: var(--wash); opacity: .25; }
 .cgrid-base, .cgrid-hi { background-image: linear-gradient(to right, var(--line) 1px, transparent 1px), linear-gradient(to bottom, var(--line) 1px, transparent 1px); background-size: 28px 28px; }
-.cgrid-base { --line: var(--grid-line); } .cgrid-hi { --line: var(--grid-hi); -webkit-mask-image: radial-gradient(200px 200px at var(--mx,-999px) var(--my,-999px), #000, transparent); mask-image: radial-gradient(200px 200px at var(--mx,-999px) var(--my,-999px), #000, transparent); }
+.cgrid-base { display: none; } .cgrid-base { --line: var(--grid-line); } .cgrid-hi { --line: var(--grid-hi); -webkit-mask-image: radial-gradient(200px 200px at var(--mx,-999px) var(--my,-999px), #000, transparent); mask-image: radial-gradient(200px 200px at var(--mx,-999px) var(--my,-999px), #000, transparent); }
 .cgrid-glow { background: radial-gradient(260px 260px at var(--mx,-999px) var(--my,-999px), var(--glow), transparent); }
 @media (prefers-reduced-motion: reduce) { .cgrid-hi, .cgrid-glow { display: none; } }
 /* boxed content sits on paper so the grid never runs through text */
@@ -252,3 +252,8 @@ nav a:active { scale: 1.08 0.9; transition-duration: 60ms; }
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
   .tour-ring, .tour-arrow path { animation: none !important; }
 }
+
+.heart { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--card); color: var(--card-foreground); }
+.heart:active { scale: .85; }
+.heart[aria-pressed="true"] { color: #B3261E; animation: react 320ms var(--spring); }
+.heart[aria-pressed="true"] path { fill: currentColor; }

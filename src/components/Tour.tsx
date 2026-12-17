@@ -11,7 +11,7 @@ const STEPS: Step[] = [
   { on: "/", title: "Welcome to Prince's", text: "I'll show you around, one small thing at a time. When I point at something, press it." },
   { on: "/", at: nav("/shop"), press: true, title: "Press Shop", text: "This is where the stickers are. Press it and we'll go there." },
   { on: "/shop", at: 'input[aria-label="Search"]', title: "You're in the Shop", text: "Every sticker we sell is on this page. If you know what you want, type its name here. If not, just scroll." },
-  { on: "/shop", at: '[data-tour="choose"]', press: true, optional: true, title: "Press Choose size", text: "Say you like this one. Press the button to open it." },
+  { on: "/shop", at: '[data-tour="choose"]', press: true, optional: true, title: "Tap a sticker", text: "Say you like this one. Tap the picture to open it." },
   { on: "/shop", at: '[data-tour="sizes"]', optional: true, title: "These are the sizes", text: "Press a size and the price changes. Add to cart, underneath, saves the sticker for when you order." },
   { on: "/shop", at: '[data-tour="close"]', press: true, optional: true, title: "Now close it", text: "We're only looking for now. Press the X." },
   { on: "/shop", at: nav("/cart"), press: true, title: "Press Cart", text: "Let's see where a sticker goes after you add it." },
