@@ -19,13 +19,22 @@ import Account from "../pages/Account"
 import OrderPage from "../pages/Order"
 import Admin from "../pages/Admin"
 import Login from "../pages/Login"
+import { currentUser } from "../lib/auth"
+import { read, write, useTick } from "../lib/store"
 import { refreshUser } from "../lib/auth"
 import { loadPayMethods } from "../lib/payments"
 import { getTaste } from "../lib/taste"
 import { Page } from "./ui"
 export default function App() {
-  const r = useRoute(); useEffect(() => { refreshUser(); loadPayMethods() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); if (r.path === "/" && !getTaste().done) location.hash = "/welcome" }, [r.path])
+  const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }); loadPayMethods() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
+  useTick(); const me = currentUser(), guest = read("guest", false)
+  // First visit asks how to come in. Onboarding questions are only for new accounts.
+  useEffect(() => { if (r.path !== "/") return; if (!me && !guest) location.hash = "/start"; else if (me && !getTaste().done) location.hash = "/welcome" }, [r.path, !!me, guest])
+  // Google and email links return here before the session has loaded, so move on once it has.
+  useEffect(() => { if (me && r.path === "/start") location.hash = "/" }, [r.path, !!me])
   const k = r.segs[0] ?? ""
-    const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : k === "login" || k === "signup" ? <Login key={k} create={k === "signup"} /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
-  return (<div className="min-h-dvh pb-14 md:pb-0"><CursorGrid /><Nav />{page}<Footer /></div>)
+  if (k === "start" || k === "login" || k === "signup" || k === "reset") return <Login key={k} mode={k} />
+  const ask = !!me && getTaste().done && Date.now() - read("tasteCheck", 0) > 30 * 86400000
+    const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
+  return (<div className="min-h-dvh pb-14 md:pb-0"><CursorGrid /><Nav />{ask && <div role="dialog" aria-label="Your interests" className="fixed inset-x-4 bottom-20 z-40 mx-auto max-w-[420px] border border-border bg-card p-4 shadow-xl"><p className="font-semibold">Still into {getTaste().topics.join(", ") || "the same things"}?</p><div className="mt-3 flex gap-4"><button className="underline" onClick={() => write("tasteCheck", Date.now())}>Yes</button><a className="underline" href="#/interests" onClick={() => write("tasteCheck", Date.now())}>Change</a></div></div>}{page}<Footer /></div>)
 }

@@ -1,0 +1,382 @@
+diff --git a/SETUP.md b/SETUP.md
+index 4dc69b6..55d2a85 100644
+--- a/SETUP.md
++++ b/SETUP.md
+@@ -4,7 +4,7 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+ 
+ 1. **Make the project.** Go to supabase.com, sign up, press *New project*.
+ 2. **Make the tables.** In Supabase open *SQL Editor*, paste everything from `supabase/migrations/0001_foundation.sql`, press *Run*.
+-3. **Turn off email confirmation.** *Authentication → Sign In / Providers → Email*: keep Email on, turn **Confirm email** off. (Customers log in with their number. No SMS provider needed.)
++3. **Sign-in.** Run `supabase/migrations/0002_email_google.sql` too. Under *Authentication → URL Configuration* set the Site URL to your site and add it (and `http://localhost:5173/**`) to Redirect URLs. Under *Providers* enable **Google** with a client ID and secret from Google Cloud. For reset emails to reach customers, set up *SMTP*.
+ 4. **Make yourself admin.** *Authentication → Users → Add user*: your real email, a strong password, auto-confirm on. Then in *SQL Editor* run this with your email:
+    ```sql
+    insert into public.admins select id from auth.users where email = 'you@example.com';
+@@ -18,13 +18,5 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+ - [ ] `#/admin` asks for your authenticator code and will not open with a customer's login.
+ - [ ] In Supabase *Table Editor*, all three tables show RLS enabled.
+ 
+-## A customer forgot their password
+-Only after they message you from that same WhatsApp number, run in *SQL Editor* (change the number and the temporary password):
+-```sql
+-update auth.users set encrypted_password = extensions.crypt('TEMP-PASSWORD', extensions.gen_salt('bf'))
+-where email = '265890123456@phone.princesstore.app';
+-```
+-
+-## Still to do before launch
+-- The 5-wrong-tries lock only exists in test mode. Live, you only have Supabase's general rate limits.
+-- Orders, stickers, winners and posts still save on the phone. Orders move to the database in the next step.
++## Still to do
++- Orders, stickers, streaks and taste still save on the phone.
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index de417e5..b99b5b7 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -19,13 +19,22 @@ import Account from "../pages/Account"
+ import OrderPage from "../pages/Order"
+ import Admin from "../pages/Admin"
+ import Login from "../pages/Login"
++import { currentUser } from "../lib/auth"
++import { read, write, useTick } from "../lib/store"
+ import { refreshUser } from "../lib/auth"
+ import { loadPayMethods } from "../lib/payments"
+ import { getTaste } from "../lib/taste"
+ import { Page } from "./ui"
+ export default function App() {
+-  const r = useRoute(); useEffect(() => { refreshUser(); loadPayMethods() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); if (r.path === "/" && !getTaste().done) location.hash = "/welcome" }, [r.path])
++  const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }); loadPayMethods() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
++  useTick(); const me = currentUser(), guest = read("guest", false)
++  // First visit asks how to come in. Onboarding questions are only for new accounts.
++  useEffect(() => { if (r.path !== "/") return; if (!me && !guest) location.hash = "/start"; else if (me && !getTaste().done) location.hash = "/welcome" }, [r.path, !!me, guest])
++  // Google and email links return here before the session has loaded, so move on once it has.
++  useEffect(() => { if (me && r.path === "/start") location.hash = "/" }, [r.path, !!me])
+   const k = r.segs[0] ?? ""
+-    const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : k === "login" || k === "signup" ? <Login key={k} create={k === "signup"} /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
+-  return (<div className="min-h-dvh pb-14 md:pb-0"><CursorGrid /><Nav />{page}<Footer /></div>)
++  if (k === "start" || k === "login" || k === "signup" || k === "reset") return <Login key={k} mode={k} />
++  const ask = !!me && getTaste().done && Date.now() - read("tasteCheck", 0) > 30 * 86400000
++    const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
++  return (<div className="min-h-dvh pb-14 md:pb-0"><CursorGrid /><Nav />{ask && <div role="dialog" aria-label="Your interests" className="fixed inset-x-4 bottom-20 z-40 mx-auto max-w-[420px] border border-border bg-card p-4 shadow-xl"><p className="font-semibold">Still into {getTaste().topics.join(", ") || "the same things"}?</p><div className="mt-3 flex gap-4"><button className="underline" onClick={() => write("tasteCheck", Date.now())}>Yes</button><a className="underline" href="#/interests" onClick={() => write("tasteCheck", Date.now())}>Change</a></div></div>}{page}<Footer /></div>)
+ }
+diff --git a/src/app/Shell.tsx b/src/app/Shell.tsx
+index 1b5db6e..6dc7fe9 100644
+--- a/src/app/Shell.tsx
++++ b/src/app/Shell.tsx
+@@ -1,4 +1,5 @@
+ import { useEffect, useState } from "react"
++import { currentUser } from "../lib/auth"
+ import { cx } from "../lib/cx"
+ import { useRoute } from "./router"
+ import { cartCount, orderStreak, REWARD_STEPS, streak, useTick } from "../lib/server"
+@@ -13,7 +14,7 @@ export const toggleTheme = () => { const t = theme() === "dark" ? "light" : "dar
+ export const isDark = () => (read("theme", theme()) === "dark")
+ const icon = "grid size-11 shrink-0 place-items-center"
+ export function Nav() {
+-  const r = useRoute(); useTick(); const n = cartCount(), days = streak(), os = orderStreak(), [open, setOpen] = useState<"" | "streak" | "more">("")
++  const r = useRoute(); useTick(); const me = currentUser(); const n = cartCount(), days = streak(), os = orderStreak(), [open, setOpen] = useState<"" | "streak" | "more">("")
+   useEffect(() => setOpen(""), [r.path])
+   useEffect(() => { const f = (e: KeyboardEvent) => e.key === "Escape" && setOpen(""); addEventListener("keydown", f); return () => removeEventListener("keydown", f) }, [])
+   const on = (p: string) => (p === "/" ? r.path === "/" : r.path.startsWith(p))
+@@ -25,21 +26,22 @@ export function Nav() {
+       <a href="#/" className="display mr-auto !text-[20px] !leading-none">Prince's</a>
+       <nav aria-label="Main" className="mr-auto hidden items-center lg:flex">{MAIN.map(([l, p]) => <a key={p} href={"#" + p} aria-current={on(p) ? "page" : undefined} className={cx("relative px-3 py-2 font-semibold", !on(p) && "text-muted-foreground")}>{l}{on(p) && <span className="absolute inset-x-3 bottom-0 h-[2px] bg-accent" />}</a>)}
+         <button aria-expanded={open === "more"} onClick={() => toggle("more")} className="flex items-center gap-1 px-3 py-2 font-semibold text-muted-foreground">More <Icon name="chevDown" size={14} /></button></nav>
+-      <button aria-expanded={open === "streak"} aria-label={`${days}-day streak, ${os.n} order streak. Show details`} onClick={() => toggle("streak")} className="flex h-11 items-center gap-2 px-2">
++      {me && <button aria-expanded={open === "streak"} aria-label={`${days}-day streak, ${os.n} order streak. Show details`} onClick={() => toggle("streak")} className="flex h-11 items-center gap-2 px-2">
+         <Icon name="flame" size={20} className={days > 0 ? "fill-[var(--flame)] text-accent" : "text-muted-foreground"} />
+-        <span className="flex flex-col gap-1"><b className="text-left leading-none">{days}</b><span className="block h-1.5 w-10 bg-muted sm:w-16"><span className="block h-1.5 bg-[var(--flame)]" style={{ width: `${Math.min(100, (os.n / next) * 100)}%` }} /></span></span></button>
++        <span className="flex flex-col gap-1"><b className="text-left leading-none">{days}</b><span className="block h-1.5 w-10 bg-muted sm:w-16"><span className="block h-1.5 bg-[var(--flame)]" style={{ width: `${Math.min(100, (os.n / next) * 100)}%` }} /></span></span></button>}
++      {me?.admin && <a href="#/admin" className="px-2 font-semibold text-accent">Admin</a>}
+       <button aria-label="Switch light or dark" onClick={toggleTheme} className={icon}><Icon name={theme() === "dark" ? "sun" : "moon"} size={20} /></button>
+       <a href="#/account" aria-label="Your profile" className={cx(icon, on("/account") && "text-accent")}><Icon name="user" size={20} /></a>
+       <a href="#/cart" aria-label={`Cart, ${n} items`} className={cx(icon, "relative hidden lg:grid", on("/cart") && "text-accent")}><Icon name="cart" size={20} />{n > 0 && <b className="round absolute right-0 top-1 min-w-4 bg-[var(--flame)] px-1 text-center text-[10px] text-[var(--deep)]">{n}</b>}</a>
+       {open === "streak" && <div role="dialog" aria-label="Your streaks" className="absolute right-3 top-[66px] max-h-[75dvh] w-[min(360px,calc(100vw-24px))] overflow-y-auto border border-border p-4 shadow-xl"><StreakPanel /><a href="#/account" className="mt-3 inline-block font-semibold text-accent underline">Open your profile</a></div>}
+     </div></header>
+-    {open === "more" && <div className="fixed bottom-14 right-0 z-40 w-full border border-border p-2 shadow-xl lg:bottom-auto lg:right-[max(24px,calc((100vw-1200px)/2))] lg:top-16 lg:w-60"><div className="lg:hidden">{[MAIN[3], MAIN[4]].map(item)}</div>{MORE.map(item)}</div>}
++    {open === "more" && <div className="fixed bottom-14 right-0 z-40 w-full border border-border p-2 shadow-xl lg:bottom-auto lg:right-[max(24px,calc((100vw-1200px)/2))] lg:top-16 lg:w-60"><div className="lg:hidden">{[MAIN[3], MAIN[4]].map(item)}</div>{MORE.filter(([l]) => !me || l !== "Log in").map(item)}</div>}
+     <nav aria-label="Main (phone)" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
+       {[...MAIN.slice(0, 3), ["Cart", "/cart", "cart"] as L].map(([l, p, i]) => <a key={p} href={"#" + p} className={cx("flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on(p) ? "text-accent" : "text-muted-foreground")}><Icon name={i} size={18} />{l}{p === "/cart" && n > 0 ? ` (${n})` : ""}</a>)}
+       <button aria-expanded={open === "more"} onClick={() => toggle("more")} className="flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted-foreground"><Icon name="menu" size={18} />More</button></nav></>)
+ }
+ const COLS: [string, L[]][] = [["Buy", [...MAIN.slice(1, 4), MORE[0]]], ["Yours", [["Profile", "/account", "user"], MAIN[4], MORE[1], ["Cart", "/cart", "cart"], MORE[6]]], ["Community", MORE.slice(2, 6)]]
+ export const Footer = () => (<footer className="mt-24 bg-footer text-[var(--palladian)]"><div className="wrap pb-10 pt-12">
+-  <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">{COLS.map(([h, ls]) => <div key={h}><p className="eyebrow !text-[var(--flame)]">{h}</p><ul className="mt-2">{ls.map(([l, p]) => <li key={p}><a href={"#" + p} className="inline-block py-1.5 hover:underline">{l}</a></li>)}</ul></div>)}</div>
++  <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">{COLS.map(([h, ls]) => <div key={h}><p className="eyebrow !text-[var(--flame)]">{h}</p><ul className="mt-2">{ls.filter(([l]) => l !== "Log in" || !currentUser()).map(([l, p]) => <li key={p}><a href={"#" + p} className="inline-block py-1.5 hover:underline">{l}</a></li>)}</ul></div>)}</div>
+   <p aria-hidden="true" className="display mt-10 select-none !text-[clamp(56px,15vw,200px)] !leading-[0.8]">Prince's</p>
+   <p className="mt-6 text-[12px] text-footer-muted">© {new Date().getFullYear()} Prince's Store</p></div></footer>)
+diff --git a/src/components/AdminLogin.tsx b/src/components/AdminLogin.tsx
+index 000f4ba..992e123 100644
+--- a/src/components/AdminLogin.tsx
++++ b/src/components/AdminLogin.tsx
+@@ -12,7 +12,7 @@ export function AdminLogin({ onIn }: { onIn: () => void }) {
+     if (!session) return setStep({ at: "password" })
+     const { data: listed, error } = await adminDb!.rpc("is_admin_account")
+     if (error) { setErr("Could not reach the server. Check your internet."); return setStep({ at: "password" }) }
+-    if (!listed) { await auth.signOut({ scope: "local" }); setErr("This account is not an admin."); return setStep({ at: "password" }) }
++    if (!listed) { setErr("This account is not an admin."); return setStep({ at: "password" }) }
+     const { data: aal } = await auth.mfa.getAuthenticatorAssuranceLevel()
+     if (aal?.currentLevel === "aal2") return onIn()
+     const { data: f, error: fe } = await auth.mfa.listFactors()
+diff --git a/src/lib/auth.ts b/src/lib/auth.ts
+index cdecec9..cdc27d6 100644
+--- a/src/lib/auth.ts
++++ b/src/lib/auth.ts
+@@ -1,13 +1,7 @@
+ import { read, write } from "./store"
+ import { saveName, saveNumber } from "./server"
+-import { db, live } from "./supabase"
+-// With Supabase keys set, accounts are real. Without them this is TEST MODE and accounts live on this phone only.
+-// Supabase's phone login needs a paid SMS provider, so the number is carried as a private login address instead.
+-const loginEmail = (number: string) => `${number}@phone.princesstore.app`
+-type Me = { name: string; number: string }
+-type User = { name: string; number: string; salt: string; hash: string }
+-type Tries = { n: number; until: number }
+-const MAX_TRIES = 5, LOCK_MS = 15 * 60000
++import { db } from "./supabase"
++type Me = { name: string; admin: boolean }
+ // 0890..., 890... and +265 890... are all the same person
+ export const normalise = (raw: string): string | null => {
+   let d = raw.replace(/\D/g, "")
+@@ -16,69 +10,51 @@ export const normalise = (raw: string): string | null => {
+   if (d.startsWith("0")) d = d.slice(1)
+   return d.length === 9 ? "265" + d : null
+ }
+-const users = () => read<User[]>("users", [])
+-const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("")
+-const hashOf = async (password: string, salt: string) => {
+-  if (!crypto.subtle) throw new Error("Logging in needs a secure (https) address.")
+-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"])
+-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 210000 }, key, 256)
+-  return hex(new Uint8Array(bits))
++const need = () => { if (!db) throw new Error("Accounts need the database. See SETUP.md."); return db }
++const home = () => location.origin + location.pathname
++const say = (e: { code?: string; status?: number }) => new Error(
++  e.code === "invalid_credentials" ? "Wrong email or password." : e.code === "user_already_exists" ? "That email already has an account. Log in instead."
++  : e.code === "weak_password" || e.code === "same_password" ? "Choose a different, longer password." : e.code === "email_not_confirmed" ? "Open the link we emailed you, then log in."
++  : e.status === 429 ? "Too many tries. Wait a bit and try again." : "That did not work. Check your internet and try again.")
++export const currentUser = (): Me | null => (db ? read<Me | null>("liveUser", null) : null)
++export async function logOut() {
++  await db?.auth.signOut({ scope: "local" })
++  write("liveUser", null); write("guest", false); write("verify", { code: "", status: "none", number: "" }); saveName(""); saveNumber("")
++  location.hash = "/start"
+ }
+-const start = (u: User) => { write("session", u.number); saveName(u.name); saveNumber("0" + u.number.slice(3)) }
+-export const currentUser = (): Me | null => {
+-  if (live) return read<Me | null>("liveUser", null)
+-  const n = read<string>("session", ""); return users().find((u) => u.number === n) ?? null
+-}
+-export const logOut = async () => {
+-  if (!db) { write("session", ""); return }
+-  await db.auth.signOut({ scope: "local" })
+-  write("liveUser", null); write("verify", { code: "", status: "none", number: "" }); saveName(""); saveNumber("")
+-}
+-// Reads the logged-in customer's profile from the database, including whether the store has verified their number.
+ export async function refreshUser() {
+   if (!db) return
+   const { data: { session } } = await db.auth.getSession()
+-  if (!session) { if (read<Me | null>("liveUser", null)) write("liveUser", null); return }
+-  const { data: p } = await db.from("profiles").select("name,phone,verified,verify_code").eq("id", session.user.id).maybeSingle()
+-  if (!p) return
+-  const local = "0" + p.phone.slice(3), v = read("verify", { code: "", status: "none", number: "" })
+-  write("liveUser", { name: p.name, number: p.phone }); saveName(p.name); saveNumber(local)
+-  write("verify", { code: p.verify_code, number: local, status: p.verified ? "verified" : v.code === p.verify_code && v.status === "sent" ? "sent" : "none" })
++  if (!session) { if (read("liveUser", null)) write("liveUser", null); return }
++  const [{ data: p }, { data: admin }] = await Promise.all([db.from("profiles").select("name,phone,verified,verify_code").eq("id", session.user.id).maybeSingle(), db.rpc("is_admin_account")])
++  write("liveUser", { name: p?.name ?? "Customer", admin: !!admin }); if (p) saveName(p.name)
++  if (p?.phone) { const local = "0" + p.phone.slice(3); saveNumber(local); write("verify", { code: p.verify_code, number: local, status: p.verified ? "verified" : "none" }) }
+ }
+-export async function signUp(name: string, rawNumber: string, password: string) {
+-  const number = normalise(rawNumber)
++export async function signUp(name: string, email: string, password: string) {
+   if (name.trim().length < 2) throw new Error("Enter your name.")
+-  if (!number) throw new Error("Enter a Malawi number, like 0890 123 456.")
+   if (password.length < 8) throw new Error("Use a password of at least 8 characters.")
+-  if (db) {
+-    const { data, error } = await db.auth.signUp({ email: loginEmail(number), password, options: { data: { name: name.trim() } } })
+-    if (error) throw new Error(error.code === "user_already_exists" ? "That number already has an account. Log in instead." : error.code === "weak_password" ? "That password is too easy to guess. Try a longer one." : "Could not create the account. Check your internet and try again.")
+-    if (!data.session) throw new Error("Accounts are not open yet. Message us on WhatsApp.")
+-    return refreshUser()
+-  }
+-  if (users().some((u) => u.number === number)) throw new Error("That number already has an account. Log in instead.")
+-  const salt = hex(crypto.getRandomValues(new Uint8Array(16)))
+-  const u = { name: name.trim(), number, salt, hash: await hashOf(password, salt) }
+-  if (!write("users", [...users(), u])) throw new Error("This browser would not save your account.")
+-  start(u)
++  const { data, error } = await need().auth.signUp({ email: email.trim(), password, options: { data: { name: name.trim() }, emailRedirectTo: home() } })
++  if (error) throw say(error)
++  if (!data.session) return "Check your email and open the link to finish."
++  await refreshUser()
++}
++export async function logIn(email: string, password: string) {
++  const { error } = await need().auth.signInWithPassword({ email: email.trim(), password })
++  if (error) throw say(error)
++  await refreshUser()
+ }
+-export async function logIn(rawNumber: string, password: string) {
+-  const number = normalise(rawNumber)
+-  if (!number) throw new Error("Enter a Malawi number, like 0890 123 456.")
+-  if (db) {
+-    const { error } = await db.auth.signInWithPassword({ email: loginEmail(number), password })
+-    if (error) throw new Error(error.code === "invalid_credentials" ? "Wrong number or password." : error.status === 429 ? "Too many tries. Wait a bit and try again." : "Could not log in. Check your internet and try again.")
+-    return refreshUser()
+-  }
+-  const key = "tries." + number
+-  let t = read<Tries>(key, { n: 0, until: 0 })
+-  if (t.until > Date.now()) throw new Error(`Too many tries. Try again in ${Math.ceil((t.until - Date.now()) / 60000)} minutes.`)
+-  if (t.until) t = { n: 0, until: 0 }
+-  const u = users().find((x) => x.number === number)
+-  if (!u || (await hashOf(password, u.salt)) !== u.hash) {
+-    const n = t.n + 1
+-    write(key, { n, until: n >= MAX_TRIES ? Date.now() + LOCK_MS : 0 })
+-    throw new Error(n >= MAX_TRIES ? "Too many tries. Try again in 15 minutes." : "Wrong number or password.")
+-  }
+-  write(key, { n: 0, until: 0 }); start(u)
++export async function google() {
++  const { error } = await need().auth.signInWithOAuth({ provider: "google", options: { redirectTo: home() } })
++  if (error) throw say(error)
++}
++export async function forgot(email: string) {
++  const { error } = await need().auth.resetPasswordForEmail(email.trim(), { redirectTo: home() + "?reset=1" })
++  if (error) throw say(error)
++  return "If that email has an account, a reset link is on its way."
++}
++export async function newPassword(password: string) {
++  if (password.length < 8) throw new Error("Use a password of at least 8 characters.")
++  const { error } = await need().auth.updateUser({ password })
++  if (error) throw say(error)
++  history.replaceState(null, "", home() + "#/account")
+ }
+diff --git a/src/lib/supabase.ts b/src/lib/supabase.ts
+index 15d2b2a..397fa97 100644
+--- a/src/lib/supabase.ts
++++ b/src/lib/supabase.ts
+@@ -2,6 +2,6 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js"
+ const env = (import.meta as unknown as { env: Record<string, string | undefined> }).env
+ const url = env.VITE_SUPABASE_URL, key = env.VITE_SUPABASE_ANON_KEY
+ export const live = !!(url && key)
+-// Customers and admin keep separate sessions, so logging in as one never logs out the other.
+-export const db: SupabaseClient | null = live ? createClient(url!, key!) : null
+-export const adminDb: SupabaseClient | null = live ? createClient(url!, key!, { auth: { storageKey: "ps-admin-auth" } }) : null
++export const db: SupabaseClient | null = live ? createClient(url!, key!, { auth: { flowType: "pkce" } }) : null
++// One login for everyone: admin powers come from the admin list plus the authenticator code.
++export const adminDb: SupabaseClient | null = db
+diff --git a/src/pages/Account.tsx b/src/pages/Account.tsx
+index fb78b3d..3c67da5 100644
+--- a/src/pages/Account.tsx
++++ b/src/pages/Account.tsx
+@@ -19,8 +19,8 @@ export default function Account() {
+   const paid = orders.filter((o) => o.status === "Paid" || o.status === "Delivered"), now = new Date()
+   const month = paid.filter((o) => { const d = new Date(o.paidAt ?? o.date); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear() }).reduce((n, o) => n + o.total, 0)
+   const hasNum = digits(num).length >= 9, waiting = v.status === "sent" && v.number === digits(num), ranked = monthCandidates().some((c) => c.number === digits(num))
+-  const stats: [string, ReactNode][] = [["Orders", orders.length], ["Paid so far", mk(paid.reduce((n, o) => n + o.total, 0))], ["Day streak", s.n], ["Wishlist", taste.wish.length]]
+-  return (<Page title="Profile" lead="Your streaks, rewards, orders, wishlist and details in one place. You can order as a guest, or log in with your number and a password.">
++  const stats: [string, ReactNode][] = [["Orders", orders.length], ["Paid so far", mk(paid.reduce((n, o) => n + o.total, 0))], ...(currentUser() ? [["Day streak", s.n] as [string, ReactNode]] : []), ["Wishlist", taste.wish.length]]
++  return (<Page title="Profile" lead="Your streaks, rewards, orders, wishlist and details in one place. You can order as a guest, or log in with email or Google.">
+     <header className="flex flex-wrap items-center gap-4 border border-border p-4">
+       <span aria-hidden="true" className="round display grid size-16 place-items-center bg-[var(--flame)] !text-[26px] text-[var(--deep)]">{(name.trim()[0] ?? "?").toUpperCase()}</span>
+       <div className="mr-auto"><p className="t-section">{name || "Add your name"}</p><p className="text-muted-foreground">{hasNum ? `Number ending ${digits(num).slice(-3)}` : "No number yet"} · {ok ? "Verified" : waiting ? "Waiting for confirmation" : "Not verified"}</p>
+@@ -31,7 +31,8 @@ export default function Account() {
+     <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">{stats.map(([k, x]) => <div key={k} className="border border-border p-4"><dt className="eyebrow">{k}</dt><dd className="mt-1 text-[24px] font-semibold">{x}</dd></div>)}</dl>
+     <div role="tablist" className="mt-6 flex gap-2 overflow-x-auto">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}</div>
+     <div className="mt-4">
+-      {tab === "Overview" && <div className="grid gap-4 md:grid-cols-2">
++      {tab === "Overview" && !currentUser() && <p>Create an account to get streaks, rewards and the monthly prize.</p>}
++      {tab === "Overview" && currentUser() && <div className="grid gap-4 md:grid-cols-2">
+         <Card title="Order streak and rewards"><Rewards />{rewards.length > 0 && <p className="mt-3 font-semibold">In your next order: {rewards.map((r) => r.text).join(", ")}.</p>}</Card>
+         <div className="space-y-4"><Card title="Day streak"><Week /><p className="mt-2 text-muted-foreground">{s.n} now, best {s.best}. Spin a pack each day to keep it.</p></Card>
+           <Card title="Customer of the Month"><p>{mk(month)} paid this month.</p><div className="mt-2 h-2 bg-muted"><div className="h-2 bg-[var(--flame)]" style={{ width: `${Math.min(100, (month / WINNER_MIN) * 100)}%` }} /></div>
+@@ -42,7 +43,7 @@ export default function Account() {
+         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">{taste.wish.map((id) => { const st = findSticker(id); return st && <li key={id}><div className={`r-${st.tier} pcard !h-auto aspect-[3/4]`}><img src={st.src} alt={st.name} /></div><button className="mt-1 h-11 underline" onClick={() => saveTaste({ ...taste, wish: taste.wish.filter((x) => x !== id) })}>Remove</button></li> })}</ul>)}
+       {tab === "Settings" && <div className="grid gap-4 md:grid-cols-2">
+         <Card title="Your details"><label className="block">Name<input readOnly={live && !!currentUser()} value={name} onChange={(e) => saveName(e.target.value)} className={field} /></label>
+-          <label className="mt-3 block">WhatsApp number<input inputMode="tel" readOnly={live && !!currentUser()} value={num} onChange={(e) => saveNumber(e.target.value)} className={field} /></label>
++          <label className="mt-3 block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => saveNumber(e.target.value)} className={field} /></label>
+           {ok ? <p className="mt-3 font-semibold">Verified. Your suggestions post straight away.</p> : waiting ? <p className="mt-3">Send code <b className="mono">{v.code}</b> to us on WhatsApp. We then confirm your number.</p> :
+             <Btn className="mt-3" disabled={!hasNum} onClick={() => { startVerify(num); window.open(waLink(`Verify my number: ${getVerify().code}`), "_blank") }}>Verify on WhatsApp</Btn>}</Card>
+         <Card title="Preferences"><Btn variant="secondary" onClick={toggleTheme}>Switch to {isDark() ? "light" : "dark"} theme</Btn>
+diff --git a/src/pages/Login.tsx b/src/pages/Login.tsx
+index 97c5558..b06d79a 100644
+--- a/src/pages/Login.tsx
++++ b/src/pages/Login.tsx
+@@ -1,29 +1,38 @@
+-import { useState } from "react"
+-import { Btn, Page } from "../app/ui"
+-import { logIn, signUp } from "../lib/auth"
+-import { savedName, savedNumber } from "../lib/server"
+-import { waLink } from "../lib/wa"
+-import { live } from "../lib/supabase"
+-const field = "mt-1 block h-11 w-full border border-border bg-card px-3"
+-export default function Login({ create }: { create: boolean }) {
+-  const [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [pw, setPw] = useState(""), [show, setShow] = useState(false), [err, setErr] = useState(""), [busy, setBusy] = useState(false)
+-  const submit = async (e: React.FormEvent) => {
+-    e.preventDefault(); setErr(""); setBusy(true)
+-    try { await (create ? signUp(name, num, pw) : logIn(num, pw)); location.hash = "/account" }
+-    catch (x) { setErr((x as Error).message); setBusy(false) }
++import { useState, type FormEvent } from "react"
++import { Btn } from "../app/ui"
++import { currentUser, forgot, google, logIn, newPassword, signUp } from "../lib/auth"
++import { write } from "../lib/store"
++const field = "mt-1 block h-11 w-full rounded-ctl border border-neutral-300 bg-white px-3 text-[16px] text-neutral-900"
++export type Mode = "start" | "login" | "signup" | "reset"
++const TITLE: Record<Mode, string> = { start: "Welcome to Prince's", login: "Log in", signup: "Create account", reset: "Choose a new password" }
++export default function Login({ mode }: { mode: Mode }) {
++  const [name, setName] = useState(""), [email, setEmail] = useState(""), [pw, setPw] = useState(""), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
++  const run = async (f: () => Promise<string | void>, done = false) => {
++    setMsg(""); setBusy(true)
++    try { const m = await f(); if (m) setMsg(m); else if (done) location.hash = currentUser()?.admin ? "/admin" : "/" }
++    catch (x) { setMsg((x as Error).message) }
++    setBusy(false)
+   }
+-  return (<Page title={create ? "Create account" : "Log in"} lead={create ? "An account keeps your orders, streaks and rewards under your name." : "Welcome back. Use your WhatsApp number and password."}>
+-    <form onSubmit={submit} className="max-w-[420px] space-y-4">
+-      {create && <label className="block"><span className="eyebrow">Your name</span><input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>}
+-      <label className="block"><span className="eyebrow">WhatsApp number</span><input required type="tel" autoComplete="username" placeholder="0890 123 456" value={num} onChange={(e) => setNum(e.target.value)} className={field} /></label>
+-      <label className="block"><span className="eyebrow">Password</span><input required type={show ? "text" : "password"} autoComplete={create ? "new-password" : "current-password"} value={pw} onChange={(e) => setPw(e.target.value)} className={field} />
+-        {create && <span className="mt-1 block text-[12px] text-muted-foreground">At least 8 characters.</span>}</label>
+-      <label className="flex items-center gap-2"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />Show password</label>
+-      {err && <p role="alert" className="text-destructive">{err}</p>}
+-      <Btn type="submit" className="w-full" disabled={busy}>{busy ? "One moment..." : create ? "Create account" : "Log in"}</Btn>
+-      <p>{create ? "Already have an account? " : "New here? "}<a className="font-semibold text-accent underline" href={create ? "#/login" : "#/signup"}>{create ? "Log in" : "Create an account"}</a></p>
+-      {!create && <p><a className="underline" target="_blank" rel="noreferrer" href={waLink("I forgot my Prince's Store password.")}>Forgot your password? Message us</a></p>}
+-      <p><a className="underline" href="#/shop">Continue as a guest</a></p>
+-      {!live && <p className="border-t border-border pt-3 text-[12px] text-muted-foreground">Test mode: accounts are saved on this phone only until the database is connected.</p>}
+-    </form></Page>)
++  const submit = (e: FormEvent) => { e.preventDefault(); run(() => (mode === "signup" ? signUp(name, email, pw) : mode === "reset" ? newPassword(pw) : logIn(email, pw)), true) }
++  const guest = () => { write("guest", true); location.hash = "/" }
++  const link = "font-semibold underline"
++  return (<main id="main" className="fixed inset-0 z-50 overflow-y-auto bg-neutral-200">
++    <div aria-hidden="true" className="fixed inset-0 grid scale-110 grid-cols-4 opacity-60 blur-xl">{["03", "11", "22", "39", "18", "15", "28", "44"].map((n) => <img key={n} src={`/stickers/s${n}.jpg`} alt="" className="h-full w-full object-cover" />)}</div>
++    <div className="relative grid min-h-full place-items-center p-4"><div className="w-full max-w-[400px] space-y-4 rounded-2xl bg-white p-7 text-neutral-900 shadow-2xl">
++      {/* logo goes here */}
++      <h1 className="text-[24px] font-semibold">{TITLE[mode]}</h1>
++      {mode === "start" ? <>
++        <Btn className="w-full" onClick={() => (location.hash = "/login")}>Log in</Btn>
++        <Btn className="w-full" variant="secondary" onClick={() => (location.hash = "/signup")}>Create account</Btn>
++        <button className={link + " h-11 w-full"} onClick={guest}>Continue as guest</button></> : <form onSubmit={submit} className="space-y-4">
++        {mode !== "reset" && <Btn type="button" variant="secondary" className="w-full" disabled={busy} onClick={() => run(google)}>Continue with Google</Btn>}
++        {mode === "signup" && <label className="block">Your name<input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>}
++        {mode !== "reset" && <label className="block">Email<input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={field} /></label>}
++        <label className="block">{mode === "reset" ? "New password" : "Password"}<input required type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={pw} onChange={(e) => setPw(e.target.value)} className={field} /></label>
++        <Btn type="submit" className="w-full" disabled={busy}>{busy ? "One moment..." : mode === "reset" ? "Save password" : TITLE[mode]}</Btn>
++        {mode === "login" && <button type="button" className="underline" onClick={() => run(async () => (email ? forgot(email) : "Type your email first."))}>Forgot password?</button>}
++        {mode !== "reset" && <p className="flex justify-between"><a className={link} href={mode === "signup" ? "#/login" : "#/signup"}>{mode === "signup" ? "Log in instead" : "Create account"}</a><button type="button" className="underline" onClick={guest}>Continue as guest</button></p>}
++      </form>}
++      {msg && <p role="alert">{msg}</p>}
++    </div></div></main>)
+ }
+diff --git a/supabase/migrations/0002_email_google.sql b/supabase/migrations/0002_email_google.sql
+new file mode 100644
+index 0000000..621a44d
+--- /dev/null
++++ b/supabase/migrations/0002_email_google.sql
+@@ -0,0 +1,11 @@
++-- Email and Google accounts. The WhatsApp number is now asked at checkout, not at sign-up.
++alter table public.profiles alter column phone drop not null;
++create or replace function public.new_profile() returns trigger language plpgsql security definer set search_path = '' as
++$$
++declare n text := left(trim(coalesce(new.raw_user_meta_data->>'name', new.raw_user_meta_data->>'full_name', '')), 60);
++begin
++  insert into public.profiles (id, name) values (new.id, case when char_length(n) < 2 then 'Customer' else n end) on conflict (id) do nothing;
++  return new;
++end $$;
++insert into public.profiles (id, name) select id, 'Customer' from auth.users on conflict (id) do nothing;
++grant execute on function public.is_admin_account() to authenticated;

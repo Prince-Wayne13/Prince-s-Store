@@ -1,29 +1,38 @@
-import { useState } from "react"
-import { Btn, Page } from "../app/ui"
-import { logIn, signUp } from "../lib/auth"
-import { savedName, savedNumber } from "../lib/server"
-import { waLink } from "../lib/wa"
-import { live } from "../lib/supabase"
-const field = "mt-1 block h-11 w-full border border-border bg-card px-3"
-export default function Login({ create }: { create: boolean }) {
-  const [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [pw, setPw] = useState(""), [show, setShow] = useState(false), [err, setErr] = useState(""), [busy, setBusy] = useState(false)
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr(""); setBusy(true)
-    try { await (create ? signUp(name, num, pw) : logIn(num, pw)); location.hash = "/account" }
-    catch (x) { setErr((x as Error).message); setBusy(false) }
+import { useState, type FormEvent } from "react"
+import { Btn } from "../app/ui"
+import { currentUser, forgot, google, logIn, newPassword, signUp } from "../lib/auth"
+import { write } from "../lib/store"
+const field = "mt-1 block h-11 w-full rounded-ctl border border-neutral-300 bg-white px-3 text-[16px] text-neutral-900"
+export type Mode = "start" | "login" | "signup" | "reset"
+const TITLE: Record<Mode, string> = { start: "Welcome to Prince's", login: "Log in", signup: "Create account", reset: "Choose a new password" }
+export default function Login({ mode }: { mode: Mode }) {
+  const [name, setName] = useState(""), [email, setEmail] = useState(""), [pw, setPw] = useState(""), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
+  const run = async (f: () => Promise<string | void>, done = false) => {
+    setMsg(""); setBusy(true)
+    try { const m = await f(); if (m) setMsg(m); else if (done) location.hash = currentUser()?.admin ? "/admin" : "/" }
+    catch (x) { setMsg((x as Error).message) }
+    setBusy(false)
   }
-  return (<Page title={create ? "Create account" : "Log in"} lead={create ? "An account keeps your orders, streaks and rewards under your name." : "Welcome back. Use your WhatsApp number and password."}>
-    <form onSubmit={submit} className="max-w-[420px] space-y-4">
-      {create && <label className="block"><span className="eyebrow">Your name</span><input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>}
-      <label className="block"><span className="eyebrow">WhatsApp number</span><input required type="tel" autoComplete="username" placeholder="0890 123 456" value={num} onChange={(e) => setNum(e.target.value)} className={field} /></label>
-      <label className="block"><span className="eyebrow">Password</span><input required type={show ? "text" : "password"} autoComplete={create ? "new-password" : "current-password"} value={pw} onChange={(e) => setPw(e.target.value)} className={field} />
-        {create && <span className="mt-1 block text-[12px] text-muted-foreground">At least 8 characters.</span>}</label>
-      <label className="flex items-center gap-2"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />Show password</label>
-      {err && <p role="alert" className="text-destructive">{err}</p>}
-      <Btn type="submit" className="w-full" disabled={busy}>{busy ? "One moment..." : create ? "Create account" : "Log in"}</Btn>
-      <p>{create ? "Already have an account? " : "New here? "}<a className="font-semibold text-accent underline" href={create ? "#/login" : "#/signup"}>{create ? "Log in" : "Create an account"}</a></p>
-      {!create && <p><a className="underline" target="_blank" rel="noreferrer" href={waLink("I forgot my Prince's Store password.")}>Forgot your password? Message us</a></p>}
-      <p><a className="underline" href="#/shop">Continue as a guest</a></p>
-      {!live && <p className="border-t border-border pt-3 text-[12px] text-muted-foreground">Test mode: accounts are saved on this phone only until the database is connected.</p>}
-    </form></Page>)
+  const submit = (e: FormEvent) => { e.preventDefault(); run(() => (mode === "signup" ? signUp(name, email, pw) : mode === "reset" ? newPassword(pw) : logIn(email, pw)), true) }
+  const guest = () => { write("guest", true); location.hash = "/" }
+  const link = "font-semibold underline"
+  return (<main id="main" className="fixed inset-0 z-50 overflow-y-auto bg-neutral-200">
+    <div aria-hidden="true" className="fixed inset-0 grid scale-110 grid-cols-4 opacity-60 blur-xl">{["03", "11", "22", "39", "18", "15", "28", "44"].map((n) => <img key={n} src={`/stickers/s${n}.jpg`} alt="" className="h-full w-full object-cover" />)}</div>
+    <div className="relative grid min-h-full place-items-center p-4"><div className="w-full max-w-[400px] space-y-4 rounded-2xl bg-white p-7 text-neutral-900 shadow-2xl">
+      {/* logo goes here */}
+      <h1 className="text-[24px] font-semibold">{TITLE[mode]}</h1>
+      {mode === "start" ? <>
+        <Btn className="w-full" onClick={() => (location.hash = "/login")}>Log in</Btn>
+        <Btn className="w-full" variant="secondary" onClick={() => (location.hash = "/signup")}>Create account</Btn>
+        <button className={link + " h-11 w-full"} onClick={guest}>Continue as guest</button></> : <form onSubmit={submit} className="space-y-4">
+        {mode !== "reset" && <Btn type="button" variant="secondary" className="w-full" disabled={busy} onClick={() => run(google)}>Continue with Google</Btn>}
+        {mode === "signup" && <label className="block">Your name<input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>}
+        {mode !== "reset" && <label className="block">Email<input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={field} /></label>}
+        <label className="block">{mode === "reset" ? "New password" : "Password"}<input required type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={pw} onChange={(e) => setPw(e.target.value)} className={field} /></label>
+        <Btn type="submit" className="w-full" disabled={busy}>{busy ? "One moment..." : mode === "reset" ? "Save password" : TITLE[mode]}</Btn>
+        {mode === "login" && <button type="button" className="underline" onClick={() => run(async () => (email ? forgot(email) : "Type your email first."))}>Forgot password?</button>}
+        {mode !== "reset" && <p className="flex justify-between"><a className={link} href={mode === "signup" ? "#/login" : "#/signup"}>{mode === "signup" ? "Log in instead" : "Create account"}</a><button type="button" className="underline" onClick={guest}>Continue as guest</button></p>}
+      </form>}
+      {msg && <p role="alert">{msg}</p>}
+    </div></div></main>)
 }

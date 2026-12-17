@@ -12,7 +12,7 @@ export function AdminLogin({ onIn }: { onIn: () => void }) {
     if (!session) return setStep({ at: "password" })
     const { data: listed, error } = await adminDb!.rpc("is_admin_account")
     if (error) { setErr("Could not reach the server. Check your internet."); return setStep({ at: "password" }) }
-    if (!listed) { await auth.signOut({ scope: "local" }); setErr("This account is not an admin."); return setStep({ at: "password" }) }
+    if (!listed) { setErr("This account is not an admin."); return setStep({ at: "password" }) }
     const { data: aal } = await auth.mfa.getAuthenticatorAssuranceLevel()
     if (aal?.currentLevel === "aal2") return onIn()
     const { data: f, error: fe } = await auth.mfa.listFactors()
