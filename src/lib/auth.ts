@@ -15,7 +15,7 @@ const home = () => location.origin + location.pathname
 const say = (e: { code?: string; status?: number }) => new Error(
   e.code === "invalid_credentials" ? "Wrong email or password." : e.code === "user_already_exists" ? "That email already has an account. Log in instead."
   : e.code === "weak_password" || e.code === "same_password" ? "Choose a different, longer password." : e.code === "email_not_confirmed" ? "Open the link we emailed you, then log in."
-  : e.status === 429 ? "Too many tries. Wait a bit and try again." : "That did not work. Check your internet and try again.")
+  : e.status === 429 ? `Too many tries. Wait a bit and try again. (${e.code ?? e.status})` : "That did not work. Check your internet and try again." + (e.code || e.status ? ` (${e.status ?? ""} ${e.code ?? ""})` : ""))
 export const currentUser = (): Me | null => (db ? read<Me | null>("liveUser", null) : null)
 export async function logOut() {
   await db?.auth.signOut({ scope: "local" })
