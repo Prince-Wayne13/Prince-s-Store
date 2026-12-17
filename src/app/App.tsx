@@ -29,8 +29,10 @@ import { loadOrders } from "../lib/orders"
 import { refreshPlay } from "../lib/play"
 import { getTaste } from "../lib/taste"
 import { Page } from "./ui"
+import { track } from "../lib/track"
 export default function App() {
   const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }).then(loadOrders).then(refreshPlay); loadPayMethods(); loadStickers(); loadReviews() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
+  useEffect(() => { if (r.segs[0] === "admin") return; track("visit"); if (r.segs[0] === "shop") track("view") }, [r.path])
   useTick(); const me = currentUser(), guest = read("guest", false)
   // First visit asks how to come in. Onboarding questions are only for new accounts.
   useEffect(() => { if (r.path !== "/") return; if (!me && !guest) location.hash = "/start"; else if (me && !getTaste().done) location.hash = "/welcome" }, [r.path, !!me, guest])

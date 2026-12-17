@@ -10,6 +10,7 @@ Until you do this the site stays in test mode (everything saved on one phone). A
    Then run `supabase/migrations/0005_posts.sql` (shared suggestions and reviews).
    Then run `supabase/migrations/0006_rewards.sql` (spins, streaks, rewards and monthly winners kept on the server).
    Then run `supabase/migrations/0007_money.sql` (expenses and the money screen in Admin).
+   Then run `supabase/migrations/0008_accounts.sql` (monthly costs, visitors, accounts and profit split).
 4. **Make yourself admin.** *Authentication → Users → Add user*: your real email, a strong password, auto-confirm on. Then in *SQL Editor* run this with your email:
    ```sql
    insert into public.admins select id from auth.users where email = 'you@example.com';

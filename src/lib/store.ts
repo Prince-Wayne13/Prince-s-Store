@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from "react"
+import { track } from "./track"
 // Everything in the demo is saved on the phone. The real version swaps these two functions for server calls.
 let ver = 0
 export const read = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem("ps." + k); return v ? JSON.parse(v) : d } catch { return d } }
 export const write = (k: string, v: unknown): boolean => {
   let ok = true
   try { localStorage.setItem("ps." + k, JSON.stringify(v)) } catch { ok = false }
+  if (k === "cart" && JSON.stringify(v).length > 20) track("cart")
   ver++; window.dispatchEvent(new Event("ps")); return ok
 }
 const pad = (n: number) => String(n).padStart(2, "0")
