@@ -5,7 +5,7 @@ import { allAnime, addAnimeExtra, addExtra, allStickers, setTag } from "../lib/c
 import { adminVerify, getAnimeRequests, getIdeas, getOrders, getVerify, getWinners, liftPauses, markRequestAdded, monthCandidates, monthName, patchCustom, patchIdea, patchOrder, publishWinner, removeWinner, setStatus, WINNER_CAP, useTick, type Status } from "../lib/server"
 import { shrink } from "../lib/img"
 import { cx, fmtDate } from "../lib/cx"
-import type { Tier } from "../data/stickers"
+import { TOPICS, type Tier } from "../data/stickers"
 // DEMO GATE: this passcode sits in the page code, so it is not security. The backend replaces it with a real login.
 const PASS = "admin"
 const TABS = ["Orders", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
@@ -30,13 +30,15 @@ function Orders() {
       {o.custom.preview && <img src={o.custom.preview} alt="Preview" className="mt-2 max-h-40 border border-border" />}</div>}</li>)}</ul>)
 }
 function Stickers() {
-  const list = allStickers(), names = [...allAnime().map((a) => a.name), "Quotes", "Other"], [anime, setAnime] = useState("Other"), [tier, setTier] = useState<Tier>("common"), [msg, setMsg] = useState("")
-  const add = async (f?: File) => { if (!f) return; try { const src = await shrink(f), id = "x" + Date.now().toString(36); addExtra({ id, src, tier, anime, name: `${anime} ${f.name.replace(/\.\w+$/, "").slice(0, 20)}` }); setMsg("Added.") } catch (x) { setMsg((x as Error).message) } }
-  return (<div><div className="flex flex-wrap items-end gap-3 border border-border p-3"><label><span className="eyebrow block">Anime</span><select value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}>{names.map((n) => <option key={n}>{n}</option>)}</select></label>
+  const list = allStickers(), names = [...allAnime().map((a) => a.name), "Quotes", "Other"], [anime, setAnime] = useState("Other"), [tier, setTier] = useState<Tier>("common"), [msg, setMsg] = useState(""), [topic, setTopic] = useState("Anime")
+  const add = async (f?: File) => { if (!f) return; try { const src = await shrink(f), id = "x" + Date.now().toString(36); addExtra({ id, src, tier, anime, topic, name: `${topic === "Anime" ? anime : topic} ${f.name.replace(/\.\w+$/, "").slice(0, 20)}` }); setMsg("Added.") } catch (x) { setMsg((x as Error).message) } }
+  return (<div><div className="flex flex-wrap items-end gap-3 border border-border p-3"><label><span className="eyebrow block">Topic</span><select value={topic} onChange={(e) => setTopic(e.target.value)} className={sel}>{TOPICS.map((n) => <option key={n}>{n}</option>)}</select></label>
+    <label><span className="eyebrow block">Anime</span><select value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}>{names.map((n) => <option key={n}>{n}</option>)}</select></label>
     <label><span className="eyebrow block">Tier</span><select value={tier} onChange={(e) => setTier(e.target.value as Tier)} className={sel}>{["common", "rare", "epic"].map((t) => <option key={t}>{t}</option>)}</select></label>
     <label><span className="eyebrow block">Picture</span><input type="file" accept="image/*" onChange={(e) => add(e.target.files?.[0])} /></label>{msg && <span role="status">{msg}</span>}</div>
     <p className="mt-3 text-muted-foreground">Legendary is always a custom sticker, so it is not a tier you can tag.</p>
     <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">{list.map((s) => <li key={s.id} className={cx("border border-border p-2", s.off && "opacity-50")}><div className={`r-${s.tier} pcard !h-auto aspect-[3/4]`}><img src={s.src} alt={s.name} loading="lazy" /></div>
+      <select aria-label={`Topic for ${s.name}`} value={s.topic} onChange={(e) => setTag(s.id, { topic: e.target.value })} className={`${sel} mt-2 w-full`}>{TOPICS.map((n) => <option key={n}>{n}</option>)}</select>
       <select aria-label={`Anime for ${s.name}`} value={s.anime} onChange={(e) => setTag(s.id, { anime: e.target.value })} className={`${sel} mt-2 w-full`}>{[...new Set([...names, s.anime])].map((n) => <option key={n}>{n}</option>)}</select>
       <select aria-label={`Tier for ${s.name}`} value={s.tier} onChange={(e) => setTag(s.id, { tier: e.target.value as Tier })} className={`${sel} mt-1 w-full`}>{["common", "rare", "epic"].map((t) => <option key={t}>{t}</option>)}</select>
       <label className="mt-1 flex items-center gap-2"><input type="checkbox" checked={!s.off} onChange={(e) => setTag(s.id, { off: !e.target.checked })} />Available</label></li>)}</ul></div>)

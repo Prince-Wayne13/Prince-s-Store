@@ -5,7 +5,7 @@ import { getOrder, patchCustom, patchOrder, useTick, type Status } from "../lib/
 import { fmtDate } from "../lib/cx"
 import { STATUS_STYLE } from "./Orders"
 const FLOW: Status[] = ["Sent", "Paid", "Delivered"]
-const wa = (t: string) => `https://wa.me/?text=${encodeURIComponent(t)}`
+const wa = (t: string) => `https://wa.me/265890794873?text=${encodeURIComponent(t)}`
 export default function OrderPage({ id }: { id: string }) {
   useTick(); const o = getOrder(id), [note, setNote] = useState(""), [stars, setStars] = useState(5), [text, setText] = useState("")
   if (!o) return <Page title="Order not found" lead="Check the link, or open your orders on the phone you ordered with."><a className="font-semibold text-accent underline" href="#/orders">Your orders</a></Page>

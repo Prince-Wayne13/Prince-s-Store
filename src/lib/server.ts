@@ -48,7 +48,7 @@ export function spin(size: 5 | 10, mode: PackMode = "random"): { cards: Sticker[
     if (i !== slot && count >= CAP[t]) t = "common"
     if (t === "legendary") { out.push(customCard(i)); continue }
     let pool = all.filter((s) => s.tier === t && !out.includes(s))
-    if (fav.length) { const a = pickAnime(), sub = pool.filter((s) => s.anime === a); if (sub.length) pool = sub }
+    if (fav.length) { const a = pickAnime(), sub = pool.filter((s) => s.anime === a || s.topic === a); if (sub.length) pool = sub }
     if (!pool.length) pool = all.filter((s) => !out.includes(s))
     out.push(pool[Math.floor(Math.random() * pool.length)])
   }
@@ -89,8 +89,8 @@ export const patchCustom = (id: string, p: Partial<CustomJob>) => { const o = ge
 export const saveOrder = (o: Omit<Order, "date" | "status">, keepCart = false) => {
   putOrders([{ ...o, date: Date.now(), status: "Sent" }, ...getOrders()])
   write("rounds", { n: 0, last: 0 })
-  write("rewards", getRewards().map((r) => (r.used ? r : { ...r, used: true })))
-  if (!keepCart) { write("cart", []); write("singles", []) }
+  // A custom-only order keeps the cart, so it must not use up cart rewards.
+  if (!keepCart) { write("rewards", getRewards().map((r) => (r.used ? r : { ...r, used: true }))); write("cart", []); write("singles", []) }
 }
 
 // ---------- order streak and rewards: paid orders within 30 days of each other ----------
@@ -120,6 +120,8 @@ export const getVerify = (): Verify => read<Verify>("verify", { code: "", status
 export const startVerify = (number: string) => { const v = getVerify(); write("verify", { code: v.code || "PS-" + Math.random().toString(36).slice(2, 7).toUpperCase(), status: "sent", number: digits(number) }) }
 export const adminVerify = () => { const v = getVerify(); if (v.status === "sent") write("verify", { ...v, status: "verified" }) }
 export const isVerified = () => { const v = getVerify(); return v.status === "verified" && v.number === digits(savedNumber()) }
+export const savedName = () => read<string>("name", "")
+export const saveName = (n: string) => write("name", n)
 export const consent = () => read<boolean>("consent", false)
 export const setConsent = (v: boolean) => write("consent", v)
 

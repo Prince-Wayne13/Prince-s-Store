@@ -3,18 +3,21 @@ import { liveStickers } from "./catalog"
 import type { Sticker } from "../data/stickers"
 // Taste: what the buyer told us (ranking, watched) and what they reacted to (like, see less, wishlist, not sure).
 // Every reaction changes the weights, and the weights choose the next sticker shown, so the feed adapts while you feed it.
-export type Taste = { rank: string[]; watched: string[]; likes: string[]; less: string[]; wish: string[]; neutral: string[]; done: boolean }
-const EMPTY: Taste = { rank: [], watched: [], likes: [], less: [], wish: [], neutral: [], done: false }
+export type Taste = { rank: string[]; watched: string[]; likes: string[]; less: string[]; wish: string[]; neutral: string[]; topics: string[]; done: boolean }
+const EMPTY: Taste = { rank: [], watched: [], likes: [], less: [], wish: [], neutral: [], topics: [], done: false }
 export const getTaste = (): Taste => ({ ...EMPTY, ...read<Partial<Taste>>("taste", {}) })
 export const saveTaste = (t: Taste) => write("taste", t)
+// Anime stickers are learned by title, everything else by topic.
+export const keyOf = (s: Sticker) => (s.topic === "Anime" ? s.anime : s.topic)
 export const weights = (t: Taste): Record<string, number> => {
   const w: Record<string, number> = {}, add = (a: string, n: number) => { if (a !== "Other" && a !== "Quotes") w[a] = (w[a] ?? 0) + n }
+  t.topics.forEach((a) => add(a, 2))
   t.rank.slice(0, 10).forEach((a, i) => add(a, 3 - i * 0.25))
   t.watched.forEach((a) => add(a, 0.6))
-  for (const s of liveStickers()) { if (t.likes.includes(s.id)) add(s.anime, 1); if (t.wish.includes(s.id)) add(s.anime, 1.5); if (t.less.includes(s.id)) add(s.anime, -1.25) }
+  for (const s of liveStickers()) { const k = keyOf(s); if (t.likes.includes(s.id)) add(k, 1); if (t.wish.includes(s.id)) add(k, 1.5); if (t.less.includes(s.id)) add(k, -1.25) }
   return w
 }
-export const score = (w: Record<string, number>, s: Sticker) => w[s.anime] ?? 0
+export const score = (w: Record<string, number>, s: Sticker) => (w[s.anime] ?? 0) + (w[s.topic] ?? 0)
 export const topAnime = (t: Taste, n = 3) => Object.entries(weights(t)).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, n)
 // 25% of picks ignore the weights, so a neutral buyer still sees variety and the feed cannot lock in.
 export function nextCard(t: Taste, seen: string[]): Sticker | null {
@@ -27,4 +30,4 @@ export function nextCard(t: Taste, seen: string[]): Sticker | null {
   for (let i = 0; i < pool.length; i++) { r -= ws[i]; if (r <= 0) return pool[i] }
   return pool[pool.length - 1]
 }
-export const favTop3 = (t: Taste) => t.rank.slice(0, 3)
+export const favTop3 = (t: Taste) => [...t.rank, ...t.topics.filter((x) => x !== "Anime" || !t.rank.length)].slice(0, 3)
