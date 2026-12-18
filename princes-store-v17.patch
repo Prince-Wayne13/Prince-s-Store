@@ -1,0 +1,1229 @@
+From f73e2c8312d32fed3ad80943ff006111faf50215 Mon Sep 17 00:00:00 2001
+From: Prince Wayne <noreply@example.com>
+Date: Fri, 18 Dec 2026 21:40:22 +0200
+Subject: [PATCH] UX pass after Test 1: mobile nav, guide, sticker board, shop
+ states, light default, admin insights
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01XiTvMNtWSPGhQ7WQkcGCXZ
+---
+ SETUP.md                                 |  1 +
+ docs/UX-TEST1.md                         | 39 ++++++++++
+ index.html                               |  2 +-
+ public/stickers/topics/accounting-1.svg  |  2 +-
+ public/stickers/topics/accounting-2.svg  |  2 +-
+ public/stickers/topics/accounting-3.svg  |  2 +-
+ public/stickers/topics/business-1.svg    |  2 +-
+ public/stickers/topics/business-2.svg    |  2 +-
+ public/stickers/topics/business-3.svg    |  2 +-
+ public/stickers/topics/coding-1.svg      |  2 +-
+ public/stickers/topics/coding-2.svg      |  2 +-
+ public/stickers/topics/coding-3.svg      |  2 +-
+ public/stickers/topics/engineering-1.svg |  2 +-
+ public/stickers/topics/engineering-2.svg |  2 +-
+ public/stickers/topics/engineering-3.svg |  2 +-
+ public/stickers/topics/finance-1.svg     |  2 +-
+ public/stickers/topics/finance-2.svg     |  2 +-
+ public/stickers/topics/finance-3.svg     |  2 +-
+ public/stickers/topics/health-1.svg      |  2 +-
+ public/stickers/topics/health-2.svg      |  2 +-
+ public/stickers/topics/health-3.svg      |  2 +-
+ public/stickers/topics/memes-1.svg       |  2 +-
+ public/stickers/topics/memes-2.svg       |  2 +-
+ public/stickers/topics/memes-3.svg       |  2 +-
+ scripts/topic-stickers.mjs               | 30 ++++++++
+ src/app/App.tsx                          |  3 +-
+ src/app/Shell.tsx                        | 59 +++++++++-----
+ src/components/AdminInsights.tsx         | 26 +++++++
+ src/components/Heart.tsx                 |  4 +-
+ src/components/Hint.tsx                  | 10 +++
+ src/components/SizeRef.tsx               |  2 +-
+ src/components/StickerBoard.tsx          | 27 +++++++
+ src/components/Toast.tsx                 | 20 +++++
+ src/components/Tour.tsx                  | 98 +++++++++++++++---------
+ src/components/blocks.tsx                |  4 +-
+ src/data/stickers.ts                     |  2 +-
+ src/lib/catalog.ts                       |  4 +
+ src/lib/insights.ts                      | 14 ++++
+ src/lib/lock.ts                          | 22 ++++++
+ src/pages/Admin.tsx                      |  6 +-
+ src/pages/Cart.tsx                       |  6 +-
+ src/pages/Home.tsx                       | 18 +++--
+ src/pages/Login.tsx                      | 19 ++---
+ src/pages/Packs.tsx                      |  2 +-
+ src/pages/Shop.tsx                       | 58 ++++++++------
+ src/pages/Winners.tsx                    |  2 +-
+ src/styles/index.css                     | 35 ++++++++-
+ supabase/migrations/0010_insights.sql    | 51 ++++++++++++
+ 48 files changed, 478 insertions(+), 128 deletions(-)
+ create mode 100644 docs/UX-TEST1.md
+ create mode 100644 scripts/topic-stickers.mjs
+ create mode 100644 src/components/AdminInsights.tsx
+ create mode 100644 src/components/Hint.tsx
+ create mode 100644 src/components/StickerBoard.tsx
+ create mode 100644 src/components/Toast.tsx
+ create mode 100644 src/lib/insights.ts
+ create mode 100644 src/lib/lock.ts
+ create mode 100644 supabase/migrations/0010_insights.sql
+
+diff --git a/SETUP.md b/SETUP.md
+index 3361a25..706b5d8 100644
+--- a/SETUP.md
++++ b/SETUP.md
+@@ -12,6 +12,7 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+    Then run `supabase/migrations/0007_money.sql` (expenses and the money screen in Admin).
+    Then run `supabase/migrations/0008_accounts.sql` (monthly costs, visitors, accounts and profit split).
+    Then run `supabase/migrations/0009_delete_account.sql` (delete my account).
++   Then run `supabase/migrations/0010_insights.sql` (restock dates and the admin Insights tab).
+ 4. **Make yourself admin.** *Authentication → Users → Add user*: your real email, a strong password, auto-confirm on. Then in *SQL Editor* run this with your email:
+    ```sql
+    insert into public.admins select id from auth.users where email = 'you@example.com';
+diff --git a/docs/UX-TEST1.md b/docs/UX-TEST1.md
+new file mode 100644
+index 0000000..fcc0f9c
+--- /dev/null
++++ b/docs/UX-TEST1.md
+@@ -0,0 +1,39 @@
++# UX pass after Test 1
++
++Branch `ux-test1-improvements`. Run `supabase/migrations/0010_insights.sql` for restock dates and the admin Insights tab. Everything else works without it.
++
++## What changed, by area
++| Area | Files | Change |
++| --- | --- | --- |
++| Mobile navigation | `app/Shell.tsx`, `lib/lock.ts`, `app/App.tsx`, `styles/index.css` | More sits above the bottom bar using `dvh` and `env(safe-area-inset-bottom)`. "Take the tour" is pinned at the bottom of the menu. Background scroll is locked and restored. A link first closes the menu, then navigates. Focus goes into the menu and back to the button. Targets are 48px. |
++| Guide | `components/Tour.tsx`, `components/Hint.tsx` | About half the copy. Detail sits behind "Why this matters". Progress is saved. Leaving the guide pauses it and shows "Resume guide". Dismiss is one tap. Contextual tip in the size picker. |
++| Sticker discovery | `pages/Home.tsx`, `components/StickerBoard.tsx`, `pages/Shop.tsx` | New Stickers card beside Packs. "Explore stickers" board grouped by anime or collection with thumbnails. Thumbnail opens the detail. Shop keeps its own button. Secondary filters sit behind one "Filters" button. |
++| Shop states | `pages/Shop.tsx`, `lib/catalog.ts`, `pages/Admin.tsx`, migration 0010 | Every empty state says why and what to do. A restock date shows only when the admin sets one. No countdowns, no fake stock. |
++| Visual polish | `styles/index.css`, `scripts/topic-stickers.mjs`, `public/stickers/topics/*` | Hover only where hover exists. One sticker card with default, pressed, selected and focus states. Placeholder art redrawn in one frame. |
++| Theme | `index.html`, `app/Shell.tsx` | New visitors get light. Dark is a choice and is remembered. |
++| Admin | `components/AdminInsights.tsx`, `lib/insights.ts`, migration 0010 | Insights tab: most liked anime, most added stickers, most viewed collections. Counts only. |
++| Test 1 review | `pages/Login.tsx`, `components/Toast.tsx`, `components/Heart.tsx`, `pages/Winners.tsx`, `pages/Packs.tsx` | Red error box with icon, shake, focus on the password field. One link colour. Toasts for like, save, add, remove. Winners and Packs explained where they appear. Hero primary button now opens the shop (issue 7). |
++
++## QA checklist
++- [ ] iPhone Chrome: More opens fully above the bottom bar. "Take the tour" is visible without scrolling.
++- [ ] iPhone Chrome: with More open, tap Home. More closes and you land on Home. The page behind never moved.
++- [ ] Android Chrome: same two checks. Rotate the phone with More open.
++- [ ] Open a sticker pop-up, try to scroll. The page behind stays still. Close it: the page is where you left it.
++- [ ] Tap through the sticker grid on a phone. No card stays "hovered" after a tap.
++- [ ] Desktop: cards lift on hover, buttons nudge, nothing flickers.
++- [ ] Light mode is the first thing a new visitor sees, even with the phone set to dark. Switch to dark, refresh: still dark.
++- [ ] Both themes: board, cards, toasts, pop-up and login error are readable.
++- [ ] Empty filters: "On the shelf now" with nothing in stock, "Saved" with nothing saved, a search with no match. Each says why and offers a next step.
++- [ ] Guide: start, leave to the FAQ in the middle, see "Resume guide", resume on the same step. Close the tab mid-guide and reopen: a pill, not a full-screen block. Dismiss with the x.
++- [ ] Wrong password: red box, icon, field outlined and focused.
++- [ ] Heart a sticker: it pops and a toast says "Saved". Add to cart: toast says so.
++- [ ] Admin > Insights: counts appear after you open stickers and add to cart on a phone.
++
++## Needs a design decision
++- Custom sticker in every spin: check printing cost first (a 4 x 6 custom is MK 1,425 at list price).
++- What "Legendary" means: bigger, rarer, or both.
++- Prizes: the Winners page now says only the top two each month win. Confirm that is the rule you want to keep.
++- More sticker types (butterflies, floral): needs new art.
++- Test issue 7 (Home buttons all go to Packs): ask the tester which buttons they pressed.
++- Restock dates are optional. Do you want a "Notify me" for a whole filter, or per sticker as now?
++- The non-anime stickers are still placeholders (redrawn, not final art).
+diff --git a/index.html b/index.html
+index 98aa874..9fb6594 100644
+--- a/index.html
++++ b/index.html
+@@ -5,7 +5,7 @@
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+     <meta name="theme-color" content="#EEE9DF" />
+     <title>Prince's Store: stickers for whatever you are into</title>
+-    <script>try{var t=JSON.parse(localStorage.getItem("ps.theme"))}catch(e){}document.documentElement.dataset.theme=t||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
++    <script>try{var t=JSON.parse(localStorage.getItem("ps.theme"))}catch(e){}document.documentElement.dataset.theme=t==="dark"?"dark":"light"</script>
+   </head>
+   <body>
+     <div id="root"></div>
+diff --git a/public/stickers/topics/accounting-1.svg b/public/stickers/topics/accounting-1.svg
+index e32362f..43971b9 100644
+--- a/public/stickers/topics/accounting-1.svg
++++ b/public/stickers/topics/accounting-1.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#FFB162" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">DEBITS</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">= CREDITS</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#1B2632">ACCOUNTING</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#FFB162"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#1B2632" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><rect x="94" y="72" width="112" height="88" fill="none" stroke="#1B2632" stroke-width="7"/><path d="M94 100 H206 M94 128 H206 M150 72 V160" stroke="#1B2632" stroke-width="5"/></g><text x="150" y="233.79999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="30" fill="#1B2632">DEBITS</text><text x="150" y="267.79999999999995" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="30" fill="#1B2632">= CREDITS</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#1B2632"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#FFB162">ACCOUNTING</text></svg>
+diff --git a/public/stickers/topics/accounting-2.svg b/public/stickers/topics/accounting-2.svg
+index ea0629c..3d407db 100644
+--- a/public/stickers/topics/accounting-2.svg
++++ b/public/stickers/topics/accounting-2.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#2C3B4D" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">IT</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">BALANCES!</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#FFB162">ACCOUNTING</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#2C3B4D"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#EEE9DF" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><rect x="94" y="72" width="112" height="88" fill="none" stroke="#EEE9DF" stroke-width="7"/><path d="M94 100 H206 M94 128 H206 M150 72 V160" stroke="#EEE9DF" stroke-width="5"/></g><text x="150" y="233.79999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="30" fill="#EEE9DF">IT</text><text x="150" y="267.79999999999995" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="30" fill="#EEE9DF">BALANCES!</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#EEE9DF"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#2C3B4D">ACCOUNTING</text></svg>
+diff --git a/public/stickers/topics/accounting-3.svg b/public/stickers/topics/accounting-3.svg
+index 17ac73e..d86d027 100644
+--- a/public/stickers/topics/accounting-3.svg
++++ b/public/stickers/topics/accounting-3.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#A35139" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">MONTH</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">END</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">SURVIVOR</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#EEE9DF">ACCOUNTING</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#A35139"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#EEE9DF" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><rect x="94" y="72" width="112" height="88" fill="none" stroke="#EEE9DF" stroke-width="7"/><path d="M94 100 H206 M94 128 H206 M150 72 V160" stroke="#EEE9DF" stroke-width="5"/></g><text x="150" y="214.23999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#EEE9DF">MONTH</text><text x="150" y="252.23999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#EEE9DF">END</text><text x="150" y="290.24" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#EEE9DF">SURVIVOR</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#EEE9DF"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#A35139">ACCOUNTING</text></svg>
+diff --git a/public/stickers/topics/business-1.svg b/public/stickers/topics/business-1.svg
+index 90f1be8..7eca677 100644
+--- a/public/stickers/topics/business-1.svg
++++ b/public/stickers/topics/business-1.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#FFB162" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">SIDE</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">HUSTLE</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#1B2632">BUSINESS</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#FFB162"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#1B2632" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><rect x="96" y="96" width="108" height="64" fill="none" stroke="#1B2632" stroke-width="8"/><path d="M128 96 V82 H172 V96 M96 124 H204" fill="none" stroke="#1B2632" stroke-width="8"/></g><text x="150" y="231.89999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#1B2632">SIDE</text><text x="150" y="276.9" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#1B2632">HUSTLE</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#1B2632"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#FFB162">BUSINESS</text></svg>
+diff --git a/public/stickers/topics/business-2.svg b/public/stickers/topics/business-2.svg
+index 99ed427..e1fbf09 100644
+--- a/public/stickers/topics/business-2.svg
++++ b/public/stickers/topics/business-2.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#2C3B4D" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">CEO OF</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">TRYING</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#FFB162">BUSINESS</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#2C3B4D"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#EEE9DF" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><rect x="96" y="96" width="108" height="64" fill="none" stroke="#EEE9DF" stroke-width="8"/><path d="M128 96 V82 H172 V96 M96 124 H204" fill="none" stroke="#EEE9DF" stroke-width="8"/></g><text x="150" y="231.89999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#EEE9DF">CEO OF</text><text x="150" y="276.9" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#EEE9DF">TRYING</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#EEE9DF"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#2C3B4D">BUSINESS</text></svg>
+diff --git a/public/stickers/topics/business-3.svg b/public/stickers/topics/business-3.svg
+index 3aaa7f8..6e09684 100644
+--- a/public/stickers/topics/business-3.svg
++++ b/public/stickers/topics/business-3.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#A35139" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">CLOSED</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">THE DEAL</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#EEE9DF">BUSINESS</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#A35139"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#EEE9DF" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><rect x="96" y="96" width="108" height="64" fill="none" stroke="#EEE9DF" stroke-width="8"/><path d="M128 96 V82 H172 V96 M96 124 H204" fill="none" stroke="#EEE9DF" stroke-width="8"/></g><text x="150" y="233.23999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#EEE9DF">CLOSED</text><text x="150" y="271.24" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#EEE9DF">THE DEAL</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#EEE9DF"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#A35139">BUSINESS</text></svg>
+diff --git a/public/stickers/topics/coding-1.svg b/public/stickers/topics/coding-1.svg
+index ea7932d..1f12a32 100644
+--- a/public/stickers/topics/coding-1.svg
++++ b/public/stickers/topics/coding-1.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#FFB162" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">IT WORKS</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">ON MY</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">MACHINE</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#1B2632">CODING</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#FFB162"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#1B2632" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><path d="M118 92 L84 122 L118 152 M182 92 L216 122 L182 152 M164 84 L136 160" fill="none" stroke="#1B2632" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></g><text x="150" y="214.23999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#1B2632">IT WORKS</text><text x="150" y="252.23999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#1B2632">ON MY</text><text x="150" y="290.24" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#1B2632">MACHINE</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#1B2632"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#FFB162">CODING</text></svg>
+diff --git a/public/stickers/topics/coding-2.svg b/public/stickers/topics/coding-2.svg
+index a0badef..83ecc02 100644
+--- a/public/stickers/topics/coding-2.svg
++++ b/public/stickers/topics/coding-2.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#2C3B4D" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">git push</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">and pray</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#FFB162">CODING</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#2C3B4D"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#EEE9DF" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><path d="M118 92 L84 122 L118 152 M182 92 L216 122 L182 152 M164 84 L136 160" fill="none" stroke="#EEE9DF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></g><text x="150" y="233.23999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#EEE9DF">git push</text><text x="150" y="271.24" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#EEE9DF">and pray</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#EEE9DF"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#2C3B4D">CODING</text></svg>
+diff --git a/public/stickers/topics/coding-3.svg b/public/stickers/topics/coding-3.svg
+index 7d3b9b6..0593104 100644
+--- a/public/stickers/topics/coding-3.svg
++++ b/public/stickers/topics/coding-3.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#A35139" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">404</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">SLEEP</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">NOT FOUND</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#EEE9DF">CODING</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#A35139"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#EEE9DF" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><path d="M118 92 L84 122 L118 152 M182 92 L216 122 L182 152 M164 84 L136 160" fill="none" stroke="#EEE9DF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></g><text x="150" y="216.79999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="30" fill="#EEE9DF">404</text><text x="150" y="250.79999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="30" fill="#EEE9DF">SLEEP</text><text x="150" y="284.79999999999995" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="30" fill="#EEE9DF">NOT FOUND</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#EEE9DF"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#A35139">CODING</text></svg>
+diff --git a/public/stickers/topics/engineering-1.svg b/public/stickers/topics/engineering-1.svg
+index 2918940..5873efb 100644
+--- a/public/stickers/topics/engineering-1.svg
++++ b/public/stickers/topics/engineering-1.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#FFB162" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">TRUST</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">THE</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">MATHS</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#1B2632">ENGINEERING</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#FFB162"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#1B2632" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><circle cx="150" cy="122" r="26" fill="none" stroke="#1B2632" stroke-width="8"/><rect x="143" y="68" width="14" height="18" fill="#1B2632" transform="rotate(0 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#1B2632" transform="rotate(45 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#1B2632" transform="rotate(90 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#1B2632" transform="rotate(135 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#1B2632" transform="rotate(180 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#1B2632" transform="rotate(225 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#1B2632" transform="rotate(270 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#1B2632" transform="rotate(315 150 122)"/></g><text x="150" y="209.39999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#1B2632">TRUST</text><text x="150" y="254.39999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#1B2632">THE</text><text x="150" y="299.4" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#1B2632">MATHS</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#1B2632"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#FFB162">ENGINEERING</text></svg>
+diff --git a/public/stickers/topics/engineering-2.svg b/public/stickers/topics/engineering-2.svg
+index db7bdf9..8e40e7d 100644
+--- a/public/stickers/topics/engineering-2.svg
++++ b/public/stickers/topics/engineering-2.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#2C3B4D" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">MEASURE</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">TWICE</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#FFB162">ENGINEERING</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#2C3B4D"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#EEE9DF" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><circle cx="150" cy="122" r="26" fill="none" stroke="#EEE9DF" stroke-width="8"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(0 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(45 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(90 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(135 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(180 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(225 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(270 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(315 150 122)"/></g><text x="150" y="232.04000000000002" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="39" fill="#EEE9DF">MEASURE</text><text x="150" y="276.04" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="39" fill="#EEE9DF">TWICE</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#EEE9DF"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#2C3B4D">ENGINEERING</text></svg>
+diff --git a/public/stickers/topics/engineering-3.svg b/public/stickers/topics/engineering-3.svg
+index c8c31d6..cc08f53 100644
+--- a/public/stickers/topics/engineering-3.svg
++++ b/public/stickers/topics/engineering-3.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#A35139" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">PI = 3</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">CLOSE</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">ENOUGH</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#EEE9DF">ENGINEERING</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#A35139"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#EEE9DF" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><circle cx="150" cy="122" r="26" fill="none" stroke="#EEE9DF" stroke-width="8"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(0 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(45 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(90 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(135 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(180 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(225 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(270 150 122)"/><rect x="143" y="68" width="14" height="18" fill="#EEE9DF" transform="rotate(315 150 122)"/></g><text x="150" y="209.39999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#EEE9DF">PI = 3</text><text x="150" y="254.39999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#EEE9DF">CLOSE</text><text x="150" y="299.4" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#EEE9DF">ENOUGH</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#EEE9DF"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#A35139">ENGINEERING</text></svg>
+diff --git a/public/stickers/topics/finance-1.svg b/public/stickers/topics/finance-1.svg
+index 3eb8f7c..42ea4bb 100644
+--- a/public/stickers/topics/finance-1.svg
++++ b/public/stickers/topics/finance-1.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#FFB162" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">BUY LOW</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">CRY</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">LOWER</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#1B2632">FINANCE</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#FFB162"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#1B2632" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><rect x="94" y="122" width="20" height="36" fill="#1B2632"/><rect x="128" y="102" width="20" height="56" fill="#1B2632"/><rect x="162" y="82" width="20" height="76" fill="#1B2632"/><rect x="196" y="62" width="20" height="96" fill="#1B2632"/></g><text x="150" y="210.04000000000002" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="39" fill="#1B2632">BUY LOW</text><text x="150" y="254.04000000000002" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="39" fill="#1B2632">CRY</text><text x="150" y="298.04" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="39" fill="#1B2632">LOWER</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#1B2632"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#FFB162">FINANCE</text></svg>
+diff --git a/public/stickers/topics/finance-2.svg b/public/stickers/topics/finance-2.svg
+index 2fe04f4..0515ac4 100644
+--- a/public/stickers/topics/finance-2.svg
++++ b/public/stickers/topics/finance-2.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#2C3B4D" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">CASH</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">FLOW</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">KING</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#FFB162">FINANCE</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#2C3B4D"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#EEE9DF" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><rect x="94" y="122" width="20" height="36" fill="#EEE9DF"/><rect x="128" y="102" width="20" height="56" fill="#EEE9DF"/><rect x="162" y="82" width="20" height="76" fill="#EEE9DF"/><rect x="196" y="62" width="20" height="96" fill="#EEE9DF"/></g><text x="150" y="209.39999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#EEE9DF">CASH</text><text x="150" y="254.39999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#EEE9DF">FLOW</text><text x="150" y="299.4" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#EEE9DF">KING</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#EEE9DF"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#2C3B4D">FINANCE</text></svg>
+diff --git a/public/stickers/topics/finance-3.svg b/public/stickers/topics/finance-3.svg
+index d674969..97b1ce6 100644
+--- a/public/stickers/topics/finance-3.svg
++++ b/public/stickers/topics/finance-3.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#A35139" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">COMPOUND</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">INTEREST</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#EEE9DF">FINANCE</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#A35139"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#EEE9DF" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><rect x="94" y="122" width="20" height="36" fill="#EEE9DF"/><rect x="128" y="102" width="20" height="56" fill="#EEE9DF"/><rect x="162" y="82" width="20" height="76" fill="#EEE9DF"/><rect x="196" y="62" width="20" height="96" fill="#EEE9DF"/></g><text x="150" y="233.23999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#EEE9DF">COMPOUND</text><text x="150" y="271.24" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#EEE9DF">INTEREST</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#EEE9DF"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#A35139">FINANCE</text></svg>
+diff --git a/public/stickers/topics/health-1.svg b/public/stickers/topics/health-1.svg
+index 5bf6288..f25c394 100644
+--- a/public/stickers/topics/health-1.svg
++++ b/public/stickers/topics/health-1.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#FFB162" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">DRINK</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">WATER</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#1B2632">HEALTH</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#FFB162"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#1B2632" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><path d="M132 78 H168 V112 H202 V148 H168 V182 H132 V148 H98 V112 H132 Z" fill="none" stroke="#1B2632" stroke-width="8" stroke-linejoin="round" transform="translate(0 -20)"/></g><text x="150" y="231.89999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#1B2632">DRINK</text><text x="150" y="276.9" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#1B2632">WATER</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#1B2632"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#FFB162">HEALTH</text></svg>
+diff --git a/public/stickers/topics/health-2.svg b/public/stickers/topics/health-2.svg
+index 50d7a78..140a76b 100644
+--- a/public/stickers/topics/health-2.svg
++++ b/public/stickers/topics/health-2.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#2C3B4D" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">NIGHT</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">SHIFT</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">HERO</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#FFB162">HEALTH</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#2C3B4D"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#EEE9DF" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><path d="M132 78 H168 V112 H202 V148 H168 V182 H132 V148 H98 V112 H132 Z" fill="none" stroke="#EEE9DF" stroke-width="8" stroke-linejoin="round" transform="translate(0 -20)"/></g><text x="150" y="209.39999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#EEE9DF">NIGHT</text><text x="150" y="254.39999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#EEE9DF">SHIFT</text><text x="150" y="299.4" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#EEE9DF">HERO</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#EEE9DF"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#2C3B4D">HEALTH</text></svg>
+diff --git a/public/stickers/topics/health-3.svg b/public/stickers/topics/health-3.svg
+index 1a2a4b4..5ab0428 100644
+--- a/public/stickers/topics/health-3.svg
++++ b/public/stickers/topics/health-3.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#A35139" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">REST IS</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">WORK TOO</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#EEE9DF">HEALTH</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#A35139"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#EEE9DF" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><path d="M132 78 H168 V112 H202 V148 H168 V182 H132 V148 H98 V112 H132 Z" fill="none" stroke="#EEE9DF" stroke-width="8" stroke-linejoin="round" transform="translate(0 -20)"/></g><text x="150" y="233.23999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#EEE9DF">REST IS</text><text x="150" y="271.24" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#EEE9DF">WORK TOO</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#EEE9DF"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#A35139">HEALTH</text></svg>
+diff --git a/public/stickers/topics/memes-1.svg b/public/stickers/topics/memes-1.svg
+index 200d17c..f08cbac 100644
+--- a/public/stickers/topics/memes-1.svg
++++ b/public/stickers/topics/memes-1.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#FFB162" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="152" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">IT IS</text><text x="150" y="200" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">WHAT IT</text><text x="150" y="248" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#1B2632">IS</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#1B2632">MEMES</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#FFB162"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#1B2632" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><circle cx="150" cy="118" r="44" fill="none" stroke="#1B2632" stroke-width="8"/><circle cx="135" cy="108" r="6" fill="#1B2632"/><circle cx="165" cy="108" r="6" fill="#1B2632"/><path d="M128 132 Q150 154 172 132" fill="none" stroke="#1B2632" stroke-width="8" stroke-linecap="round"/></g><text x="150" y="210.04000000000002" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="39" fill="#1B2632">IT IS</text><text x="150" y="254.04000000000002" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="39" fill="#1B2632">WHAT IT</text><text x="150" y="298.04" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="39" fill="#1B2632">IS</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#1B2632"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#FFB162">MEMES</text></svg>
+diff --git a/public/stickers/topics/memes-2.svg b/public/stickers/topics/memes-2.svg
+index 4b4e3f6..8002561 100644
+--- a/public/stickers/topics/memes-2.svg
++++ b/public/stickers/topics/memes-2.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#2C3B4D" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">SEND</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#FFB162">HELP</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#FFB162">MEMES</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#2C3B4D"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#EEE9DF" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><circle cx="150" cy="118" r="44" fill="none" stroke="#EEE9DF" stroke-width="8"/><circle cx="135" cy="108" r="6" fill="#EEE9DF"/><circle cx="165" cy="108" r="6" fill="#EEE9DF"/><path d="M128 132 Q150 154 172 132" fill="none" stroke="#EEE9DF" stroke-width="8" stroke-linecap="round"/></g><text x="150" y="231.89999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#EEE9DF">SEND</text><text x="150" y="276.9" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="40" fill="#EEE9DF">HELP</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#EEE9DF"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#2C3B4D">MEMES</text></svg>
+diff --git a/public/stickers/topics/memes-3.svg b/public/stickers/topics/memes-3.svg
+index 90c62bf..21d265f 100644
+--- a/public/stickers/topics/memes-3.svg
++++ b/public/stickers/topics/memes-3.svg
+@@ -1 +1 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="10" y="10" width="280" height="380" rx="28" fill="#A35139" stroke="#EEE9DF" stroke-width="10"/><text x="150" y="176" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">NO</text><text x="150" y="224" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="42" fill="#EEE9DF">THOUGHTS</text><text x="150" y="360" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" letter-spacing="4" fill="#EEE9DF">MEMES</text></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="#A35139"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="#EEE9DF" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)"><circle cx="150" cy="118" r="44" fill="none" stroke="#EEE9DF" stroke-width="8"/><circle cx="135" cy="108" r="6" fill="#EEE9DF"/><circle cx="165" cy="108" r="6" fill="#EEE9DF"/><path d="M128 132 Q150 154 172 132" fill="none" stroke="#EEE9DF" stroke-width="8" stroke-linecap="round"/></g><text x="150" y="233.23999999999998" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#EEE9DF">NO</text><text x="150" y="271.24" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="34" fill="#EEE9DF">THOUGHTS</text><rect x="82" y="326" width="136" height="26" rx="13" fill="#EEE9DF"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="#A35139">MEMES</text></svg>
+diff --git a/scripts/topic-stickers.mjs b/scripts/topic-stickers.mjs
+new file mode 100644
+index 0000000..08765e4
+--- /dev/null
++++ b/scripts/topic-stickers.mjs
+@@ -0,0 +1,30 @@
++// Rebuilds the placeholder pictures in public/stickers/topics so every topic shares one frame:
++// die-cut white edge, coloured panel, one simple motif, slogan, topic tag. Run: node scripts/topic-stickers.mjs
++import { writeFileSync } from "node:fs"
++const OUT = new URL("../public/stickers/topics/", import.meta.url)
++const COL = { flame: ["#FFB162", "#1B2632"], blue: ["#2C3B4D", "#EEE9DF"], truffle: ["#A35139", "#EEE9DF"] }
++const motif = {
++  memes: (c) => `<circle cx="150" cy="118" r="44" fill="none" stroke="${c}" stroke-width="8"/><circle cx="135" cy="108" r="6" fill="${c}"/><circle cx="165" cy="108" r="6" fill="${c}"/><path d="M128 132 Q150 154 172 132" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="round"/>`,
++  coding: (c) => `<path d="M118 92 L84 122 L118 152 M182 92 L216 122 L182 152 M164 84 L136 160" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`,
++  engineering: (c) => `<circle cx="150" cy="122" r="26" fill="none" stroke="${c}" stroke-width="8"/>${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="143" y="68" width="14" height="18" fill="${c}" transform="rotate(${a} 150 122)"/>`).join("")}`,
++  finance: (c) => `<rect x="94" y="122" width="20" height="36" fill="${c}"/><rect x="128" y="102" width="20" height="56" fill="${c}"/><rect x="162" y="82" width="20" height="76" fill="${c}"/><rect x="196" y="62" width="20" height="96" fill="${c}"/>`,
++  accounting: (c) => `<rect x="94" y="72" width="112" height="88" fill="none" stroke="${c}" stroke-width="7"/><path d="M94 100 H206 M94 128 H206 M150 72 V160" stroke="${c}" stroke-width="5"/>`,
++  business: (c) => `<rect x="96" y="96" width="108" height="64" fill="none" stroke="${c}" stroke-width="8"/><path d="M128 96 V82 H172 V96 M96 124 H204" fill="none" stroke="${c}" stroke-width="8"/>`,
++  health: (c) => `<path d="M132 78 H168 V112 H202 V148 H168 V182 H132 V148 H98 V112 H132 Z" fill="none" stroke="${c}" stroke-width="8" stroke-linejoin="round" transform="translate(0 -20)"/>`,
++}
++const P = {
++  memes: [["IT IS", "WHAT IT", "IS"], ["SEND", "HELP"], ["NO", "THOUGHTS"]],
++  coding: [["IT WORKS", "ON MY", "MACHINE"], ["git push", "and pray"], ["404", "SLEEP", "NOT FOUND"]],
++  engineering: [["TRUST", "THE", "MATHS"], ["MEASURE", "TWICE"], ["PI = 3", "CLOSE", "ENOUGH"]],
++  finance: [["BUY LOW", "CRY", "LOWER"], ["CASH", "FLOW", "KING"], ["COMPOUND", "INTEREST"]],
++  accounting: [["DEBITS", "= CREDITS"], ["IT", "BALANCES!"], ["MONTH", "END", "SURVIVOR"]],
++  business: [["SIDE", "HUSTLE"], ["CEO OF", "TRYING"], ["CLOSED", "THE DEAL"]],
++  health: [["DRINK", "WATER"], ["NIGHT", "SHIFT", "HERO"], ["REST IS", "WORK TOO"]],
++}
++for (const [topic, list] of Object.entries(P)) list.forEach((lines, k) => {
++  const [bg, fg] = Object.values(COL)[k]
++  const longest = Math.max(...lines.map((l) => l.length)), size = Math.min(40, Math.floor(214 / (longest * 0.78))), gap = Math.round(size * 1.12), blockH = (lines.length - 1) * gap + size * 0.72, y0 = 165 + (150 - blockH) / 2 + size * 0.72
++  const text = lines.map((l, j) => `<text x="150" y="${y0 + j * gap}" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="${size}" fill="${fg}">${l}</text>`).join("")
++  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><rect x="6" y="6" width="288" height="388" rx="30" fill="#F5F2EB"/><rect x="18" y="18" width="264" height="364" rx="22" fill="${bg}"/><rect x="28" y="28" width="244" height="344" rx="16" fill="none" stroke="${fg}" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/><g transform="translate(150 98) scale(.74) translate(-150 -122)">${motif[topic](fg)}</g>${text}<rect x="82" y="326" width="136" height="26" rx="13" fill="${fg}"/><text x="150" y="344" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="3" fill="${bg}">${topic.toUpperCase()}</text></svg>\n`
++  writeFileSync(new URL(`${topic}-${k + 1}.svg`, OUT), svg)
++})
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index c8f4505..201d8c5 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -32,6 +32,7 @@ import { getTaste } from "../lib/taste"
+ import { Page } from "./ui"
+ import { Tour } from "../components/Tour"
+ import { track } from "../lib/track"
++import { Toasts } from "../components/Toast"
+ export default function App() {
+   const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }).then(loadOrders).then(refreshPlay); loadPayMethods(); loadStickers(); loadReviews() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
+   useEffect(() => { if (r.segs[0] === "admin") return; track("visit"); if (r.segs[0] === "shop") track("view") }, [r.path])
+@@ -44,5 +45,5 @@ export default function App() {
+   if (k === "start" || k === "login" || k === "signup" || k === "reset") return <Login key={k} mode={k} />
+   const ask = !!me && getTaste().done && Date.now() - read("tasteCheck", 0) > 30 * 86400000
+     const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "privacy" ? <Privacy /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
+-  return (<div className="min-h-dvh pb-14 md:pb-0"><CursorGrid /><Nav />{k !== "admin" && <Tour ready={r.path === "/" && (me ? getTaste().done : guest)} />}{ask && <div role="dialog" aria-label="Your interests" className="fixed inset-x-4 bottom-20 z-40 mx-auto max-w-[420px] border border-border bg-card p-4 shadow-xl"><p className="font-semibold">Still into {getTaste().topics.join(", ") || "the same things"}?</p><div className="mt-3 flex gap-4"><button className="underline" onClick={() => write("tasteCheck", Date.now())}>Yes</button><a className="underline" href="#/interests" onClick={() => write("tasteCheck", Date.now())}>Change</a></div></div>}{page}<Footer /></div>)
++  return (<div className="app-pad min-h-dvh"><CursorGrid /><Nav /><Toasts />{k !== "admin" && <Tour ready={r.path === "/" && (me ? getTaste().done : guest)} />}{ask && <div role="dialog" aria-label="Your interests" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-[420px] border border-border bg-card p-4 shadow-xl"><p className="font-semibold">Still into {getTaste().topics.join(", ") || "the same things"}?</p><div className="mt-3 flex gap-4"><button className="underline" onClick={() => write("tasteCheck", Date.now())}>Yes</button><a className="underline" href="#/interests" onClick={() => write("tasteCheck", Date.now())}>Change</a></div></div>}{page}<Footer /></div>)
+ }
+diff --git a/src/app/Shell.tsx b/src/app/Shell.tsx
+index e0341ca..1667384 100644
+--- a/src/app/Shell.tsx
++++ b/src/app/Shell.tsx
+@@ -1,4 +1,4 @@
+-import { useEffect, useState } from "react"
++import { useEffect, useRef, useState, type MouseEvent } from "react"
+ import { currentUser } from "../lib/auth"
+ import { cx } from "../lib/cx"
+ import { useRoute } from "./router"
+@@ -6,39 +6,62 @@ import { cartCount, orderStreak, REWARD_STEPS, streak, useTick } from "../lib/se
+ import { read, write } from "../lib/store"
+ import { Icon, type IconName } from "../ui/icons"
+ import { StreakPanel } from "../components/Streak"
++import { useScrollLock } from "../lib/lock"
++import { guideLabel } from "../components/Tour"
+ type L = [string, string, IconName]
+ const MAIN: L[] = [["Home", "/", "home"], ["Shop", "/shop", "box"], ["Packs", "/packs", "gift"], ["Custom", "/custom", "image"], ["Orders", "/orders", "receipt"]]
+ const MORE: L[] = [["Sizes", "/sizes", "sliders"], ["My interests", "/interests", "heart"], ["Winners", "/winners", "trophy"], ["Pulls board", "/board", "file"], ["Suggestions", "/ideas", "chat"], ["FAQ", "/faq", "help"], ["Log in", "/login", "user"]]
+ const theme = () => document.documentElement.dataset.theme ?? "light"
+-export const toggleTheme = () => { const t = theme() === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; write("theme", t) }
++export const toggleTheme = () => { const t = theme() === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#1B2632" : "#EEE9DF"); write("theme", t) }
+ export const isDark = () => (read("theme", theme()) === "dark")
+ const icon = "grid size-11 shrink-0 place-items-center"
++// One line under the names a tester did not understand (Test 1, issue 6)
++const SUB: Record<string, string> = { "/winners": "Top 2 buyers each month win a prize", "/board": "Packs buyers showed off", "/interests": "Sorts the shop for you" }
+ export function Nav() {
+-  const r = useRoute(); useTick(); const me = currentUser(); const n = cartCount(), days = streak(), os = orderStreak(), [open, setOpen] = useState<"" | "streak" | "more">("")
++  const r = useRoute(); useTick(); const me = currentUser(), n = cartCount(), days = streak(), os = orderStreak(), [open, setOpen] = useState<"" | "streak" | "more">("")
++  const trigger = useRef<HTMLElement | null>(null), menu = useRef<HTMLDivElement>(null), was = useRef("")
++  // Phones: the page behind a menu must not move. Desktop dropdowns do not need it.
++  useScrollLock(!!open && !matchMedia("(min-width: 1024px)").matches)
+   useEffect(() => setOpen(""), [r.path])
+   useEffect(() => { const f = (e: KeyboardEvent) => e.key === "Escape" && setOpen(""); addEventListener("keydown", f); return () => removeEventListener("keydown", f) }, [])
++  // Focus moves into the menu when it opens and returns to the button that opened it when it closes.
++  useEffect(() => {
++    if (open === "more") menu.current?.querySelector<HTMLElement>("a,button")?.focus()
++    else if (was.current === "more" && trigger.current && (!document.activeElement || document.activeElement === document.body || menu.current?.contains(document.activeElement))) trigger.current.focus()
++    was.current = open
++  }, [open])
+   const on = (p: string) => (p === "/" ? r.path === "/" : r.path.startsWith(p))
+-  const next = REWARD_STEPS.find((s) => s.at > os.n)?.at ?? 5, toggle = (k: "streak" | "more") => setOpen(open === k ? "" : k)
+-  const item = ([l, p, i]: L) => <a key={p} href={"#" + p} className={cx("flex h-11 items-center gap-3 px-3 font-semibold hover:bg-muted", on(p) && "bg-muted")}><Icon name={i} />{l}</a>
++  const next = REWARD_STEPS.find((s) => s.at > os.n)?.at ?? 5
++  const toggle = (k: "streak" | "more", e: MouseEvent<HTMLElement>) => { trigger.current = e.currentTarget; setOpen(open === k ? "" : k) }
++  // State isolation: while a menu is open, a link first closes it, then navigates. The page behind never changes underneath it.
++  const to = (e: MouseEvent<HTMLAnchorElement>, p: string) => {
++    if (!open || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
++    e.preventDefault(); setOpen("")
++    requestAnimationFrame(() => requestAnimationFrame(() => { if (location.hash.replace(/^#/, "") === p || (p === "/" && !location.hash)) window.scrollTo(0, 0); else location.hash = p }))
++  }
++  const item = ([l, p, i]: L) => <a key={p} href={"#" + p} onClick={(e) => to(e, p)} aria-current={on(p) ? "page" : undefined} className={cx("flex min-h-12 items-center gap-3 px-3 py-1 font-semibold hover:bg-muted active:bg-muted lg:min-h-11", on(p) && "bg-muted")}><Icon name={i} /><span className="leading-tight">{l}{SUB[p] && <span className="block text-[12px] font-normal text-muted-foreground">{SUB[p]}</span>}</span></a>
++  const nav = (p: string) => (e: MouseEvent<HTMLAnchorElement>) => to(e, p)
+   return (<>
+-    {open && <div className="modal fixed inset-0 z-30" onClick={() => setOpen("")} />}
++    {open && <div className="modal fixed inset-0 z-30 bg-black/20" onClick={() => setOpen("")} />}
+     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur"><div className="wrap relative flex h-16 items-center gap-1 !px-3 md:!px-6">
+-      <a href="#/" className="display mr-auto !text-[20px] !leading-none">Prince's</a>
+-      <nav aria-label="Main" className="mr-auto hidden items-center lg:flex">{MAIN.map(([l, p]) => <a key={p} href={"#" + p} aria-current={on(p) ? "page" : undefined} className={cx("relative px-3 py-2 font-semibold", !on(p) && "text-muted-foreground")}>{l}{on(p) && <span className="absolute inset-x-3 bottom-0 h-[2px] bg-accent" />}</a>)}
+-        <button data-tour="more" aria-expanded={open === "more"} onClick={() => toggle("more")} className="flex items-center gap-1 px-3 py-2 font-semibold text-muted-foreground">More <Icon name="chevDown" size={14} /></button></nav>
+-      {me && <button aria-expanded={open === "streak"} aria-label={`${days}-day streak, ${os.n} order streak. Show details`} onClick={() => toggle("streak")} className="flex h-11 items-center gap-2 px-2">
++      <a href="#/" onClick={nav("/")} className="display mr-auto !text-[20px] !leading-none">Prince's</a>
++      <nav aria-label="Main" className="mr-auto hidden items-center lg:flex">{MAIN.map(([l, p]) => <a key={p} href={"#" + p} onClick={nav(p)} aria-current={on(p) ? "page" : undefined} className={cx("relative px-3 py-2 font-semibold", !on(p) && "text-muted-foreground")}>{l}{on(p) && <span className="absolute inset-x-3 bottom-0 h-[2px] bg-accent" />}</a>)}
++        <button data-tour="more" aria-expanded={open === "more"} aria-haspopup="true" onClick={(e) => toggle("more", e)} className="flex items-center gap-1 px-3 py-2 font-semibold text-muted-foreground">More <Icon name="chevDown" size={14} /></button></nav>
++      {me && <button aria-expanded={open === "streak"} aria-label={`${days}-day streak, ${os.n} order streak. Show details`} onClick={(e) => toggle("streak", e)} className="flex h-11 items-center gap-2 px-2">
+         <Icon name="flame" size={20} className={days > 0 ? "fill-[var(--flame)] text-accent" : "text-muted-foreground"} />
+         <span className="flex flex-col gap-1"><b className="text-left leading-none">{days}</b><span className="block h-1.5 w-10 bg-muted sm:w-16"><span className="block h-1.5 bg-[var(--flame)]" style={{ width: `${Math.min(100, (os.n / next) * 100)}%` }} /></span></span></button>}
+       {me?.admin && <a href="#/admin" className="px-2 font-semibold text-accent">Admin</a>}
+-      <button aria-label="Switch light or dark" onClick={toggleTheme} className={icon}><Icon name={theme() === "dark" ? "sun" : "moon"} size={20} /></button>
+-      <a href="#/account" aria-label="Your profile" className={cx(icon, on("/account") && "text-accent")}><Icon name="user" size={20} /></a>
+-      <a href="#/cart" aria-label={`Cart, ${n} items`} className={cx(icon, "relative hidden lg:grid", on("/cart") && "text-accent")}><Icon name="cart" size={20} />{n > 0 && <b className="round absolute right-0 top-1 min-w-4 bg-[var(--flame)] px-1 text-center text-[10px] text-[var(--deep)]">{n}</b>}</a>
+-      {open === "streak" && <div role="dialog" aria-label="Your streaks" className="absolute right-3 top-[66px] max-h-[75dvh] w-[min(360px,calc(100vw-24px))] overflow-y-auto border border-border p-4 shadow-xl"><StreakPanel /><a href="#/account" className="mt-3 inline-block font-semibold text-accent underline">Open your profile</a></div>}
++      <button aria-label={theme() === "dark" ? "Switch to light mode" : "Switch to dark mode"} onClick={toggleTheme} className={icon}><Icon name={theme() === "dark" ? "sun" : "moon"} size={20} /></button>
++      <a href="#/account" onClick={nav("/account")} aria-label="Your profile" className={cx(icon, on("/account") && "text-accent")}><Icon name="user" size={20} /></a>
++      <a href="#/cart" onClick={nav("/cart")} aria-label={`Cart, ${n} items`} className={cx(icon, "relative hidden lg:grid", on("/cart") && "text-accent")}><Icon name="cart" size={20} />{n > 0 && <b className="round absolute right-0 top-1 min-w-4 bg-[var(--flame)] px-1 text-center text-[10px] text-[var(--deep)]">{n}</b>}</a>
++      {open === "streak" && <div role="dialog" aria-label="Your streaks" className="absolute right-3 top-[66px] max-h-[75dvh] w-[min(360px,calc(100vw-24px))] overflow-y-auto overscroll-contain border border-border p-4 shadow-xl"><StreakPanel /><a href="#/account" className="mt-3 inline-block font-semibold text-accent underline">Open your profile</a></div>}
+     </div></header>
+-    {open === "more" && <div data-tour="menu" className="fixed bottom-14 right-0 z-40 w-full border border-border p-2 shadow-xl lg:bottom-auto lg:right-[max(24px,calc((100vw-1200px)/2))] lg:top-16 lg:w-60"><div className="lg:hidden">{[MAIN[3], MAIN[4]].map(item)}</div>{MORE.filter(([l]) => !me || l !== "Log in").map(item)}<button className="flex h-11 w-full items-center gap-3 px-3 font-semibold hover:bg-muted" onClick={() => { setOpen(""); dispatchEvent(new Event("ps-tour")) }}><Icon name="help" />Take the tour</button></div>}
+-    <nav aria-label="Main (phone)" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
+-      {[...MAIN.slice(0, 3), ["Cart", "/cart", "cart"] as L].map(([l, p, i]) => <a key={p} href={"#" + p} className={cx("flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on(p) ? "text-accent" : "text-muted-foreground")}><Icon name={i} size={18} />{l}{p === "/cart" && n > 0 ? ` (${n})` : ""}</a>)}
+-      <button data-tour="more" aria-expanded={open === "more"} onClick={() => toggle("more")} className="flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted-foreground"><Icon name="menu" size={18} />More</button></nav></>)
++    {open === "more" && <div ref={menu} data-tour="menu" role="dialog" aria-label="More" className="more-menu fixed inset-x-0 z-40 flex flex-col border border-border shadow-xl lg:inset-x-auto lg:right-[max(24px,calc((100vw-1200px)/2))] lg:top-16 lg:w-60">
++      <div className="grid min-h-0 flex-1 grid-cols-2 overflow-y-auto overscroll-contain p-2 lg:block"><div className="contents lg:hidden">{[MAIN[3], MAIN[4]].map(item)}</div>{MORE.filter(([l]) => !me || l !== "Log in").map(item)}</div>
++      <button className="flex min-h-12 w-full items-center gap-3 border-t border-border px-5 font-semibold hover:bg-muted active:bg-muted lg:min-h-11 lg:px-5" onClick={() => { setOpen(""); dispatchEvent(new Event("ps-tour")) }}><Icon name="help" />{guideLabel()}</button></div>}
++    <nav aria-label="Main (phone)" className="bottom-bar fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card lg:hidden">
++      {[...MAIN.slice(0, 3), ["Cart", "/cart", "cart"] as L].map(([l, p, i]) => <a key={p} href={"#" + p} onClick={nav(p)} className={cx("flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on(p) ? "text-accent" : "text-muted-foreground")}><Icon name={i} size={18} />{l}{p === "/cart" && n > 0 ? ` (${n})` : ""}</a>)}
++      <button data-tour="more" aria-expanded={open === "more"} aria-haspopup="true" onClick={(e) => toggle("more", e)} className="flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted-foreground"><Icon name="menu" size={18} />More</button></nav></>)
+ }
+ const COLS: [string, L[]][] = [["Buy", [...MAIN.slice(1, 4), MORE[0]]], ["Yours", [["Profile", "/account", "user"], MAIN[4], MORE[1], ["Cart", "/cart", "cart"], MORE[6]]], ["Community", MORE.slice(2, 6)]]
+ export const Footer = () => (<footer className="mt-16 bg-footer text-[var(--palladian)]"><div className="wrap pb-8 pt-10">
+diff --git a/src/components/AdminInsights.tsx b/src/components/AdminInsights.tsx
+new file mode 100644
+index 0000000..8b07835
+--- /dev/null
++++ b/src/components/AdminInsights.tsx
+@@ -0,0 +1,26 @@
++import { useEffect, useState } from "react"
++import { live } from "../lib/supabase"
++import { loadInsights, type Count, type Insights } from "../lib/insights"
++
++// Overview first, zoom later. Rankings and counts only: nothing here says who liked or added what.
++const Card = ({ label, top, unit }: { label: string; top?: Count; unit: string }) => (<div className="border border-border p-4"><p className="eyebrow">{label}</p>
++  {top ? <><p className="t-section mt-1">{top.name}</p><p className="text-muted-foreground">{top.n} {unit}</p></> : <p className="mt-1 text-muted-foreground">No data yet</p>}</div>)
++function Ranking({ title, rows, unit, all }: { title: string; rows: Count[]; unit: string; all: boolean }) {
++  const list = rows.slice(0, all ? 10 : 5), max = Math.max(1, ...list.map((r) => r.n))
++  return (<section className="border border-border p-4"><h3 className="t-card">{title}</h3>
++    {!list.length ? <p className="mt-2 text-muted-foreground">Nothing counted yet.</p> : <ol className="mt-3 space-y-2">{list.map((r, k) => <li key={r.name}>
++      <div className="flex justify-between gap-3"><span><b className="mono mr-2 text-muted-foreground">{k + 1}</b>{r.name}</span><span className="mono">{r.n}<span className="sr-only"> {unit}</span></span></div>
++      <div aria-hidden="true" className="mt-1 h-1.5 bg-muted"><div className="h-1.5 bg-accent" style={{ width: `${(r.n / max) * 100}%` }} /></div></li>)}</ol>}</section>)
++}
++export function InsightsTab() {
++  const [d, setD] = useState<Insights | null>(null), [err, setErr] = useState(""), [all, setAll] = useState(false)
++  useEffect(() => { if (live) loadInsights().then(setD, (x) => setErr((x as Error).message)) }, [])
++  if (!live) return <p>Insights need the database. See SETUP.md.</p>
++  if (err) return <p role="alert" className="text-destructive">{err}</p>
++  if (!d) return <p role="status">Loading...</p>
++  return (<div className="space-y-6"><p className="text-muted-foreground">Counts only. Nobody is named: you see what is popular, not who liked it.</p>
++    <div className="grid gap-3 sm:grid-cols-3"><Card label="Most liked anime" top={d.anime_liked[0]} unit="likes" /><Card label="Most added sticker" top={d.stickers_added[0]} unit="adds to cart" /><Card label="Most viewed collection" top={d.collections_viewed[0]} unit="opens" /></div>
++    <button className="inline-flex min-h-11 items-center font-semibold text-accent underline" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show top 5" : "Show top 10 for each"}</button>
++    <div className="grid gap-4 md:grid-cols-2"><Ranking title="Anime by likes" rows={d.anime_liked} unit="likes" all={all} /><Ranking title="Stickers added to cart" rows={d.stickers_added} unit="adds" all={all} />
++      <Ranking title="Collections by views" rows={d.collections_viewed} unit="opens" all={all} /><Ranking title="Stickers by likes" rows={d.stickers_liked} unit="likes" all={all} /></div></div>)
++}
+diff --git a/src/components/Heart.tsx b/src/components/Heart.tsx
+index e6903b4..19e2da1 100644
+--- a/src/components/Heart.tsx
++++ b/src/components/Heart.tsx
+@@ -4,6 +4,7 @@ import { learn } from "../lib/feed"
+ import { getTaste, saveTaste } from "../lib/taste"
+ import type { Sticker } from "../data/stickers"
+ import { Icon } from "../ui/icons"
++import { toast } from "./Toast"
+ 
+ // One heart: likes the sticker and keeps it in Saved.
+ export function Heart({ s, className = "" }: { s: Sticker; className?: string }) {
+@@ -13,7 +14,8 @@ export function Heart({ s, className = "" }: { s: Sticker; className?: string })
+     const t = getTaste(), rest = t.wish.filter((x) => x !== s.id)
+     setWant(!on); saveTaste({ ...t, wish: on ? rest : [...rest, s.id] })
+     if (!on) learn(s, "wish")
++    toast(on ? "Removed from saved" : "Saved ♥", on ? "info" : "ok")
+     react(s.id, "like", !on).catch(() => {}) // saved on the phone even if this fails
+   }
+-  return <button className={"heart " + className} aria-pressed={on} aria-label={`Save ${s.name}`} onClick={toggle}><Icon name="heart" size={22} /></button>
++  return <button className={"heart " + (className || "relative")} aria-pressed={on} aria-label={`Save ${s.name}`} onClick={toggle}><Icon name="heart" size={22} /></button>
+ }
+diff --git a/src/components/Hint.tsx b/src/components/Hint.tsx
+new file mode 100644
+index 0000000..8de3290
+--- /dev/null
++++ b/src/components/Hint.tsx
+@@ -0,0 +1,10 @@
++import { useState, type ReactNode } from "react"
++import { read, write } from "../lib/store"
++
++// Contextual onboarding: one short tip, shown where it becomes useful, gone for good once dismissed.
++export function Hint({ id, children }: { id: string; children: ReactNode }) {
++  const [gone, setGone] = useState(() => read("hint." + id, false))
++  if (gone) return null
++  return (<p role="note" className="mt-3 flex items-start gap-2 border border-border bg-muted p-3 text-[13px]"><span className="flex-1">{children}</span>
++    <button aria-label="Hide tip" className="-m-2 grid size-11 shrink-0 place-items-center text-[18px]" onClick={() => { write("hint." + id, true); setGone(true) }}>×</button></p>)
++}
+diff --git a/src/components/SizeRef.tsx b/src/components/SizeRef.tsx
+index 54389eb..2889af5 100644
+--- a/src/components/SizeRef.tsx
++++ b/src/components/SizeRef.tsx
+@@ -4,6 +4,6 @@ export function SizeRef({ z }: { z: Size }) {
+   const H = 28 // one fixed scale (A4 height), so the bank card never changes size
+   return (<figure><svg viewBox={`-.2 -.2 ${8.6 + 1 + 20 + .4} ${H + .4}`} className="mx-auto h-56 w-full" role="img" aria-label={`${z.label} next to a bank card`}>
+     <rect y={H - 5.4} width="8.6" height="5.4" rx=".3" fill="#C9C1B1" /><text x="4.3" y={H - 2.4} textAnchor="middle" fontSize="1.4">Bank card</text>
+-    <rect x="9.6" y={H - z.h} width={z.w} height={z.h} fill="#FFB162" stroke="#1B2632" strokeWidth=".1" /></svg>
++    <rect x="9.6" y={H - z.h} width={z.w} height={z.h} fill="#FFB162" stroke="#1B2632" strokeWidth=".1" /><text x={9.6 + z.w / 2} y={H - z.h / 2 + .5} textAnchor="middle" fontSize="1.5" fontWeight="700" fill="#1B2632">{z.label}</text></svg>
+     <figcaption className="text-center text-[13px]">{z.label} cm{/^A/.test(z.label) ? ` (${z.w} x ${z.h} cm)` : ""}, next to a bank card</figcaption></figure>)
+ }
+diff --git a/src/components/StickerBoard.tsx b/src/components/StickerBoard.tsx
+new file mode 100644
+index 0000000..6b2cc0d
+--- /dev/null
++++ b/src/components/StickerBoard.tsx
+@@ -0,0 +1,27 @@
++import { useMemo } from "react"
++import type { Sticker } from "../data/stickers"
++import { collectionOf, shopStickers } from "../lib/catalog"
++import { Icon } from "../ui/icons"
++
++// Overview first, details on demand: many stickers at a glance, grouped by anime or collection.
++// A thumbnail opens that sticker's detail (price, sizes, add to cart) in the shop.
++const SHOW = 4, THUMBS = 4
++const link = (s: Sticker) => `#/shop?s=${s.id}`
++const seeAll = (name: string, list: Sticker[]) => `#/shop?topic=${list[0].topic}${list[0].topic === "Anime" && name !== "More anime" ? "&anime=" + encodeURIComponent(name) : ""}`
++export function StickerBoard({ first = SHOW }: { first?: number }) {
++  const groups = useMemo(() => {
++    const m = new Map<string, Sticker[]>()
++    for (const s of shopStickers()) { const k = collectionOf(s); m.set(k, [...(m.get(k) ?? []), s]) }
++    return [...m.entries()].sort((a, b) => (a[0] === "More anime" ? 1 : b[0] === "More anime" ? -1 : b[1].length - a[1].length))
++  }, [shopStickers().length])
++  if (!groups.length) return null
++  const row = ([name, list]: [string, Sticker[]]) => (<li key={name} className="border border-border p-3">
++    <div className="flex items-center justify-between"><h3 className="t-card">{name} <span className="font-normal text-muted-foreground">· {list.length}</span></h3>
++      <a href={seeAll(name, list)} className="inline-flex min-h-11 items-center gap-1 font-semibold text-accent underline">See all<Icon name="arrowRight" size={16} /></a></div>
++    <ul className="mt-1 grid grid-cols-4 gap-2">{list.slice(0, THUMBS).map((s) => <li key={s.id}><a href={link(s)} aria-label={`${s.name}. Open details`} className="scard !p-1"><span className="scard-img"><img src={s.src} alt="" loading="lazy" /></span></a></li>)}</ul></li>)
++  return (<>
++    <ul className="grid gap-3 md:grid-cols-2">{groups.slice(0, first).map(row)}</ul>
++    {groups.length > first && <details className="mt-3"><summary className="hit inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent underline">More collections ({groups.length - first})</summary>
++      <ul className="mt-3 grid gap-3 md:grid-cols-2">{groups.slice(first).map(row)}</ul></details>}
++  </>)
++}
+diff --git a/src/components/Toast.tsx b/src/components/Toast.tsx
+new file mode 100644
+index 0000000..ffb74eb
+--- /dev/null
++++ b/src/components/Toast.tsx
+@@ -0,0 +1,20 @@
++import { useEffect, useState } from "react"
++
++// Visible system state: every like, save, add and removal says so, so the person (and the admin numbers) can be trusted.
++type T = { id: number; text: string; tone: "ok" | "info" }
++let n = 0
++export const toast = (text: string, tone: T["tone"] = "ok") => window.dispatchEvent(new CustomEvent("ps-toast", { detail: { id: ++n, text, tone } }))
++
++export function Toasts() {
++  const [list, set] = useState<T[]>([])
++  useEffect(() => {
++    const f = (e: Event) => {
++      const t = (e as CustomEvent<T>).detail
++      set((l) => [...l.slice(-1), t])
++      setTimeout(() => set((l) => l.filter((x) => x.id !== t.id)), 2200)
++    }
++    addEventListener("ps-toast", f); return () => removeEventListener("ps-toast", f)
++  }, [])
++  return (<div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[60] mx-auto flex max-w-[360px] flex-col gap-2 lg:bottom-6">
++    {list.map((t) => <p key={t.id} className="added bg-primary p-3 text-center font-semibold text-primary-foreground">{t.tone === "ok" ? "✓ " : ""}{t.text}</p>)}</div>)
++}
+diff --git a/src/components/Tour.tsx b/src/components/Tour.tsx
+index 7b53cc3..6027ac6 100644
+--- a/src/components/Tour.tsx
++++ b/src/components/Tour.tsx
+@@ -4,43 +4,64 @@ import { Btn } from "../app/ui"
+ import { read, write } from "../lib/store"
+ 
+ // Page by page, easiest first. A "press" step waits until the person presses the thing;
+-// the step after it explains what that did.
+-type Step = { on: string; at?: string; press?: boolean; optional?: boolean; title: string; text: string }
++// the step after it explains what that did. Short text first, the detail sits behind "Why this matters".
++type Step = { on: string; at?: string; press?: boolean; optional?: boolean; title: string; text: string; why?: string }
+ const nav = (p: string) => `header a[href="#${p}"], nav a[href="#${p}"]`
+ const STEPS: Step[] = [
+-  { on: "/", title: "Welcome to Prince's", text: "I'll show you around, one small thing at a time. When I point at something, press it." },
+-  { on: "/", at: nav("/shop"), press: true, title: "Press Shop", text: "This is where the stickers are. Press it and we'll go there." },
+-  { on: "/shop", at: 'input[aria-label="Search"]', title: "You're in the Shop", text: "Every sticker we sell is on this page. If you know what you want, type its name here. If not, just scroll." },
+-  { on: "/shop", at: '[data-tour="choose"]', press: true, optional: true, title: "Tap a sticker", text: "Say you like this one. Tap the picture to open it." },
+-  { on: "/shop", at: '[data-tour="sizes"]', optional: true, title: "These are the sizes", text: "Press a size and the price changes. Add to cart, underneath, saves the sticker for when you order." },
+-  { on: "/shop", at: '[data-tour="close"]', press: true, optional: true, title: "Now close it", text: "We're only looking for now. Press the X." },
+-  { on: "/shop", at: nav("/cart"), press: true, title: "Press Cart", text: "Let's see where a sticker goes after you add it." },
+-  { on: "/cart", at: "main h1", title: "This is your Cart", text: "Whatever you add waits here. You fill in your name, WhatsApp number and where to deliver, then send us the order. You pay after that." },
+-  { on: "/cart", at: nav("/packs"), press: true, title: "Press Packs", text: "You know how to buy one sticker. Now the fun way." },
+-  { on: "/packs", at: "main fieldset", title: "A pack is a surprise", text: "You get 5 or 10 stickers, worth at least what you pay. Choose how many here." },
+-  { on: "/packs", at: '[data-tour="spin"]', title: "Then you spin", text: "This button opens the pack and the cards flip over. You need to be logged in to spin. If you like what you got, add it to your cart." },
+-  { on: "/packs", at: '[data-tour="more"]', press: true, title: "Press More", text: "Last thing. The rest of the store lives in here." },
+-  { on: "/packs", at: '[data-tour="menu"] a[href="#/winners"]', press: true, title: "Press Winners", text: "There's something here you'll want to know about." },
+-  { on: "/winners", at: "main h1", title: "You can win", text: "Every month the two customers who paid the most get a free prize, and this is where they appear." },
+-  { on: "/winners", title: "That's it", text: "Shop, choose a size, add to cart, order. If you forget anything, press More and then Take the tour." },
++  { on: "/", title: "Welcome to Prince's", text: "A short tour. Press what I point at." },
++  { on: "/", at: nav("/shop"), press: true, title: "Press Shop", text: "That's where the stickers are.", why: "Every sticker we sell is on that page." },
++  { on: "/shop", at: 'input[aria-label="Search"]', title: "Find a sticker", text: "Type a name, or just scroll." },
++  { on: "/shop", at: '[data-tour="choose"]', press: true, optional: true, title: "Tap a sticker", text: "Tap a picture to open it." },
++  { on: "/shop", at: '[data-tour="sizes"]', optional: true, title: "Pick a size", text: "The price changes with the size.", why: "\"Add to cart\" saves the sticker until you order. You pay after you order." },
++  { on: "/shop", at: '[data-tour="close"]', press: true, optional: true, title: "Close it", text: "Press the X." },
++  { on: "/shop", at: nav("/cart"), press: true, title: "Press Cart", text: "See where stickers wait." },
++  { on: "/cart", at: "main h1", title: "Your cart", text: "Send your order here. You pay after.", why: "You fill in your name, WhatsApp number and where to deliver. Then the order goes to us on WhatsApp." },
++  { on: "/cart", at: nav("/packs"), press: true, title: "Press Packs", text: "Now the surprise way." },
++  { on: "/packs", at: "main fieldset", title: "Packs are a surprise", text: "5 or 10 stickers, worth at least what you pay." },
++  { on: "/packs", at: '[data-tour="spin"]', title: "Then spin", text: "Open the pack. Cards flip. Like it? Add to cart.", why: "You need to be logged in to spin." },
++  { on: "/packs", at: '[data-tour="more"]', press: true, title: "Press More", text: "The rest of the store is in here." },
++  { on: "/packs", at: '[data-tour="menu"] a[href="#/winners"]', press: true, title: "Press Winners", text: "A monthly prize." },
++  { on: "/winners", at: "main h1", title: "You can win", text: "The top 2 buyers each month win a free prize.", why: "Only the top two each month. Not every purchase." },
++  { on: "/winners", title: "That's it", text: "Shop, pick a size, add to cart, order.", why: "Lost? Press More, then Resume guide or Take the tour." },
+ ]
++export const guideLabel = () => (read("tourAt", 0) > 0 && !read("toured", false) ? "Resume guide" : "Take the tour")
+ const find = (q?: string) => (q ? [...document.querySelectorAll<HTMLElement>(q)].find((e) => e.getBoundingClientRect().width > 0) ?? null : null)
+ type Box = { x: number; y: number; w: number; h: number }
+ const PAD = 6, GAP = 84
+ const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), Math.max(a, b))
+ 
+ export function Tour({ ready }: { ready: boolean }) {
+-  const r = useRoute(), [i, set] = useState(-1), [box, setBox] = useState<Box | null>(null), [lost, setLost] = useState(false)
+-  const card = useRef<HTMLDivElement>(null), [ch, setCh] = useState(190)
+-  const s: Step | undefined = STEPS[i]
+-  const done = () => { write("toured", true); set(-1) }
++  const r = useRoute(), [i, setI] = useState(-1), [paused, setPaused] = useState(false), [box, setBox] = useState<Box | null>(null), [lost, setLost] = useState(false)
++  const card = useRef<HTMLDivElement>(null), [ch, setCh] = useState(190), lastStep = useRef(0), pressing = useRef(false)
++  const s: Step | undefined = STEPS[i], live = !!s && !paused
++  const set = (n: number | ((x: number) => number)) => setI(n)
++  const done = () => { write("toured", true); write("tourAt", 0); setPaused(false); setI(-1) }
+   const next = () => (i + 1 < STEPS.length ? set(i + 1) : done())
+-  useEffect(() => { if (ready && !read("toured", false)) set((n) => (n < 0 ? 0 : n)) }, [ready])
+-  useEffect(() => { const again = () => { location.hash = "/"; set(0) }; addEventListener("ps-tour", again); return () => removeEventListener("ps-tour", again) }, [])
+-  useEffect(() => { if (s && r.path !== s.on) location.hash = s.on }, [i, r.path])
++  // Progress is saved, so leaving the guide never loses it.
++  useEffect(() => { if (i >= 0) write("tourAt", i); lastStep.current = Date.now() }, [i])
++  useEffect(() => {
++    if (!ready || read("toured", false)) return
++    const at = read("tourAt", 0)
++    // Came back mid-guide: offer to resume, do not take the screen over.
++    if (i >= 0) return
++    if (at > 0 && at < STEPS.length) { setPaused(true); setI(at) } else setI(0)
++  }, [ready])
++  useEffect(() => {
++    const again = () => {
++      const at = read("tourAt", 0)
++      if (at > 0 && !read("toured", false)) { setI(at); setPaused(false); location.hash = STEPS[at].on }
++      else { write("toured", false); write("tourAt", 0); location.hash = "/"; setPaused(false); setI(0) }
++    }
++    addEventListener("ps-tour", again); return () => removeEventListener("ps-tour", again)
++  }, [])
++  // The guide moves the page only for its own steps. If the person goes somewhere else, the guide waits and offers "Resume guide".
++  useEffect(() => {
++    if (!live || r.path === s!.on || pressing.current) return
++    if (Date.now() - lastStep.current < 800) location.hash = s!.on; else setPaused(true)
++  }, [i, r.path, paused])
+   useLayoutEffect(() => { if (card.current) setCh(card.current.offsetHeight) })
+   useEffect(() => {
+-    if (!s) return
++    if (!live) return
+     setBox(null); setLost(false)
+     let raf = 0, el: HTMLElement | null = null, scrolled = false
+     const t0 = performance.now()
+@@ -48,14 +69,14 @@ export function Tour({ ready }: { ready: boolean }) {
+       el = find(s.at)
+       const age = performance.now() - t0
+       if (el) {
+-        if (!scrolled && age > 120) { scrolled = true; const b = el.getBoundingClientRect(); if (b.top < 80 || b.bottom > innerHeight - 70) el.scrollIntoView({ block: "center" }) }
++        if (!scrolled && age > 120) { scrolled = true; const b = el.getBoundingClientRect(); if (b.top < 80 || b.bottom > innerHeight - 110) el.scrollIntoView({ block: "center" }) }
+         const b = el.getBoundingClientRect(), n = { x: b.x - PAD, y: b.y - PAD, w: b.width + PAD * 2, h: b.height + PAD * 2 }
+         setBox((o) => (o && o.x === n.x && o.y === n.y && o.w === n.w && o.h === n.h ? o : n))
+         setLost(false)
+       } else {
+         setBox(null)
+         if (s.at && age > 2500) {
+-          if (s.optional) { set((n) => (n === i ? n + 1 : n)); return }
++          if (s.optional) { setI((n) => (n === i ? n + 1 : n)); return }
+           setLost(true)
+         }
+       }
+@@ -64,13 +85,17 @@ export function Tour({ ready }: { ready: boolean }) {
+     tick()
+     let timer = 0
+     const click = (e: MouseEvent) => {
+-      if (s.press && !timer && el?.contains(e.target as Node)) timer = window.setTimeout(() => set(i + 1))
++      if (s.press && !timer && el?.contains(e.target as Node)) { pressing.current = true; timer = window.setTimeout(() => { setI(i + 1); setTimeout(() => (pressing.current = false), 1000) }) }
+     }
+-    const key = (e: KeyboardEvent) => e.key === "Escape" && done()
++    const key = (e: KeyboardEvent) => e.key === "Escape" && setPaused(true)
+     document.addEventListener("click", click, true); addEventListener("keydown", key)
+     return () => { cancelAnimationFrame(raf); document.removeEventListener("click", click, true); removeEventListener("keydown", key) }
+-  }, [i])
+-  if (!s) return null
++  }, [i, paused])
++  // Resume entry point: a small button above the bottom bar, never a full-screen block.
++  if (s && paused) return (<div className="fixed right-3 z-[60] flex items-center gap-1 bg-primary text-primary-foreground shadow-xl bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-6">
++    <button className="h-11 px-4 font-semibold" onClick={() => { setPaused(false); lastStep.current = Date.now(); location.hash = s.on }}>Resume guide ({i + 1}/{STEPS.length})</button>
++    <button aria-label="Dismiss guide" className="grid size-11 place-items-center border-l border-primary-foreground/30" onClick={done}>×</button></div>)
++  if (!live) return null
+ 
+   const W = document.documentElement.clientWidth, H = innerHeight, cw = Math.min(320, W - 24)
+   let left = (W - cw) / 2, top = (H - ch) / 2, path = ""
+@@ -98,12 +123,13 @@ export function Tour({ ready }: { ready: boolean }) {
+       <defs><marker id="tour-head" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="16" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto"><path d="M 2 1 L 10 6 L 2 11" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></marker></defs>
+       <path strokeDasharray="7 7" markerEnd="url(#tour-head)" d={path} /></svg>}
+     <div ref={card} role="dialog" aria-live="polite" aria-label={s.title} className="tour-card pointer-events-auto fixed rounded-modal bg-background p-4 shadow-2xl" style={{ left, top, width: cw }}>
+-      <p className="t-section">{s.title}</p><p className="mt-2">{s.text}</p>
++      <p className="t-section">{s.title}</p><p className="mt-1">{s.text}</p>
++      {s.why && <details className="mt-2" onToggle={() => card.current && setCh(card.current.offsetHeight)}><summary className="hit cursor-pointer font-semibold text-accent underline">Why this matters</summary><p className="mt-1 text-muted-foreground">{s.why}</p></details>}
+       <div className="mt-3 h-1 bg-muted"><div className="h-1 bg-[var(--flame)]" style={{ width: `${((i + 1) / STEPS.length) * 100}%` }} /></div>
+-      <div className="mt-3 flex items-center justify-between">
+-        {i + 1 < STEPS.length ? <Btn variant="secondary" onClick={done}>Skip tour</Btn> : <span />}
+-        {s.press && !lost ? <span className="t-caption text-muted-foreground">Your turn</span> :
+-          <Btn onClick={() => (s.press ? set(i + 1) : next())}>{i === 0 ? "Start" : i + 1 === STEPS.length ? "Done" : "Next"}</Btn>}
++      <div className="mt-3 flex items-center justify-between gap-2">
++        {i + 1 < STEPS.length ? <Btn variant="secondary" onClick={done}>Skip</Btn> : <span />}
++        {s.press && !lost ? <span className="t-caption text-muted-foreground">Tap the glowing button</span> :
++          <Btn onClick={() => (s.press ? set(i + 1) : next())}>{i === 0 ? "Start the tour" : i + 1 === STEPS.length ? "Finish" : "Next"}</Btn>}
+       </div>
+     </div></div>)
+ }
+diff --git a/src/components/blocks.tsx b/src/components/blocks.tsx
+index 55ff2bd..94591ac 100644
+--- a/src/components/blocks.tsx
++++ b/src/components/blocks.tsx
+@@ -18,9 +18,9 @@ export function HeroSlides({ children }: { children: ReactNode }) {
+ }
+ export function CutoutCard({ src, pin, label, title, description, cta, href }: { src: string; pin: string; label: string; title: string; description: string; cta: string; href: string }) {
+   return (<a href={href} className="lift flex w-full flex-col overflow-hidden rounded-ctl border border-border bg-card hover:border-foreground/60">
+-    <div className="relative h-28 overflow-hidden"><img src={src} alt="" className="size-full object-cover" />
++    <div className="relative h-20 overflow-hidden sm:h-28"><img src={src} alt="" className="size-full object-cover" />
+       <span className="absolute bottom-0 left-0 bg-card px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</span>
+       <span className="absolute right-0 top-0 bg-primary px-3 py-1.5 text-[12px] font-semibold text-primary-foreground">{pin}</span></div>
+-    <div className="flex flex-1 flex-col px-5 pb-5 pt-4"><h3 className="t-section !text-[18px]">{title}</h3><p className="mt-1.5 text-muted-foreground">{description}</p>
++    <div className="flex flex-1 flex-col px-3 pb-4 pt-3 sm:px-5 sm:pb-5 sm:pt-4"><h3 className="t-section !text-[18px]">{title}</h3><p className="mt-1.5 text-[13px] text-muted-foreground sm:text-[14px]">{description}</p>
+       <span className="mt-auto inline-flex items-center gap-2 pt-4 font-semibold">{cta}<Icon name="arrowRight" /></span></div></a>)
+ }
+diff --git a/src/data/stickers.ts b/src/data/stickers.ts
+index 93da5a6..cf1eb7b 100644
+--- a/src/data/stickers.ts
++++ b/src/data/stickers.ts
+@@ -1,5 +1,5 @@
+ export type Tier = "common" | "rare" | "epic" | "legendary"
+-export type Sticker = { id: string; src: string; tier: Tier; name: string; anime: string; topic: string; off?: boolean; source?: "ordered" | "made"; stock?: number; days?: number; likes?: number; hot?: number }
++export type Sticker = { id: string; src: string; tier: Tier; name: string; anime: string; topic: string; off?: boolean; source?: "ordered" | "made"; stock?: number; days?: number; likes?: number; hot?: number; restock_on?: string }
+ // Demo only: tiers are handed out by position until you tag each sticker in the admin area.
+ const COUNT = 52
+ const tierOf = (i: number): Tier => (i % 6 === 0 ? "epic" : i % 3 === 0 ? "rare" : "common")
+diff --git a/src/lib/catalog.ts b/src/lib/catalog.ts
+index 53998dd..422e5e3 100644
+--- a/src/lib/catalog.ts
++++ b/src/lib/catalog.ts
+@@ -15,6 +15,10 @@ export async function loadStickers() {
+   if (data) write("stickers", (data as Row[]).map(({ image, ...s }) => ({ ...s, src: image })))
+ }
+ export const soldOut = (s: Sticker) => s.source === "ordered" && !s.stock
++// Honest sold-out wording: a date only when one is set, never an invented countdown.
++export const restockText = (s: Sticker) => (s.restock_on ? `Sold out. Restock expected ${new Date(s.restock_on + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.` : "Currently sold out. Join the restock list to hear first.")
++export const restockShort = (s: Sticker) => (s.restock_on ? `Sold out · back ${new Date(s.restock_on + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : "Sold out · notify me")
++export const collectionOf = (s: Sticker) => (s.topic === "Anime" ? (s.anime === "Other" ? "More anime" : s.anime) : s.topic)
+ export const stockLabel = (s: Sticker) => (s.stock ? `Available, ${s.stock} left` : soldOut(s) ? "Sold out" : `Made to order, ${s.days ?? 3} days`)
+ export async function editSticker(id: string, fields: Record<string, unknown>) {
+   if (!db) return
+diff --git a/src/lib/insights.ts b/src/lib/insights.ts
+new file mode 100644
+index 0000000..f969fb6
+--- /dev/null
++++ b/src/lib/insights.ts
+@@ -0,0 +1,14 @@
++import { adminDb, db } from "./supabase"
++import { visitor } from "./catalog"
++
++// Counts only. No names, no phone numbers: the admin sees which stickers and anime are popular, never who.
++export type Kind = "view" | "add" | "remove"
++export const logSticker = (id: string, kind: Kind) => { db?.rpc("sticker_event", { sticker: id, who: visitor(), what: kind }).then(() => {}, () => {}) }
++
++export type Count = { name: string; n: number }
++export type Insights = { anime_liked: Count[]; stickers_added: Count[]; collections_viewed: Count[]; stickers_liked: Count[] }
++export async function loadInsights(): Promise<Insights> {
++  const { data, error } = await adminDb!.rpc("insights")
++  if (error) throw new Error("Could not load. Check your internet, or log in to admin again.")
++  return data as Insights
++}
+diff --git a/src/lib/lock.ts b/src/lib/lock.ts
+new file mode 100644
+index 0000000..e4fdc40
+--- /dev/null
++++ b/src/lib/lock.ts
+@@ -0,0 +1,22 @@
++import { useEffect } from "react"
++
++// Locks page scrolling while a pop-up or menu is open, and puts the page back exactly where it was.
++// iOS ignores overflow:hidden on the page, so the body is pinned in place instead.
++// Counted, so two pop-ups open at once do not unlock each other.
++let locks = 0, saved = 0
++const lock = () => {
++  if (locks++ > 0) return
++  saved = window.scrollY
++  const b = document.body.style
++  b.position = "fixed"; b.top = `-${saved}px`; b.left = "0"; b.right = "0"; b.width = "100%"
++}
++const unlock = () => {
++  if (--locks > 0) return
++  locks = 0
++  const b = document.body.style
++  b.position = ""; b.top = ""; b.left = ""; b.right = ""; b.width = ""
++  window.scrollTo(0, saved)
++}
++export function useScrollLock(on: boolean) {
++  useEffect(() => { if (!on) return; lock(); return unlock }, [on])
++}
+diff --git a/src/pages/Admin.tsx b/src/pages/Admin.tsx
+index 7d3db30..6cec787 100644
+--- a/src/pages/Admin.tsx
++++ b/src/pages/Admin.tsx
+@@ -9,13 +9,14 @@ import { adminRanking, adminWinners, liftPauses, pickWinner, removeWinner, type
+ import { shrink } from "../lib/img"
+ import { AdminOrders } from "../components/AdminOrders"
+ import { AdminMoney } from "../components/AdminMoney"
++import { InsightsTab } from "../components/AdminInsights"
+ import { adminOrders, editOrder, type AdminOrder } from "../lib/orders"
+ import { getPayMethods, savePayMethods, type PayMethod } from "../lib/payments"
+ import { cx, fmtDate } from "../lib/cx"
+ import { TOPICS, type Tier } from "../data/stickers"
+ // DEMO GATE: this passcode sits in the page code, so it is not security. The backend replaces it with a real login.
+ const PASS = "admin"
+-const TABS = ["Orders", "Payments", "Money", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
++const TABS = ["Orders", "Insights", "Payments", "Money", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
+ const sel = "h-11 border border-border bg-card px-2"
+ export default function Admin() {
+   useTick(); const [ok, setOk] = useState(() => !live && sessionStorage.getItem("ps.admin") === "1"), [pw, setPw] = useState(""), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
+@@ -27,7 +28,7 @@ export default function Admin() {
+     <input type="password" aria-label="Passcode" value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 flex-1 border border-border bg-card px-3" /><Btn type="submit">Enter</Btn></form></Page>)
+   return (<Page title="Admin" lead={live ? "Orders, payments, payment details and number checks are live. Stickers are live too. Suggestions too. Anime requests still save on this phone." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
+     <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); adminDb?.auth.signOut({ scope: "local" }); setOk(false) }}>Lock</Btn></div>
+-    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Payments" ? <Payments /> : tab === "Money" ? (live ? <AdminMoney /> : <p>Money needs the database. See SETUP.md.</p>) : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts orders={orders} reload={reload} />}</div></Page>)
++    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Insights" ? <InsightsTab /> : tab === "Payments" ? <Payments /> : tab === "Money" ? (live ? <AdminMoney /> : <p>Money needs the database. See SETUP.md.</p>) : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts orders={orders} reload={reload} />}</div></Page>)
+ }
+ function Payments() {
+   const [list, setList] = useState<PayMethod[]>(getPayMethods), [msg, setMsg] = useState("")
+@@ -63,6 +64,7 @@ function Stickers() {
+       <select aria-label={`Source of ${s.name}`} value={s.source ?? "made"} onChange={(e) => run(() => editSticker(s.id, { source: e.target.value }))} className={`${sel} w-full`}><option value="made">Made</option><option value="ordered">Ordered</option></select>
+       <label className="flex items-center justify-between gap-2">On hand<input key={s.stock} type="number" min={0} defaultValue={s.stock ?? 0} onBlur={(e) => { const n = Math.max(0, Math.round(+e.target.value)); if (n !== (s.stock ?? 0)) run(() => editSticker(s.id, { stock: n })) }} className={`${sel} w-20`} /></label>
+       {s.source !== "ordered" && <label className="flex items-center justify-between gap-2">Days to make<input type="number" min={1} max={60} defaultValue={s.days ?? 3} onBlur={(e) => { const n = Math.min(60, Math.max(1, Math.round(+e.target.value))); if (n !== s.days) run(() => editSticker(s.id, { days: n })) }} className={`${sel} w-20`} /></label>}
++      {s.source === "ordered" && !s.stock && <label className="flex items-center justify-between gap-2">Restock date<input type="date" defaultValue={s.restock_on ?? ""} onBlur={(e) => { if ((e.target.value || null) !== (s.restock_on ?? null)) run(() => editSticker(s.id, { restock_on: e.target.value || null })) }} className={`${sel} w-36`} /></label>}
+       <label className="flex items-center gap-2"><input type="checkbox" checked={!s.off} onChange={(e) => run(() => editSticker(s.id, { off: !e.target.checked }))} />Show in shop</label>
+       {waiting.filter((r) => r.sticker_id === s.id).map((r) => <a key={r.phone} className="block underline" target="_blank" rel="noreferrer" href={`https://wa.me/${r.phone}?text=${encodeURIComponent(s.name + " is back in stock.")}`}>Tell +{r.phone}</a>)}</li>)}</ul></div>)
+ }
+diff --git a/src/pages/Cart.tsx b/src/pages/Cart.tsx
+index 8ba1194..b950794 100644
+--- a/src/pages/Cart.tsx
++++ b/src/pages/Cart.tsx
+@@ -7,6 +7,8 @@ import { addSingle, getCart, getRewards, getSingles, MIN_DELIVERY, PLACES, remov
+ import { orderMessage, waLink } from "../lib/wa"
+ import { placeOrder } from "../lib/orders"
+ import { normalise } from "../lib/auth"
++import { toast } from "../components/Toast"
++import { logSticker } from "../lib/insights"
+ const field = "mt-1 block h-11 w-full border-0 border-b border-foreground/40 bg-transparent"
+ export default function Cart() {
+   useTick(); const packs = getCart(), singles = getSingles().filter((x) => sizeOf(x.size)), rewards = getRewards().filter((r) => !r.used)
+@@ -33,8 +35,8 @@ export default function Cart() {
+   return (<Page title="Cart" lead="Check your stickers, say where they go, then send the order to us on WhatsApp. You pay after that.">{empty ? <p>Your cart is empty. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> : <div className="grid gap-8 md:grid-cols-[1fr_340px]">
+     <ul className="space-y-3">
+       {singles.map((x) => <li key={x.id + x.size} className="flex items-center gap-3 border border-border p-3"><img src={findSticker(x.id)?.src} alt="" className="h-16 w-12 object-contain" /><span className="flex-1"><b>{findSticker(x.id)?.name}</b><br />{x.size} cm, {mk(sizeOf(x.size)!.price)}</span>
+-        <Btn variant="secondary" aria-label="One fewer" onClick={() => addSingle(x.id, x.size, -1)}>−</Btn><b>{x.qty}</b><Btn variant="secondary" aria-label="One more" onClick={() => addSingle(x.id, x.size)}>+</Btn></li>)}
+-      {packs.map((p) => <li key={p.key} className="border border-border p-3"><div className="flex justify-between"><b>Pack of {p.size}, {mk(PACK_PRICE[p.size])}</b><button className="text-accent underline" onClick={() => removeFromCart(p.key)}>Remove</button></div>
++        <Btn variant="secondary" aria-label="One fewer" onClick={() => { addSingle(x.id, x.size, -1); logSticker(x.id, "remove"); toast(x.qty > 1 ? "One fewer" : "Removed from cart", "info") }}>−</Btn><b>{x.qty}</b><Btn variant="secondary" aria-label="One more" onClick={() => { addSingle(x.id, x.size); logSticker(x.id, "add"); toast("Added one more") }}>+</Btn></li>)}
++      {packs.map((p) => <li key={p.key} className="border border-border p-3"><div className="flex justify-between"><b>Pack of {p.size}, {mk(PACK_PRICE[p.size])}</b><button className="text-accent underline" onClick={() => { removeFromCart(p.key); toast("Pack removed from cart", "info") }}>Remove</button></div>
+         <div className="mt-2 flex flex-wrap gap-2">{p.ids.map((id) => findSticker(id) ? <img key={id} src={findSticker(id)!.src} alt={findSticker(id)!.name} className="h-16 w-12 object-contain" /> : <span key={id} className="grid h-16 w-12 place-items-center bg-[var(--flame)] text-[10px] font-semibold">Custom</span>)}</div></li>)}
+       {rewards.map((r) => <li key={r.id} className="border border-dashed border-[var(--truffle)] p-3"><b>{r.text}</b><br /><span className="text-muted-foreground">Streak reward, free. Added to your next order.</span></li>)}
+     </ul>
+diff --git a/src/pages/Home.tsx b/src/pages/Home.tsx
+index 1bde6ef..12cfb04 100644
+--- a/src/pages/Home.tsx
++++ b/src/pages/Home.tsx
+@@ -4,13 +4,15 @@ import { Icon } from "../ui/icons"
+ import { getTaste, score, weights } from "../lib/taste"
+ import { TOPICS } from "../data/stickers"
+ import { CutoutCard, HeroSlides } from "../components/blocks"
++import { StickerBoard } from "../components/StickerBoard"
+ import { getPublicReviews, loadReviews } from "../lib/posts"
+ import { useTick } from "../lib/server"
+ const order = { legendary: 0, epic: 1, rare: 2, common: 3 }
+ const CARDS = [
+-  { src: "/hero/law.webp", pin: "Start", label: "01", title: "Packs", description: "A surprise set of 5 or 10 stickers, worth at least what you pay.", cta: "Open now", href: "#/packs" },
+-  { src: "/hero/levi.webp", pin: "Monthly", label: "02", title: "Winners", description: "The top two buyers each month win a free prize.", cta: "See winners", href: "#/winners" },
+-  { src: "/hero/ace.webp", pin: "Guide", label: "03", title: "How it works", description: "Spins and ordering.", cta: "Read the FAQ", href: "#/faq" },
++  { src: "/hero/itachi.webp", pin: "Browse", label: "01", title: "Stickers", description: "Pick the exact sticker you want.", cta: "Shop stickers", href: "#/shop" },
++  { src: "/hero/law.webp", pin: "Surprise", label: "02", title: "Packs", description: "5 or 10 surprise stickers, worth at least what you pay.", cta: "Open a pack", href: "#/packs" },
++  { src: "/hero/levi.webp", pin: "Monthly", label: "03", title: "Winners", description: "The top 2 buyers each month win a free prize.", cta: "See winners", href: "#/winners" },
++  { src: "/hero/ace.webp", pin: "Help", label: "04", title: "How it works", description: "Spins and ordering, in short.", cta: "Read the FAQ", href: "#/faq" },
+ ]
+ export default function Home() {
+   useTick(); const mine = getTaste().topics, topics = [...mine, ...TOPICS.filter((t) => !mine.includes(t))], FEATURED = [...liveStickers()].sort((a, b) => score(weights(getTaste()), b) - score(weights(getTaste()), a) || order[a.tier] - order[b.tier]).slice(0, 6), reviews = getPublicReviews().slice(0, 3)
+@@ -18,13 +20,15 @@ export default function Home() {
+     <div className="mt-6 pb-4"><div className="wrap">
+       <HeroSlides>
+         <h1 className="display max-w-[9ch]" tabIndex={-1}>Stick what you love.</h1>
+-        <p className="mt-4 max-w-[36ch] text-[17px]">Anime, memes, code, money, health and more. Buy the one you want, open a surprise pack, or have your own made.</p>
+-        <div className="mt-6 flex flex-wrap items-center gap-3"><Link href="#/packs" variant="flame">Open a pack</Link><Link href="#/shop" variant="secondary">Browse the shop</Link></div>
++        <p className="mt-4 max-w-[36ch] text-[17px]">Anime, memes, code, money, health and more. Pick one, open a surprise pack, or have your own made.</p>
++        <div className="mt-6 flex flex-wrap items-center gap-3"><Link href="#/shop" variant="flame">Shop stickers</Link><Link href="#/packs" variant="secondary">Open a pack</Link></div>
+       </HeroSlides>
+-      <ul className="relative z-10 mx-4 -mt-6 grid gap-6 md:grid-cols-3">{CARDS.map((c) => <li key={c.title} className="flex"><CutoutCard {...c} /></li>)}</ul>
++      <ul className="relative z-10 mx-3 -mt-6 grid grid-cols-2 gap-3 sm:mx-4 sm:gap-4 lg:grid-cols-4">{CARDS.map((c) => <li key={c.title} className="flex"><CutoutCard {...c} /></li>)}</ul>
+     </div></div>
++    <section className="wrap mt-8" aria-label="Sticker board"><div className="flex items-end justify-between gap-3"><h2 className="t-section">Explore stickers</h2><a href="#/shop" className="inline-flex min-h-11 items-center font-semibold text-accent underline">Shop all</a></div>
++      <p className="mt-1 text-muted-foreground">Tap a sticker to see its price and sizes.</p><div className="mt-3"><StickerBoard /></div></section>
+     <section className="wrap mt-8" aria-label="Browse by interest"><h2 className="t-section">What are you into?</h2>
+-      <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{topics.map((t) => <li key={t}><a href={`#/shop?topic=${t}`} className="lift flex h-16 items-center justify-between border border-border px-4 font-semibold">{t}<Icon name="arrowRight" /></a></li>)}</ul></section>
++      <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{topics.map((t) => <li key={t}><a href={`#/shop?topic=${t}`} className="lift flex h-14 items-center justify-between border border-border px-4 font-semibold">{t}<Icon name="arrowRight" /></a></li>)}</ul></section>
+     <section className="mt-10" aria-label="Featured stickers"><h2 className="t-section wrap">Featured stickers</h2>
+       <ul className="car car-track mt-4">{FEATURED.map((s) => <li key={s.id} className={`car-card r-${s.tier} !w-[200px] !flex-[0_0_200px]`}><div className="pcard"><img src={s.src} alt={s.name} loading="lazy" /><span className="badge">{s.tier}</span></div></li>)}</ul></section>
+     {reviews.length > 0 && <section className="wrap mt-10" aria-label="Reviews"><h2 className="t-section">What buyers say</h2><ul className="mt-4 grid gap-4 md:grid-cols-3">{reviews.map((r, n) => <li key={n} className="border border-border p-4"><p>{"★".repeat(r.stars)}</p><p className="mt-1">{r.text}</p><p className="mt-2 text-[12px] text-muted-foreground">{r.name}</p></li>)}</ul></section>}
+diff --git a/src/pages/Login.tsx b/src/pages/Login.tsx
+index c188bc9..7da1830 100644
+--- a/src/pages/Login.tsx
++++ b/src/pages/Login.tsx
+@@ -1,4 +1,4 @@
+-import { useState, type FormEvent } from "react"
++import { useRef, useState, type FormEvent } from "react"
+ import { Btn } from "../app/ui"
+ import { currentUser, forgot, google, logIn, newPassword, signUp } from "../lib/auth"
+ import { write } from "../lib/store"
+@@ -6,16 +6,17 @@ const field = "mt-1 block h-11 w-full rounded-ctl border border-neutral-300 bg-w
+ export type Mode = "start" | "login" | "signup" | "reset"
+ const TITLE: Record<Mode, string> = { start: "Welcome to Prince's", login: "Log in", signup: "Create account", reset: "Choose a new password" }
+ export default function Login({ mode }: { mode: Mode }) {
+-  const [name, setName] = useState(""), [email, setEmail] = useState(""), [pw, setPw] = useState(""), [msg, setMsg] = useState(() => { const p = new URLSearchParams(location.hash.split("?")[1]).get("problem"); return p ? `Sign-in did not finish. Please try once more. (${p})` : "" }), [busy, setBusy] = useState(false)
++  const pwRef = useRef<HTMLInputElement>(null), [shake, setShake] = useState(0), [name, setName] = useState(""), [email, setEmail] = useState(""), [pw, setPw] = useState(""), [msg, setMsg] = useState(() => { const p = new URLSearchParams(location.hash.split("?")[1]).get("problem"); return p ? `Sign-in did not finish. Please try once more. (${p})` : "" }), [busy, setBusy] = useState(false)
+   const run = async (f: () => Promise<string | void>, done = false) => {
+     setMsg(""); setBusy(true)
+     try { const m = await f(); if (m) setMsg(m); else if (done) location.hash = currentUser()?.admin ? "/admin" : "/" }
+-    catch (x) { setMsg((x as Error).message) }
++    catch (x) { setMsg((x as Error).message); setShake((n) => n + 1); pwRef.current?.focus() }
+     setBusy(false)
+   }
+   const submit = (e: FormEvent) => { e.preventDefault(); run(() => (mode === "signup" ? signUp(name, email, pw) : mode === "reset" ? newPassword(pw) : logIn(email, pw)), true) }
+   const guest = () => { write("guest", true); location.hash = "/" }
+-  const link = "font-semibold text-[#1F5FAD] underline"
++  const link = "inline-flex min-h-11 items-center font-semibold text-[#1F5FAD] underline"
++  const bad = !!msg && !/^(Check your email|If that email)/.test(msg)
+   return (<main id="main" className="fixed inset-0 z-50 overflow-y-auto bg-neutral-200">
+     <div aria-hidden="true" className="fixed inset-0 grid scale-110 grid-cols-4 opacity-60 blur-xl">{["03", "11", "22", "39", "18", "15", "28", "44"].map((n) => <img key={n} src={`/stickers/s${n}.jpg`} alt="" className="h-full w-full object-cover" />)}</div>
+     <div className="relative grid min-h-full place-items-center p-4"><div className="w-full max-w-[400px] space-y-4 rounded-2xl bg-white p-7 text-neutral-900 shadow-2xl">
+@@ -24,17 +25,17 @@ export default function Login({ mode }: { mode: Mode }) {
+       {mode === "start" ? <>
+         <Btn className="w-full" onClick={() => (location.hash = "/login")}>Log in</Btn>
+         <Btn className="w-full" variant="secondary" onClick={() => (location.hash = "/signup")}>Create account</Btn>
+-        <button className={link + " h-11 w-full"} onClick={guest}>Continue as guest</button>{msg && <p role="alert" className="text-[#B3261E]">{msg}</p>}</> : <form onSubmit={submit} className="space-y-4">
++        <button className={link + " w-full justify-center"} onClick={guest}>Continue as guest</button>{msg && <p role="alert" className="flex gap-2 border border-[#B3261E] bg-[#FDECEA] p-3 text-[#B3261E]"><b aria-hidden="true">⚠</b>{msg}</p>}</> : <form onSubmit={submit} className="space-y-4">
+         {mode !== "reset" && <Btn type="button" variant="secondary" className="w-full" disabled={busy} onClick={() => run(google)}>Continue with Google</Btn>}
+         {mode === "signup" && <label className="block">Your name<input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={field} /></label>}
+         {mode !== "reset" && <label className="block">Email<input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value.trim())} className={field} /></label>}
+-        <label className="block">{mode === "reset" ? "New password" : "Password"}<input required type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={pw} onChange={(e) => setPw(e.target.value)} className={field} /></label>
++        <label className="block">{mode === "reset" ? "New password" : "Password"}<input ref={pwRef} required type="password" aria-invalid={bad || undefined} autoComplete={mode === "login" ? "current-password" : "new-password"} value={pw} onChange={(e) => setPw(e.target.value)} className={field + (bad ? " !border-[#B3261E] !border-2" : "")} /></label>
+         {msg && (/^(Check your email|If that email)/.test(msg)
+           ? <p role="status" className="flex gap-2 border border-[#1E6B45] bg-[#E7F4EC] p-3 text-[#1E6B45]"><b aria-hidden="true">✓</b>{msg}</p>
+-          : <p role="alert" className="flex gap-2 border border-[#B3261E] bg-[#FDECEA] p-3 text-[#B3261E]"><b aria-hidden="true">⚠</b>{msg}</p>)}
++          : <p key={shake} role="alert" className="shake flex gap-2 border-2 border-[#B3261E] bg-[#FDECEA] p-3 font-semibold text-[#B3261E]"><b aria-hidden="true">⚠</b>{msg}</p>)}
+         <Btn type="submit" className="w-full" disabled={busy}>{busy ? "One moment..." : mode === "reset" ? "Save password" : TITLE[mode]}</Btn>
+-        {mode === "login" && <button type="button" className="text-[#1F5FAD] underline" onClick={() => run(async () => (email ? forgot(email) : "Type your email first."))}>Forgot password?</button>}
+-        {mode !== "reset" && <p className="flex justify-between"><a className={link} href={mode === "signup" ? "#/login" : "#/signup"}>{mode === "signup" ? "Log in instead" : "Create account"}</a><button type="button" className="underline" onClick={guest}>Continue as guest</button></p>}
++        {mode === "login" && <button type="button" className={link} onClick={() => run(async () => (email ? forgot(email) : "Type your email first."))}>Forgot password?</button>}
++        {mode !== "reset" && <p className="flex justify-between"><a className={link} href={mode === "signup" ? "#/login" : "#/signup"}>{mode === "signup" ? "Log in instead" : "Create account"}</a><button type="button" className={link} onClick={guest}>Continue as guest</button></p>}
+       </form>}
+ 
+     </div></div></main>)
+diff --git a/src/pages/Packs.tsx b/src/pages/Packs.tsx
+index ed3ad40..56274af 100644
+--- a/src/pages/Packs.tsx
++++ b/src/pages/Packs.tsx
+@@ -38,7 +38,7 @@ export default function Packs() {
+   useEffect(() => { if (ok) heldDraw().then((r) => { if (r) { setSize(r.size as 5 | 10); show(r, true) } }) }, [ok])
+   const legend = cards?.some((c) => c.tier === "legendary"), worth = cards ? listValue(cards) : 0
+   const why = !ok ? "Log in to spin" : paused ? `Paused until ${dateOf(paused)}` : left <= 0 ? (rest > 0 ? `Next spins ${dateOf(rest)}` : "No spins left") : cards ? "Spin again" : "Open pack"
+-  return (<Page title="Packs" lead={`A surprise set of 5 or 10 stickers, worth at least what you pay. ${MAX_SPINS} spins a day.`} steps={["Choose a size, a type and enter your number.", "Spin and watch the cards flip. Spin once more if you like.", "Add the pack to your cart and order on WhatsApp."]}>
++  return (<Page title="Packs" lead={`A pack is a surprise set of 5 or 10 stickers, worth at least what you pay. ${MAX_SPINS} spins a day.`} steps={["Choose a size, a type and enter your number.", "Spin and watch the cards flip. Spin once more if you like.", "Add the pack to your cart and order on WhatsApp."]}>
+     {flash && <div className="legend-flash" aria-hidden="true" />}
+     <div className="grid gap-6 md:grid-cols-[320px_1fr]">
+       <div className="space-y-4">
+diff --git a/src/pages/Shop.tsx b/src/pages/Shop.tsx
+index cf8c869..5e86a86 100644
+--- a/src/pages/Shop.tsx
++++ b/src/pages/Shop.tsx
+@@ -1,11 +1,15 @@
+-import { useEffect, useState } from "react"
++import { useEffect, useRef, useState } from "react"
+ import { useRoute } from "../app/router"
+ import { Btn, Page } from "../app/ui"
+ import { Heart } from "../components/Heart"
+ import { learn } from "../lib/feed"
+ import { SizeRef } from "../components/SizeRef"
+ import { TOPICS, type Sticker } from "../data/stickers"
+-import { react, reacted, shopStickers, soldOut } from "../lib/catalog"
++import { collectionOf, react, reacted, restockShort, restockText, shopStickers, soldOut, stockLabel } from "../lib/catalog"
++import { useScrollLock } from "../lib/lock"
++import { toast } from "../components/Toast"
++import { Hint } from "../components/Hint"
++import { logSticker } from "../lib/insights"
+ import { read, write } from "../lib/store"
+ import { savedNumber } from "../lib/server"
+ import { allAnime } from "../lib/catalog"
+@@ -20,41 +24,51 @@ const share = (s: Sticker) => {
+ }
+ export default function Shop() {
+   useTick()
+-  const [q, setQ] = useState(""), [anime, setAnime] = useState(""), [topic, setTopic] = useState(useRoute().query.get("topic") ?? ""), [hand, setHand] = useState(false), [pick, setPick] = useState<Sticker | null>(null), [z, setZ] = useState(SIZES[0]), [num, setNum] = useState(savedNumber()), [msg, setMsg] = useState(""), [added, setAdded] = useState(""), [hits, setHits] = useState<Record<string, number>>(() => read("topicHits", {}))
+-  useEffect(() => { if (!added) return; const t = setTimeout(() => setAdded(""), 2000); return () => clearTimeout(t) }, [added])
++  const rt = useRoute()
++  const [q, setQ] = useState(""), [anime, setAnime] = useState(rt.query.get("anime") ?? ""), [topic, setTopic] = useState(rt.query.get("topic") ?? ""), [hand, setHand] = useState(false), [pick, setPick] = useState<Sticker | null>(null), [z, setZ] = useState(SIZES[0]), [num, setNum] = useState(savedNumber()), [msg, setMsg] = useState(""), [hits, setHits] = useState<Record<string, number>>(() => read("topicHits", {})), [fopen, setFopen] = useState(false)
++  const dlg = useRef<HTMLDivElement>(null), back = useRef<HTMLElement | null>(null)
++  // The page behind a pop-up stays still, and focus goes into it and back out (Test 1, issue 8).
++  useScrollLock(!!pick)
++  useEffect(() => { if (pick) { back.current = document.activeElement as HTMLElement; dlg.current?.querySelector<HTMLElement>("button")?.focus() } else back.current?.focus?.() }, [pick?.id])
++  useEffect(() => { const f = (e: KeyboardEvent) => e.key === "Escape" && setPick(null); addEventListener("keydown", f); return () => removeEventListener("keydown", f) }, [])
+   const taste = getTaste(), [wish, setWish] = useState(false), all = shopStickers(), w = weights(taste), animes = [...new Set(all.filter((s) => s.topic === "Anime").map((s) => s.anime))]
+   const aliases = (a: string) => [a, ...(allAnime().find((x) => x.name === a)?.alias ?? [])].map(norm)
+   const hit = (s: Sticker) => { const n = norm(q); return !n || norm(s.name).includes(n) || norm(s.topic).includes(n) || aliases(s.anime).some((x) => x.includes(n)) }
+   const list = all.filter((s) => !taste.less.includes(s.id) && (!wish || taste.wish.includes(s.id)) && (!topic || s.topic === topic) && (!anime || s.anime === anime) && (!hand || !!s.stock) && hit(s)).sort((a, b) => score(w, b) - score(w, a) || (b.hot ?? 0) - (a.hot ?? 0))
+-  const act = (f: Promise<void>) => { setMsg(""); f.catch((x) => setMsg((x as Error).message)) }
+-  const shared = useRoute().query.get("s")
++  const act = (f: Promise<void>, ok = "") => { setMsg(""); f.then(() => ok && toast(ok)).catch((x) => setMsg((x as Error).message)) }
++  const shared = rt.query.get("s")
+   // A shared link opens that sticker once the list has it.
+   useEffect(() => { const s = all.find((x) => x.id === shared); if (s) open(s) }, [shared, all.length])
+-  const open = (s: Sticker) => { setMsg(""); setPick(s); setZ(SIZES.find((x) => x.label === IN_HAND[s.id]) ?? SIZES[0]) }
++  const open = (s: Sticker) => { setMsg(""); setPick(s); setZ(SIZES.find((x) => x.label === IN_HAND[s.id]) ?? SIZES[0]); logSticker(s.id, "view") }
++  const active = (wish ? 1 : 0) + (hand ? 1 : 0), clear = () => { setQ(""); setAnime(""); setTopic(""); setWish(false); setHand(false) }
++  // Every empty state says why it is empty and what to do next. No invented urgency, no fake stock.
++  const empty = !list.length && (hand ? { t: "Currently sold out", d: "Nothing is on the shelf right now. Open a sold-out sticker and join its restock list to hear first.", a: "Show sold-out stickers too", f: () => setHand(false) }
++    : wish ? { t: "Nothing saved yet", d: "Tap the heart on a sticker to keep it here.", a: "Show all stickers", f: () => setWish(false) }
++    : { t: "No stickers match this filter", d: "Try another category, or clear your search.", a: "Clear filters", f: clear })
+   return (<Page title="Shop" lead="Tap a sticker to buy it. Tap the heart to save it.">
+     <div className="mb-3 flex gap-2 overflow-x-auto pb-1">{["", ...[...TOPICS].sort((a, b) => (hits[b] ?? 0) - (hits[a] ?? 0))].map((t) => <Btn key={t} className="shrink-0" variant={topic === t ? "primary" : "secondary"} aria-pressed={topic === t} onClick={() => { setTopic(t); setAnime(""); if (t) { const h = { ...hits, [t]: (hits[t] ?? 0) + 1 }; setHits(h); write("topicHits", h) } }}>{t || "Everything"}</Btn>)}</div>
+     <input aria-label="Search" placeholder="Search stickers" value={q} onChange={(e) => setQ(e.target.value)} className={`${sel} w-full`} />
+     <div className="mt-2 flex flex-wrap items-center gap-2">
+       {topic === "Anime" && <select aria-label="Anime" value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}><option value="">All anime</option>{animes.map((a) => <option key={a}>{a}</option>)}</select>}
+-      <Btn variant={wish ? "primary" : "secondary"} aria-pressed={wish} onClick={() => setWish(!wish)}>Saved</Btn>
+-      <Btn variant={hand ? "primary" : "secondary"} aria-pressed={hand} onClick={() => setHand(!hand)}>Available now</Btn>
+-      <a href="#/cart" className="ml-auto font-semibold text-accent underline">Cart ({cartCount()})</a>
++      <Btn variant={active ? "primary" : "secondary"} aria-expanded={fopen} onClick={() => setFopen(!fopen)}>Filters{active ? ` (${active})` : ""}</Btn>
++      <a href="#/cart" className="ml-auto inline-flex min-h-11 items-center font-semibold text-accent underline">Cart ({cartCount()})</a>
+     </div>
++    {fopen && <div className="mt-2 flex flex-wrap gap-2"><Btn variant={wish ? "primary" : "secondary"} aria-pressed={wish} onClick={() => setWish(!wish)}>Saved</Btn><Btn variant={hand ? "primary" : "secondary"} aria-pressed={hand} onClick={() => setHand(!hand)}>On the shelf now</Btn></div>}
+     {taste.done && Object.keys(w).length > 0 && !anime && !q && <p className="mt-3 text-[13px] text-muted-foreground">Sorted for you. <a href="#/interests" className="underline">Change your interests</a></p>}
+-    {!list.length && <p className="mt-4">{hand ? "Nothing is on hand right now." : "No stickers match."}</p>}
+-    <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{list.map((s) => <li key={s.id} className="relative"><button data-tour="choose" className="w-full text-left" onClick={() => open(s)}>
+-      <div className="pcard !h-auto aspect-[3/4] !border-0"><img src={s.src} alt="" loading="lazy" /></div>
+-      <span className="mt-2 block font-semibold">{s.name}</span><span className="block text-[13px] text-muted-foreground">{soldOut(s) ? "Sold out" : `From ${mk(SIZES[0].price)}`}</span></button>
+-      <Heart s={s} className="absolute right-1 top-1" /></li>)}</ul>
++    {empty && <div role="status" className="mt-4 border border-dashed border-border p-5"><p className="t-card">{empty.t}</p><p className="mt-1 max-w-[52ch] text-muted-foreground">{empty.d}</p><Btn className="mt-3" variant="secondary" onClick={empty.f}>{empty.a}</Btn></div>}
++    <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{list.map((s) => <li key={s.id} className="relative"><button data-tour="choose" className="scard w-full text-left" data-selected={pick?.id === s.id} onClick={() => open(s)}>
++      <span className="scard-img"><img src={s.src} alt="" loading="lazy" /></span>
++      <span className="mt-2 block font-semibold leading-tight">{s.name}</span><span className="block text-[13px] text-muted-foreground">{soldOut(s) ? restockShort(s) : `From ${mk(SIZES[0].price)}`}</span></button>
++      <Heart s={s} className="absolute right-2 top-2" /></li>)}</ul>
+     {pick && <div className="modal fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={() => setPick(null)}>
+-      <div role="dialog" aria-label={pick.name} className="max-h-[90dvh] w-full max-w-[460px] overflow-y-auto bg-background p-5 pb-8" onClick={(e) => e.stopPropagation()}>
+-        <div className="flex justify-between"><b className="t-section">{pick.name}</b><button data-tour="close" aria-label="Close" className="size-11 text-[24px]" onClick={() => setPick(null)}>×</button></div>
+-        <div className="my-2 flex items-center gap-4"><Heart key={pick.id} s={pick} /><button className="h-11 underline" onClick={() => share(pick)}>Share</button><button className="h-11 underline text-muted-foreground" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); learn(pick, "less"); setPick(null) }}>See less</button></div>
+-        {soldOut(pick) ? (reacted(pick.id, "notify") ? <p className="font-semibold">We will message you when it is back.</p> : <div className="space-y-2"><label className="block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value.replace(/[^\d+]/g, ""))} className={`${sel} mt-1 block w-full`} /></label><Btn className="w-full" onClick={() => act(react(pick.id, "notify", true, num))}>Tell me when it's back</Btn></div>) : <>
++      <div ref={dlg} role="dialog" aria-modal="true" aria-label={pick.name} className="max-h-[90dvh] w-full max-w-[460px] overflow-y-auto overscroll-contain bg-background p-5 pb-[calc(2rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
++        <div className="flex justify-between"><div><b className="t-section">{pick.name}</b><p className="text-[13px] text-muted-foreground">{collectionOf(pick)} · {soldOut(pick) ? "Sold out" : stockLabel(pick)}</p></div><button data-tour="close" aria-label="Close" className="size-11 text-[24px]" onClick={() => setPick(null)}>×</button></div>
++        <div className="my-2 flex items-center gap-4"><Heart key={pick.id} s={pick} /><button className="h-11 underline" onClick={() => share(pick)}>Share</button><button className="h-11 underline text-muted-foreground" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); learn(pick, "less"); toast("We'll show fewer like this", "info"); setPick(null) }}>See less</button></div>
++        {soldOut(pick) ? (reacted(pick.id, "notify") ? <p className="font-semibold">{restockText(pick)} We will message you when it is back.</p> : <div className="space-y-2"><p>{restockText(pick)}</p><label className="block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value.replace(/[^\d+]/g, ""))} className={`${sel} mt-1 block w-full`} /></label><Btn className="w-full" onClick={() => act(react(pick.id, "notify", true, num), "You're on the restock list")}>Tell me when it's back</Btn></div>) : <>
++        <Hint id="size">Pick a size. The picture shows it next to a bank card.</Hint>
+         <SizeRef z={z} />
+-        <div data-tour="sizes" className="mt-3 grid grid-cols-3 gap-2">{SIZES.map((x) => <Btn key={x.label} variant={x === z ? "primary" : "secondary"} className="!px-2" onClick={() => setZ(x)}>{x.label}</Btn>)}</div>
+-        <Btn variant="flame" className="mt-4 w-full" onClick={() => { addSingle(pick.id, z.label); learn(pick, "cart"); setAdded(pick.name); setPick(null) }}>Add to cart, {mk(z.price)}</Btn></>}
++        <div data-tour="sizes" className="mt-3 grid grid-cols-3 gap-2">{SIZES.map((x) => <Btn key={x.label} variant={x === z ? "primary" : "secondary"} aria-pressed={x === z} className="!px-2" onClick={() => setZ(x)}>{x.label}</Btn>)}</div>
++        <Btn variant="flame" className="mt-4 w-full" onClick={() => { addSingle(pick.id, z.label); logSticker(pick.id, "add"); learn(pick, "cart"); toast(`${pick.name} added to cart`); setPick(null) }}>Add to cart, {mk(z.price)}</Btn></>}
+         {msg && <p role="alert" className="mt-2 text-destructive">{msg}</p>}</div></div>}
+-    {added && <p role="status" className="added fixed inset-x-4 bottom-20 z-40 mx-auto max-w-[360px] bg-primary p-3 text-center font-semibold text-primary-foreground">✓ {added} added to cart</p>}
+   </Page>)
+ }
+diff --git a/src/pages/Winners.tsx b/src/pages/Winners.tsx
+index 21c788e..d9ea992 100644
+--- a/src/pages/Winners.tsx
++++ b/src/pages/Winners.tsx
+@@ -5,7 +5,7 @@ import { getWinners, prizeText, WINNER_CAP, WINNER_MIN, useTick } from "../lib/s
+ import { loadWinners } from "../lib/play"
+ export default function Winners() {
+   useTick(); const list = getWinners(); useEffect(() => { loadWinners() }, [])
+-  return (<Page title="Winners" lead="Every month the two customers who paid the most win a free prize. Winners who agree to be named appear here.">
++  return (<Page title="Winners" lead="Each month, the 2 customers who spend the most win a free prize. Not every purchase wins. Winners who agree to be named appear here.">
+     <section aria-label="The prize" className="deep-panel relative overflow-hidden"><div className="absolute inset-0" style={{ background: "radial-gradient(circle at 50% 0%, rgba(255,177,98,.45), transparent 60%)" }} />
+       <div className="relative px-6 py-12 text-center md:py-16"><p className="eyebrow !text-[var(--flame)]">This could be you</p>
+         <h2 className="display mt-3 !text-[clamp(32px,6vw,64px)]">You are our<br /><span className="text-[var(--flame)]">Customer of the Month</span></h2>
+diff --git a/src/styles/index.css b/src/styles/index.css
+index 77f691f..430a839 100644
+--- a/src/styles/index.css
++++ b/src/styles/index.css
+@@ -151,7 +151,7 @@ h1:focus, h1:focus-visible { outline: none; }
+ 
+ /* Soft shadow under a card on hover (requested) */
+ .lift { transition: box-shadow 200ms var(--ease), border-color 150ms, transform 200ms var(--ease); }
+-.lift:hover { box-shadow: 0 10px 22px -10px rgba(0,0,0,0.22), 0 2px 5px -2px rgba(0,0,0,0.1); transform: translateY(-2px); }
++@media (hover: hover) and (pointer: fine) { .lift:hover { box-shadow: 0 10px 22px -10px rgba(0,0,0,0.22), 0 2px 5px -2px rgba(0,0,0,0.1); transform: translateY(-2px); } }
+ @media (prefers-reduced-motion: reduce) { .lift:hover { transform: none; } }
+ 
+ /* Nav: full and minimised */
+@@ -214,7 +214,7 @@ html:has(.modal) { overflow: hidden; }
+ 
+ /* Squash and stretch: wind up on hover, squash on press, spring back past size and settle (follow through) */
+ button, .rounded-ctl, nav a { transition: scale 320ms var(--spring), translate 200ms var(--ease), background-color 150ms, color 150ms, opacity 150ms; }
+-@media (hover: hover) { button:not(:disabled):hover, .rounded-ctl:not(:disabled):hover { translate: 0 -2px; } }
++@media (hover: hover) and (pointer: fine) { button:not(:disabled):hover, .rounded-ctl:not(:disabled):hover { translate: 0 -2px; } }
+ button:not(:disabled):active, .rounded-ctl:active { scale: 1.05 0.92; translate: 0 1px; transition-duration: 60ms; }
+ .w-full.rounded-ctl:active, button.w-full:not(:disabled):active { scale: 1.02 0.94; }
+ nav a:active { scale: 1.08 0.9; transition-duration: 60ms; }
+@@ -257,3 +257,34 @@ nav a:active { scale: 1.08 0.9; transition-duration: 60ms; }
+ .heart:active { scale: .85; }
+ .heart[aria-pressed="true"] { color: #B3261E; animation: react 320ms var(--spring); }
+ .heart[aria-pressed="true"] path { fill: currentColor; }
++
++/* ---------- Test 1 fixes ---------- */
++/* Design tokens for cards: one radius, one padding, one image ratio, one shadow */
++:root { --card-radius: 4px; --card-pad: 8px; --ratio-sticker: 3 / 4; --card-shadow: 0 1px 2px rgba(0,0,0,.08); --bar: 3.5rem; }
++html { scrollbar-gutter: stable; }
++
++/* Phones: the bottom bar and the More menu clear the browser toolbar and the home indicator */
++.bottom-bar { padding-bottom: env(safe-area-inset-bottom); height: calc(var(--bar) + env(safe-area-inset-bottom)); }
++.app-pad { padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom)); }
++.more-menu { bottom: calc(var(--bar) + env(safe-area-inset-bottom)); max-height: min(78dvh, calc(100dvh - 6rem - env(safe-area-inset-bottom))); }
++@media (min-width: 1024px) { .app-pad { padding-bottom: 0; } .more-menu { bottom: auto; max-height: calc(100dvh - 5rem); } }
++.more-menu a, .more-menu button { -webkit-tap-highlight-color: transparent; }
++
++/* Sticker card: default, pressed, selected, focus. Same on every category. */
++.scard { display: block; border: 1px solid var(--border); border-radius: var(--card-radius); background: var(--card); padding: var(--card-pad); box-shadow: var(--card-shadow); transition: box-shadow 200ms var(--ease), border-color 150ms, translate 200ms var(--ease), scale 200ms var(--ease), background-color 150ms; -webkit-tap-highlight-color: transparent; }
++.scard-img { display: block; aspect-ratio: var(--ratio-sticker); overflow: hidden; border-radius: calc(var(--card-radius) - 1px); background: #EEE9DF; }
++.scard-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
++@media (hover: hover) and (pointer: fine) { .scard:hover { border-color: var(--foreground); box-shadow: 0 10px 22px -10px rgba(0,0,0,.25), 0 2px 5px -2px rgba(0,0,0,.1); translate: 0 -2px; } }
++a.scard:active, button.scard:not(:disabled):active { scale: .97; translate: 0 0; background: var(--muted); transition-duration: 60ms; }
++.scard[data-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
++.scard:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
++
++/* Like and save: press, pop, fill, then a ring leaves (issue 10) */
++.heart { box-shadow: var(--card-shadow); transition: scale 320ms var(--spring), color 120ms, background-color 120ms; -webkit-tap-highlight-color: transparent; }
++.heart[aria-pressed="true"]::after { content: ""; position: absolute; inset: 0; border: 2px solid #B3261E; border-radius: 50%; pointer-events: none; animation: ring 480ms var(--ease) forwards; }
++.heart[aria-pressed="true"] svg { animation: react 320ms var(--spring); }
++
++/* Wrong-password and other form errors shake once so they cannot be missed (issue 4) */
++@keyframes shake { 20%, 60% { translate: -5px 0; } 40%, 80% { translate: 5px 0; } }
++.shake { animation: shake 360ms var(--ease); }
++@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
+diff --git a/supabase/migrations/0010_insights.sql b/supabase/migrations/0010_insights.sql
+new file mode 100644
+index 0000000..05406c8
+--- /dev/null
++++ b/supabase/migrations/0010_insights.sql
+@@ -0,0 +1,51 @@
++-- Restock dates and anonymous sticker counts for the admin Insights tab. Run once, after 0009.
++
++-- 1. A restock date the admin can set on a sold-out sticker. The shop shows it only when it is set.
++alter table public.stickers add column restock_on date;
++
++-- 2. What people look at, add and remove. A random visitor id and a count, never a name or a number.
++create table public.sticker_events (
++  id bigint generated always as identity primary key,
++  sticker_id text not null references public.stickers on delete cascade,
++  visitor uuid not null,
++  kind text not null check (kind in ('view','add','remove')),
++  created_at timestamptz not null default now()
++);
++create index sticker_events_by_kind on public.sticker_events (kind, sticker_id);
++alter table public.sticker_events enable row level security;
++create policy "admin reads events" on public.sticker_events for select using (public.is_admin());
++grant select on public.sticker_events to authenticated;
++
++create function public.sticker_event(sticker text, who uuid, what text) returns void
++language plpgsql security definer set search_path = '' as
++$$
++begin
++  if what not in ('view','add','remove') then return; end if;
++  if (select count(*) from public.sticker_events where visitor = who and created_at > now() - interval '1 minute') >= 60 then return; end if;
++  insert into public.sticker_events (sticker_id, visitor, kind) select id, who, what from public.stickers where id = sticker;
++end $$;
++grant execute on function public.sticker_event(text, uuid, text) to anon, authenticated;
++
++-- 3. Rankings for the admin. Counts only: no visitor, name or phone number leaves this function.
++create function public.insights() returns jsonb language plpgsql stable security definer set search_path = '' as
++$$
++begin
++  if not public.is_admin() then raise exception 'not allowed' using errcode = '42501'; end if;
++  return jsonb_build_object(
++    'anime_liked', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'n', n) order by n desc), '[]') from (
++      select case when s.anime = 'Other' then 'More anime' else s.anime end as name, count(*) as n
++      from public.reactions r join public.stickers s on s.id = r.sticker_id
++      where r.kind = 'like' and s.topic = 'Anime' group by 1 order by n desc limit 10) t),
++    'stickers_liked', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'n', n) order by n desc), '[]') from (
++      select s.name, count(*) as n from public.reactions r join public.stickers s on s.id = r.sticker_id
++      where r.kind = 'like' group by s.name order by n desc limit 10) t),
++    'stickers_added', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'n', n) order by n desc), '[]') from (
++      select s.name, count(*) as n from public.sticker_events e join public.stickers s on s.id = e.sticker_id
++      where e.kind = 'add' group by s.name order by n desc limit 10) t),
++    'collections_viewed', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'n', n) order by n desc), '[]') from (
++      select case when s.topic = 'Anime' then (case when s.anime = 'Other' then 'More anime' else s.anime end) else s.topic end as name, count(*) as n
++      from public.sticker_events e join public.stickers s on s.id = e.sticker_id
++      where e.kind = 'view' group by 1 order by n desc limit 10) t)
++  );
++end $$;
++grant execute on function public.insights() to authenticated;
+-- 
+2.43.0
+

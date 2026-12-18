@@ -5,7 +5,7 @@ import { getWinners, prizeText, WINNER_CAP, WINNER_MIN, useTick } from "../lib/s
 import { loadWinners } from "../lib/play"
 export default function Winners() {
   useTick(); const list = getWinners(); useEffect(() => { loadWinners() }, [])
-  return (<Page title="Winners" lead="Every month the two customers who paid the most win a free prize. Winners who agree to be named appear here.">
+  return (<Page title="Winners" lead="Each month, the 2 customers who spend the most win a free prize. Not every purchase wins. Winners who agree to be named appear here.">
     <section aria-label="The prize" className="deep-panel relative overflow-hidden"><div className="absolute inset-0" style={{ background: "radial-gradient(circle at 50% 0%, rgba(255,177,98,.45), transparent 60%)" }} />
       <div className="relative px-6 py-12 text-center md:py-16"><p className="eyebrow !text-[var(--flame)]">This could be you</p>
         <h2 className="display mt-3 !text-[clamp(32px,6vw,64px)]">You are our<br /><span className="text-[var(--flame)]">Customer of the Month</span></h2>

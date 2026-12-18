@@ -7,6 +7,8 @@ import { addSingle, getCart, getRewards, getSingles, MIN_DELIVERY, PLACES, remov
 import { orderMessage, waLink } from "../lib/wa"
 import { placeOrder } from "../lib/orders"
 import { normalise } from "../lib/auth"
+import { toast } from "../components/Toast"
+import { logSticker } from "../lib/insights"
 const field = "mt-1 block h-11 w-full border-0 border-b border-foreground/40 bg-transparent"
 export default function Cart() {
   useTick(); const packs = getCart(), singles = getSingles().filter((x) => sizeOf(x.size)), rewards = getRewards().filter((r) => !r.used)
@@ -33,8 +35,8 @@ export default function Cart() {
   return (<Page title="Cart" lead="Check your stickers, say where they go, then send the order to us on WhatsApp. You pay after that.">{empty ? <p>Your cart is empty. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> : <div className="grid gap-8 md:grid-cols-[1fr_340px]">
     <ul className="space-y-3">
       {singles.map((x) => <li key={x.id + x.size} className="flex items-center gap-3 border border-border p-3"><img src={findSticker(x.id)?.src} alt="" className="h-16 w-12 object-contain" /><span className="flex-1"><b>{findSticker(x.id)?.name}</b><br />{x.size} cm, {mk(sizeOf(x.size)!.price)}</span>
-        <Btn variant="secondary" aria-label="One fewer" onClick={() => addSingle(x.id, x.size, -1)}>−</Btn><b>{x.qty}</b><Btn variant="secondary" aria-label="One more" onClick={() => addSingle(x.id, x.size)}>+</Btn></li>)}
-      {packs.map((p) => <li key={p.key} className="border border-border p-3"><div className="flex justify-between"><b>Pack of {p.size}, {mk(PACK_PRICE[p.size])}</b><button className="text-accent underline" onClick={() => removeFromCart(p.key)}>Remove</button></div>
+        <Btn variant="secondary" aria-label="One fewer" onClick={() => { addSingle(x.id, x.size, -1); logSticker(x.id, "remove"); toast(x.qty > 1 ? "One fewer" : "Removed from cart", "info") }}>−</Btn><b>{x.qty}</b><Btn variant="secondary" aria-label="One more" onClick={() => { addSingle(x.id, x.size); logSticker(x.id, "add"); toast("Added one more") }}>+</Btn></li>)}
+      {packs.map((p) => <li key={p.key} className="border border-border p-3"><div className="flex justify-between"><b>Pack of {p.size}, {mk(PACK_PRICE[p.size])}</b><button className="text-accent underline" onClick={() => { removeFromCart(p.key); toast("Pack removed from cart", "info") }}>Remove</button></div>
         <div className="mt-2 flex flex-wrap gap-2">{p.ids.map((id) => findSticker(id) ? <img key={id} src={findSticker(id)!.src} alt={findSticker(id)!.name} className="h-16 w-12 object-contain" /> : <span key={id} className="grid h-16 w-12 place-items-center bg-[var(--flame)] text-[10px] font-semibold">Custom</span>)}</div></li>)}
       {rewards.map((r) => <li key={r.id} className="border border-dashed border-[var(--truffle)] p-3"><b>{r.text}</b><br /><span className="text-muted-foreground">Streak reward, free. Added to your next order.</span></li>)}
     </ul>

@@ -15,6 +15,10 @@ export async function loadStickers() {
   if (data) write("stickers", (data as Row[]).map(({ image, ...s }) => ({ ...s, src: image })))
 }
 export const soldOut = (s: Sticker) => s.source === "ordered" && !s.stock
+// Honest sold-out wording: a date only when one is set, never an invented countdown.
+export const restockText = (s: Sticker) => (s.restock_on ? `Sold out. Restock expected ${new Date(s.restock_on + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.` : "Currently sold out. Join the restock list to hear first.")
+export const restockShort = (s: Sticker) => (s.restock_on ? `Sold out · back ${new Date(s.restock_on + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : "Sold out · notify me")
+export const collectionOf = (s: Sticker) => (s.topic === "Anime" ? (s.anime === "Other" ? "More anime" : s.anime) : s.topic)
 export const stockLabel = (s: Sticker) => (s.stock ? `Available, ${s.stock} left` : soldOut(s) ? "Sold out" : `Made to order, ${s.days ?? 3} days`)
 export async function editSticker(id: string, fields: Record<string, unknown>) {
   if (!db) return

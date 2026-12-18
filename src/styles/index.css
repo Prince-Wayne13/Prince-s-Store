@@ -151,7 +151,7 @@ h1:focus, h1:focus-visible { outline: none; }
 
 /* Soft shadow under a card on hover (requested) */
 .lift { transition: box-shadow 200ms var(--ease), border-color 150ms, transform 200ms var(--ease); }
-.lift:hover { box-shadow: 0 10px 22px -10px rgba(0,0,0,0.22), 0 2px 5px -2px rgba(0,0,0,0.1); transform: translateY(-2px); }
+@media (hover: hover) and (pointer: fine) { .lift:hover { box-shadow: 0 10px 22px -10px rgba(0,0,0,0.22), 0 2px 5px -2px rgba(0,0,0,0.1); transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .lift:hover { transform: none; } }
 
 /* Nav: full and minimised */
@@ -214,7 +214,7 @@ html:has(.modal) { overflow: hidden; }
 
 /* Squash and stretch: wind up on hover, squash on press, spring back past size and settle (follow through) */
 button, .rounded-ctl, nav a { transition: scale 320ms var(--spring), translate 200ms var(--ease), background-color 150ms, color 150ms, opacity 150ms; }
-@media (hover: hover) { button:not(:disabled):hover, .rounded-ctl:not(:disabled):hover { translate: 0 -2px; } }
+@media (hover: hover) and (pointer: fine) { button:not(:disabled):hover, .rounded-ctl:not(:disabled):hover { translate: 0 -2px; } }
 button:not(:disabled):active, .rounded-ctl:active { scale: 1.05 0.92; translate: 0 1px; transition-duration: 60ms; }
 .w-full.rounded-ctl:active, button.w-full:not(:disabled):active { scale: 1.02 0.94; }
 nav a:active { scale: 1.08 0.9; transition-duration: 60ms; }
@@ -257,3 +257,34 @@ nav a:active { scale: 1.08 0.9; transition-duration: 60ms; }
 .heart:active { scale: .85; }
 .heart[aria-pressed="true"] { color: #B3261E; animation: react 320ms var(--spring); }
 .heart[aria-pressed="true"] path { fill: currentColor; }
+
+/* ---------- Test 1 fixes ---------- */
+/* Design tokens for cards: one radius, one padding, one image ratio, one shadow */
+:root { --card-radius: 4px; --card-pad: 8px; --ratio-sticker: 3 / 4; --card-shadow: 0 1px 2px rgba(0,0,0,.08); --bar: 3.5rem; }
+html { scrollbar-gutter: stable; }
+
+/* Phones: the bottom bar and the More menu clear the browser toolbar and the home indicator */
+.bottom-bar { padding-bottom: env(safe-area-inset-bottom); height: calc(var(--bar) + env(safe-area-inset-bottom)); }
+.app-pad { padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom)); }
+.more-menu { bottom: calc(var(--bar) + env(safe-area-inset-bottom)); max-height: min(78dvh, calc(100dvh - 6rem - env(safe-area-inset-bottom))); }
+@media (min-width: 1024px) { .app-pad { padding-bottom: 0; } .more-menu { bottom: auto; max-height: calc(100dvh - 5rem); } }
+.more-menu a, .more-menu button { -webkit-tap-highlight-color: transparent; }
+
+/* Sticker card: default, pressed, selected, focus. Same on every category. */
+.scard { display: block; border: 1px solid var(--border); border-radius: var(--card-radius); background: var(--card); padding: var(--card-pad); box-shadow: var(--card-shadow); transition: box-shadow 200ms var(--ease), border-color 150ms, translate 200ms var(--ease), scale 200ms var(--ease), background-color 150ms; -webkit-tap-highlight-color: transparent; }
+.scard-img { display: block; aspect-ratio: var(--ratio-sticker); overflow: hidden; border-radius: calc(var(--card-radius) - 1px); background: #EEE9DF; }
+.scard-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+@media (hover: hover) and (pointer: fine) { .scard:hover { border-color: var(--foreground); box-shadow: 0 10px 22px -10px rgba(0,0,0,.25), 0 2px 5px -2px rgba(0,0,0,.1); translate: 0 -2px; } }
+a.scard:active, button.scard:not(:disabled):active { scale: .97; translate: 0 0; background: var(--muted); transition-duration: 60ms; }
+.scard[data-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.scard:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* Like and save: press, pop, fill, then a ring leaves (issue 10) */
+.heart { box-shadow: var(--card-shadow); transition: scale 320ms var(--spring), color 120ms, background-color 120ms; -webkit-tap-highlight-color: transparent; }
+.heart[aria-pressed="true"]::after { content: ""; position: absolute; inset: 0; border: 2px solid #B3261E; border-radius: 50%; pointer-events: none; animation: ring 480ms var(--ease) forwards; }
+.heart[aria-pressed="true"] svg { animation: react 320ms var(--spring); }
+
+/* Wrong-password and other form errors shake once so they cannot be missed (issue 4) */
+@keyframes shake { 20%, 60% { translate: -5px 0; } 40%, 80% { translate: 5px 0; } }
+.shake { animation: shake 360ms var(--ease); }
+@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }

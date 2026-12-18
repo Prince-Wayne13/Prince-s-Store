@@ -1,5 +1,5 @@
 export type Tier = "common" | "rare" | "epic" | "legendary"
-export type Sticker = { id: string; src: string; tier: Tier; name: string; anime: string; topic: string; off?: boolean; source?: "ordered" | "made"; stock?: number; days?: number; likes?: number; hot?: number }
+export type Sticker = { id: string; src: string; tier: Tier; name: string; anime: string; topic: string; off?: boolean; source?: "ordered" | "made"; stock?: number; days?: number; likes?: number; hot?: number; restock_on?: string }
 // Demo only: tiers are handed out by position until you tag each sticker in the admin area.
 const COUNT = 52
 const tierOf = (i: number): Tier => (i % 6 === 0 ? "epic" : i % 3 === 0 ? "rare" : "common")

@@ -9,13 +9,14 @@ import { adminRanking, adminWinners, liftPauses, pickWinner, removeWinner, type 
 import { shrink } from "../lib/img"
 import { AdminOrders } from "../components/AdminOrders"
 import { AdminMoney } from "../components/AdminMoney"
+import { InsightsTab } from "../components/AdminInsights"
 import { adminOrders, editOrder, type AdminOrder } from "../lib/orders"
 import { getPayMethods, savePayMethods, type PayMethod } from "../lib/payments"
 import { cx, fmtDate } from "../lib/cx"
 import { TOPICS, type Tier } from "../data/stickers"
 // DEMO GATE: this passcode sits in the page code, so it is not security. The backend replaces it with a real login.
 const PASS = "admin"
-const TABS = ["Orders", "Payments", "Money", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
+const TABS = ["Orders", "Insights", "Payments", "Money", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
 const sel = "h-11 border border-border bg-card px-2"
 export default function Admin() {
   useTick(); const [ok, setOk] = useState(() => !live && sessionStorage.getItem("ps.admin") === "1"), [pw, setPw] = useState(""), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
@@ -27,7 +28,7 @@ export default function Admin() {
     <input type="password" aria-label="Passcode" value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 flex-1 border border-border bg-card px-3" /><Btn type="submit">Enter</Btn></form></Page>)
   return (<Page title="Admin" lead={live ? "Orders, payments, payment details and number checks are live. Stickers are live too. Suggestions too. Anime requests still save on this phone." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
     <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); adminDb?.auth.signOut({ scope: "local" }); setOk(false) }}>Lock</Btn></div>
-    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Payments" ? <Payments /> : tab === "Money" ? (live ? <AdminMoney /> : <p>Money needs the database. See SETUP.md.</p>) : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts orders={orders} reload={reload} />}</div></Page>)
+    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Insights" ? <InsightsTab /> : tab === "Payments" ? <Payments /> : tab === "Money" ? (live ? <AdminMoney /> : <p>Money needs the database. See SETUP.md.</p>) : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts orders={orders} reload={reload} />}</div></Page>)
 }
 function Payments() {
   const [list, setList] = useState<PayMethod[]>(getPayMethods), [msg, setMsg] = useState("")
@@ -63,6 +64,7 @@ function Stickers() {
       <select aria-label={`Source of ${s.name}`} value={s.source ?? "made"} onChange={(e) => run(() => editSticker(s.id, { source: e.target.value }))} className={`${sel} w-full`}><option value="made">Made</option><option value="ordered">Ordered</option></select>
       <label className="flex items-center justify-between gap-2">On hand<input key={s.stock} type="number" min={0} defaultValue={s.stock ?? 0} onBlur={(e) => { const n = Math.max(0, Math.round(+e.target.value)); if (n !== (s.stock ?? 0)) run(() => editSticker(s.id, { stock: n })) }} className={`${sel} w-20`} /></label>
       {s.source !== "ordered" && <label className="flex items-center justify-between gap-2">Days to make<input type="number" min={1} max={60} defaultValue={s.days ?? 3} onBlur={(e) => { const n = Math.min(60, Math.max(1, Math.round(+e.target.value))); if (n !== s.days) run(() => editSticker(s.id, { days: n })) }} className={`${sel} w-20`} /></label>}
+      {s.source === "ordered" && !s.stock && <label className="flex items-center justify-between gap-2">Restock date<input type="date" defaultValue={s.restock_on ?? ""} onBlur={(e) => { if ((e.target.value || null) !== (s.restock_on ?? null)) run(() => editSticker(s.id, { restock_on: e.target.value || null })) }} className={`${sel} w-36`} /></label>}
       <label className="flex items-center gap-2"><input type="checkbox" checked={!s.off} onChange={(e) => run(() => editSticker(s.id, { off: !e.target.checked }))} />Show in shop</label>
       {waiting.filter((r) => r.sticker_id === s.id).map((r) => <a key={r.phone} className="block underline" target="_blank" rel="noreferrer" href={`https://wa.me/${r.phone}?text=${encodeURIComponent(s.name + " is back in stock.")}`}>Tell +{r.phone}</a>)}</li>)}</ul></div>)
 }

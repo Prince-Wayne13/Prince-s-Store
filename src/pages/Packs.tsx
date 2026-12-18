@@ -38,7 +38,7 @@ export default function Packs() {
   useEffect(() => { if (ok) heldDraw().then((r) => { if (r) { setSize(r.size as 5 | 10); show(r, true) } }) }, [ok])
   const legend = cards?.some((c) => c.tier === "legendary"), worth = cards ? listValue(cards) : 0
   const why = !ok ? "Log in to spin" : paused ? `Paused until ${dateOf(paused)}` : left <= 0 ? (rest > 0 ? `Next spins ${dateOf(rest)}` : "No spins left") : cards ? "Spin again" : "Open pack"
-  return (<Page title="Packs" lead={`A surprise set of 5 or 10 stickers, worth at least what you pay. ${MAX_SPINS} spins a day.`} steps={["Choose a size, a type and enter your number.", "Spin and watch the cards flip. Spin once more if you like.", "Add the pack to your cart and order on WhatsApp."]}>
+  return (<Page title="Packs" lead={`A pack is a surprise set of 5 or 10 stickers, worth at least what you pay. ${MAX_SPINS} spins a day.`} steps={["Choose a size, a type and enter your number.", "Spin and watch the cards flip. Spin once more if you like.", "Add the pack to your cart and order on WhatsApp."]}>
     {flash && <div className="legend-flash" aria-hidden="true" />}
     <div className="grid gap-6 md:grid-cols-[320px_1fr]">
       <div className="space-y-4">

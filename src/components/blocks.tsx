@@ -18,9 +18,9 @@ export function HeroSlides({ children }: { children: ReactNode }) {
 }
 export function CutoutCard({ src, pin, label, title, description, cta, href }: { src: string; pin: string; label: string; title: string; description: string; cta: string; href: string }) {
   return (<a href={href} className="lift flex w-full flex-col overflow-hidden rounded-ctl border border-border bg-card hover:border-foreground/60">
-    <div className="relative h-28 overflow-hidden"><img src={src} alt="" className="size-full object-cover" />
+    <div className="relative h-20 overflow-hidden sm:h-28"><img src={src} alt="" className="size-full object-cover" />
       <span className="absolute bottom-0 left-0 bg-card px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</span>
       <span className="absolute right-0 top-0 bg-primary px-3 py-1.5 text-[12px] font-semibold text-primary-foreground">{pin}</span></div>
-    <div className="flex flex-1 flex-col px-5 pb-5 pt-4"><h3 className="t-section !text-[18px]">{title}</h3><p className="mt-1.5 text-muted-foreground">{description}</p>
+    <div className="flex flex-1 flex-col px-3 pb-4 pt-3 sm:px-5 sm:pb-5 sm:pt-4"><h3 className="t-section !text-[18px]">{title}</h3><p className="mt-1.5 text-[13px] text-muted-foreground sm:text-[14px]">{description}</p>
       <span className="mt-auto inline-flex items-center gap-2 pt-4 font-semibold">{cta}<Icon name="arrowRight" /></span></div></a>)
 }
