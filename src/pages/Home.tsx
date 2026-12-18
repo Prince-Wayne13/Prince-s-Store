@@ -4,7 +4,7 @@ import { Icon } from "../ui/icons"
 import { getTaste, score, weights } from "../lib/taste"
 import { TOPICS } from "../data/stickers"
 import { CutoutCard, HeroSlides } from "../components/blocks"
-import { StickerBoard } from "../components/StickerBoard"
+import { StickerWall } from "../components/StickerWall"
 import { getPublicReviews, loadReviews } from "../lib/posts"
 import { useTick } from "../lib/server"
 const order = { legendary: 0, epic: 1, rare: 2, common: 3 }
@@ -25,8 +25,8 @@ export default function Home() {
       </HeroSlides>
       <ul className="relative z-10 mx-3 -mt-6 grid grid-cols-2 gap-3 sm:mx-4 sm:gap-4 lg:grid-cols-4">{CARDS.map((c) => <li key={c.title} className="flex"><CutoutCard {...c} /></li>)}</ul>
     </div></div>
-    <section className="wrap mt-8" aria-label="Sticker board"><div className="flex items-end justify-between gap-3"><h2 className="t-section">Explore stickers</h2><a href="#/shop" className="inline-flex min-h-11 items-center font-semibold text-accent underline">Shop all</a></div>
-      <p className="mt-1 text-muted-foreground">Tap a sticker to see its price and sizes.</p><div className="mt-3"><StickerBoard /></div></section>
+    <section className="wrap mt-8" aria-label="Sticker wall"><div className="flex items-end justify-between gap-3"><h2 className="t-section">Explore stickers</h2><a href="#/shop" className="inline-flex min-h-11 items-center font-semibold text-accent underline">Shop all</a></div>
+      <p className="mt-1 text-muted-foreground">Tap a sticker to see its price and sizes.</p><div className="mt-3"><StickerWall /></div></section>
     <section className="wrap mt-8" aria-label="Browse by interest"><h2 className="t-section">What are you into?</h2>
       <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{topics.map((t) => <li key={t}><a href={`#/shop?topic=${t}`} className="lift flex h-14 items-center justify-between border border-border px-4 font-semibold">{t}<Icon name="arrowRight" /></a></li>)}</ul></section>
     <section className="mt-10" aria-label="Featured stickers"><h2 className="t-section wrap">Featured stickers</h2>

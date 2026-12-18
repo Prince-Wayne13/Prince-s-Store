@@ -12,3 +12,11 @@ export async function loadInsights(): Promise<Insights> {
   if (error) throw new Error("Could not load. Check your internet, or log in to admin again.")
   return data as Insights
 }
+
+// One row per sticker, most liked first. Counts only.
+export type WallRow = { id: string; likes: number; views: number; adds: number }
+export async function loadWall(): Promise<WallRow[]> {
+  const { data, error } = await adminDb!.rpc("sticker_wall")
+  if (error) throw new Error("Could not load the picture ranking. Run migration 0011 in Supabase, or log in to admin again.")
+  return (data as WallRow[]) ?? []
+}
