@@ -46,6 +46,11 @@ export async function react(id: string, kind: "like" | "notify", on: boolean, nu
 export const allStickers = (): Sticker[] => { const live = read<Sticker[]>("stickers", []); if (live.length) return live; const tags = getTags(); return [...STICKERS, ...getExtra()].map((s) => ({ ...s, topic: tags[s.id]?.topic ?? s.topic ?? "Anime", ...(tags[s.id]?.tier ? { tier: tags[s.id].tier! } : {}), ...(tags[s.id]?.anime ? { anime: tags[s.id].anime! } : {}), off: !!tags[s.id]?.off })) }
 export const liveStickers = () => allStickers().filter((s) => !s.off && !soldOut(s))
 export const shopStickers = () => allStickers().filter((s) => !s.off)
+// Honest badges: each one comes from a real number, never invented. One per sticker, most useful first.
+export type Badge = { text: string; tone: "warn" | "hot" | "you" }
+export const lovedIds = () => new Set(shopStickers().filter((s) => (s.likes ?? 0) >= 3).sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0)).slice(0, 3).map((s) => s.id))
+export const badgeOf = (s: Sticker, loved: Set<string>): Badge | null =>
+  soldOut(s) ? null : s.stock && s.stock <= 3 ? { text: `Only ${s.stock} left`, tone: "warn" } : loved.has(s.id) ? { text: "Most loved", tone: "hot" } : null
 export const findSticker = (id: string) => allStickers().find((s) => s.id === id)
 export const getAnimeExtra = () => read<string[]>("animeExtra", [])
 export const addAnimeExtra = (name: string) => write("animeExtra", [...new Set([...getAnimeExtra(), name])])

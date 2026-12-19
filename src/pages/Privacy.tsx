@@ -1,7 +1,7 @@
 import { Page } from "../app/ui"
 
 const PARTS: [string, string][] = [
-  ["What we collect", "Your name, email and WhatsApp number, your orders and delivery place, and any pictures, text or voice notes you send for a custom sticker. We also count visits with a random number saved on your device."],
+  ["What we collect", "Your name, email and WhatsApp number, your orders and delivery place, and any pictures, text or voice notes you send for a custom sticker. We also count visits with a random number saved on your device. When you pick topics and anime in Pick your style, we save those picks under that same random number, never your name, so we know what to stock."],
   ["Why", "To make and deliver your stickers, run rewards, and see what people like."],
   ["Who sees it", "The people running the store. Our database is hosted by Supabase, and orders are confirmed on WhatsApp. We do not sell your details."],
   ["Your choices", "You can ask to see, correct or delete your details. To delete your account, open Account, then Settings."],

@@ -1,12 +1,23 @@
 import { read, write } from "./store"
-import { liveStickers } from "./catalog"
+import { liveStickers, visitor } from "./catalog"
+import { db } from "./supabase"
 import type { Sticker } from "../data/stickers"
 // Taste: what the buyer told us (ranking, watched) and what they reacted to (like, see less, wishlist, not sure).
 // Every reaction changes the weights, and the weights choose the next sticker shown, so the feed adapts while you feed it.
 export type Taste = { rank: string[]; watched: string[]; likes: string[]; less: string[]; wish: string[]; neutral: string[]; topics: string[]; done: boolean }
 const EMPTY: Taste = { rank: [], watched: [], likes: [], less: [], wish: [], neutral: [], topics: [], done: false }
 export const getTaste = (): Taste => ({ ...EMPTY, ...read<Partial<Taste>>("taste", {}) })
-export const saveTaste = (t: Taste) => write("taste", t)
+// The admin sees what people chose (counts only). Topics, ranked anime and watched anime go up under the random visitor number, never a name.
+// Only after onboarding is finished, only when they changed, and one second after the last tap so a burst of taps is one save.
+let timer = 0
+export function syncTaste(t: Taste) {
+  if (!db || !t.done) return
+  const body = { topic_list: t.topics, rank_list: t.rank, watched_list: t.watched }, sig = JSON.stringify(body)
+  if (read("tasteSig", "") === sig) return
+  clearTimeout(timer)
+  timer = window.setTimeout(() => { db!.rpc("save_taste", { who: visitor(), ...body }).then(({ error }) => { if (!error) write("tasteSig", sig) }, () => {}) }, 1000)
+}
+export const saveTaste = (t: Taste) => { write("taste", t); syncTaste(t) }
 // Anime stickers are learned by title, everything else by topic.
 export const keyOf = (s: Sticker) => (s.topic === "Anime" ? s.anime : s.topic)
 export const weights = (t: Taste): Record<string, number> => {

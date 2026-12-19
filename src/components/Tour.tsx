@@ -2,27 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useRoute } from "../app/router"
 import { Btn } from "../app/ui"
 import { read, write } from "../lib/store"
+import { PAGE_TIPS } from "./PageTip"
 
-// Page by page, easiest first. A "press" step waits until the person presses the thing;
-// the step after it explains what that did. Short text first, the detail sits behind "Why this matters".
+// A short look around Home, then the guide steps aside. Each page explains itself the first time it is opened (PageTip),
+// so nobody has to remember a long tour and nobody can fall off it. The detail sits behind "Why this matters".
 type Step = { on: string; at?: string; press?: boolean; optional?: boolean; title: string; text: string; why?: string }
 const nav = (p: string) => `header a[href="#${p}"], nav a[href="#${p}"]`
 const STEPS: Step[] = [
-  { on: "/", title: "Welcome to Prince's", text: "A short tour. Press what I point at." },
-  { on: "/", at: nav("/shop"), press: true, title: "Press Shop", text: "That's where the stickers are.", why: "Every sticker we sell is on that page." },
-  { on: "/shop", at: 'input[aria-label="Search"]', title: "Find a sticker", text: "Type a name, or just scroll." },
-  { on: "/shop", at: '[data-tour="choose"]', press: true, optional: true, title: "Tap a sticker", text: "Tap a picture to open it." },
-  { on: "/shop", at: '[data-tour="sizes"]', optional: true, title: "Pick a size", text: "The price changes with the size.", why: "\"Add to cart\" saves the sticker until you order. You pay after you order." },
-  { on: "/shop", at: '[data-tour="close"]', press: true, optional: true, title: "Close it", text: "Press the X." },
-  { on: "/shop", at: nav("/cart"), press: true, title: "Press Cart", text: "See where stickers wait." },
-  { on: "/cart", at: "main h1", title: "Your cart", text: "Send your order here. You pay after.", why: "You fill in your name, WhatsApp number and where to deliver. Then the order goes to us on WhatsApp." },
-  { on: "/cart", at: nav("/packs"), press: true, title: "Press Packs", text: "Now the surprise way." },
-  { on: "/packs", at: "main fieldset", title: "Packs are a surprise", text: "5 or 10 stickers, worth at least what you pay." },
-  { on: "/packs", at: '[data-tour="spin"]', title: "Then spin", text: "Open the pack. Cards flip. Like it? Add to cart.", why: "You need to be logged in to spin." },
-  { on: "/packs", at: '[data-tour="more"]', press: true, title: "Press More", text: "The rest of the store is in here." },
-  { on: "/packs", at: '[data-tour="menu"] a[href="#/winners"]', press: true, title: "Press Winners", text: "A monthly prize." },
-  { on: "/winners", at: "main h1", title: "You can win", text: "The top 2 buyers each month win a free prize.", why: "Only the top two each month. Not every purchase." },
-  { on: "/winners", title: "That's it", text: "Shop, pick a size, add to cart, order.", why: "Lost? Press More, then Resume guide or Take the tour." },
+  { on: "/", title: "Welcome to Prince's", text: "Stickers for whatever you are into. A 20 second look around." },
+  { on: "/", at: nav("/shop"), title: "Shop", text: "Every sticker we sell. Tap one, pick a size, add it to your cart." },
+  { on: "/", at: nav("/packs"), title: "Packs", text: "Not sure what to get? Open a surprise pack of 5 or 10 stickers." },
+  { on: "/", at: nav("/cart"), title: "Cart", text: "Your stickers wait here. You pay after you order, not before." },
+  { on: "/", at: '[data-tour="more"]', title: "More", text: "Winners, sizes, the FAQ and this tour live in here." },
+  { on: "/", title: "You're set", text: "Each page gives you a quick tip the first time you open it.", why: "Want the tips again? Press More, then Take the tour." },
 ]
 export const guideLabel = () => (read("tourAt", 0) > 0 && !read("toured", false) ? "Resume guide" : "Take the tour")
 const find = (q?: string) => (q ? [...document.querySelectorAll<HTMLElement>(q)].find((e) => e.getBoundingClientRect().width > 0) ?? null : null)
@@ -44,13 +36,15 @@ export function Tour({ ready }: { ready: boolean }) {
     const at = read("tourAt", 0)
     // Came back mid-guide: offer to resume, do not take the screen over.
     if (i >= 0) return
+    // The guide used to be longer. Someone who got past the new end has seen enough.
+    if (at >= STEPS.length) { write("toured", true); write("tourAt", 0); return }
     if (at > 0 && at < STEPS.length) { setPaused(true); setI(at) } else setI(0)
   }, [ready])
   useEffect(() => {
     const again = () => {
       const at = read("tourAt", 0)
       if (at > 0 && !read("toured", false)) { setI(at); setPaused(false); location.hash = STEPS[at].on }
-      else { write("toured", false); write("tourAt", 0); location.hash = "/"; setPaused(false); setI(0) }
+      else { write("toured", false); write("tourAt", 0); Object.keys(PAGE_TIPS).forEach((k) => write("tip." + k, false)); location.hash = "/"; setPaused(false); setI(0) }
     }
     addEventListener("ps-tour", again); return () => removeEventListener("ps-tour", again)
   }, [])

@@ -288,3 +288,17 @@ a.scard:active, button.scard:not(:disabled):active { scale: .97; translate: 0 0;
 @keyframes shake { 20%, 60% { translate: -5px 0; } 40%, 80% { translate: 5px 0; } }
 .shake { animation: shake 360ms var(--ease); }
 @media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
+
+/* ---------- Sticker sheet: the wall looks like a real sticker sheet (stickers with a white edge, laid on paper) ---------- */
+:root { --sheet: #F1EADB; }
+.sheet { isolation: isolate; background-color: var(--sheet); background-image: radial-gradient(rgba(0,0,0,.07) 1px, transparent 1.2px); background-size: 14px 14px; border: 1px solid var(--border); border-radius: var(--card-radius); padding: 8px; }
+.sheet-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+@media (min-width: 640px) { .sheet-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .sheet-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.sticker { position: relative; display: block; aspect-ratio: 3 / 4; rotate: var(--tilt, 0deg); transition: scale 200ms var(--spring), rotate 200ms var(--ease); -webkit-tap-highlight-color: transparent; }
+.sticker img { position: absolute; inset: 0; margin: auto; width: auto; height: auto; max-width: calc(100% - 12px); max-height: calc(100% - 12px); border: 3px solid #fff; border-radius: 9px; box-shadow: 0 2px 6px rgba(0,0,0,.32); background: #fff; }
+.sticker-likes { position: absolute; left: 10px; bottom: 10px; background: #fff; color: #B3261E; font: 700 11px var(--font-mono); padding: 1px 5px; border-radius: 999px; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+@media (hover: hover) and (pointer: fine) { .sticker:hover { scale: 1.07; rotate: 0deg; z-index: 2; } }
+.sticker:active { scale: .95; transition-duration: 60ms; }
+.sticker:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .sticker { rotate: 0deg; } }

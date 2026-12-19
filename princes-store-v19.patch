@@ -1,0 +1,592 @@
+diff --git a/docs/UX-TEST2.md b/docs/UX-TEST2.md
+new file mode 100644
+index 0000000..0c371ad
+--- /dev/null
++++ b/docs/UX-TEST2.md
+@@ -0,0 +1,38 @@
++# Round 2: boards, onboarding data, tour and tips
++
++Run `supabase/migrations/0011_sticker_wall.sql` and then `0012_onboarding_and_orders.sql` in Supabase. Without them the Admin boards show an error that names the missing migration. The shop itself does not need them.
++
++## What changed
++| Area | Files | Change |
++| --- | --- | --- |
++| Admin: Stickers | `components/AdminInsights.tsx`, `0012` | Sticker pictures ranked by Most liked, Most ordered or Most added to cart. Each shows likes, orders and adds. Counts only. |
++| Admin: Onboarding | `components/AdminInsights.tsx`, `lib/taste.ts`, `0012` | Topics picked, favourite anime ranked (people, #1 picks, top 3, points), and anime watched, as full lists with search and a spreadsheet download. Nobody is named. |
++| Admin flow | `components/AdminInsights.tsx` | Insights has three views: Stickers, Onboarding, Shop activity. The earlier rankings moved to Shop activity. |
++| Tour | `components/Tour.tsx` | Six steps, all on Home, nothing to press. Shop, Packs, Cart, More, done. Cannot be left halfway. |
++| Page tips | `components/PageTip.tsx`, `app/App.tsx` | First visit to Shop, Packs, Cart, Custom, Orders or Winners shows a few plain-words cards. Leaving the page counts as seen. "Take the tour" in More brings them back. |
++| Customer wall | `components/StickerWall.tsx`, `styles/index.css` | Stickers laid on one paper sheet with a white edge and a small tilt. Search and collection buttons. |
++| Honest marketing | `lib/catalog.ts`, `components/Tag.tsx`, `pages/Shop.tsx` | "Only N left" (real stock of 3 or fewer), "Most loved" (top 3 with 3 or more likes), "For you" (matches your top picks), and "N people like this" in the pop-up. Every label comes from a real number. |
++| Privacy | `pages/Privacy.tsx` | One sentence saying picks are saved under the random number, never a name. |
++
++## Marketing ideas used, and why they are honest
++- Social proof: Most loved, like counts. Shown only from 3 likes up, so one like never looks like a crowd.
++- Real scarcity: "Only 2 left" appears only when stock is really 3 or fewer. No countdowns, no invented stock.
++- Personalisation (the Share a Coke idea): "For you" and the sort order come from what the buyer picked.
++- Goal gradient and variable reward: streak bar and pack spins were already there. Nothing changed.
++- Reduce effort (Fogg): short tour, tips only when needed, one tap from the wall to a sticker.
++
++## QA checklist
++- [ ] Finish Pick your style on a phone. In Admin > Insights > Onboarding the counts go up, with no names.
++- [ ] People who finished onboarding before this update appear after they open the site once.
++- [ ] Admin > Insights > Stickers: switch between Most liked, Most ordered, Most added. Place a test order and check Ordered goes up. Cancel it and check it goes back.
++- [ ] A sticker inside a pack counts as 1 ordered.
++- [ ] Download for a spreadsheet opens in Excel or Sheets with every title.
++- [ ] New visitor: tour is six steps, ends on "You're set". Then open Shop: tip appears once. Leave and return: gone.
++- [ ] Someone midway through the old long tour is not restarted.
++- [ ] More > Take the tour shows the tour and the page tips again.
++- [ ] Home wall on iPhone Chrome: sheet looks right in light and dark mode, tapping a sticker opens its pop-up.
++
++## Needs a decision
++- Anyone can type a made-up anime into the "Ask us to add" box and pick it. It would appear in the lists. Check titles you do not recognise before ordering stock.
++- Orders are counted from the order text, by sticker name. If you rename a sticker, old orders keep the old name and stop counting for it.
++- Per-person data (who liked what) is still not collected on purpose.
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index 201d8c5..a8992d9 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -28,14 +28,17 @@ import { loadReviews } from "../lib/posts"
+ import { loadStickers } from "../lib/catalog"
+ import { loadOrders } from "../lib/orders"
+ import { refreshPlay } from "../lib/play"
+-import { getTaste } from "../lib/taste"
++import { getTaste, syncTaste } from "../lib/taste"
+ import { Page } from "./ui"
+ import { Tour } from "../components/Tour"
+ import { track } from "../lib/track"
+ import { Toasts } from "../components/Toast"
++import { PageTip } from "../components/PageTip"
+ export default function App() {
+   const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }).then(loadOrders).then(refreshPlay); loadPayMethods(); loadStickers(); loadReviews() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
+   useEffect(() => { if (r.segs[0] === "admin") return; track("visit"); if (r.segs[0] === "shop") track("view") }, [r.path])
++  // People who finished onboarding before the admin boards existed are counted once, the first time this runs.
++  useEffect(() => { syncTaste(getTaste()) }, [])
+   useTick(); const me = currentUser(), guest = read("guest", false)
+   // First visit asks how to come in. Onboarding questions are only for new accounts.
+   useEffect(() => { if (r.path !== "/") return; if (!me && !guest) location.hash = "/start"; else if (me && !getTaste().done) location.hash = "/welcome" }, [r.path, !!me, guest])
+@@ -45,5 +48,5 @@ export default function App() {
+   if (k === "start" || k === "login" || k === "signup" || k === "reset") return <Login key={k} mode={k} />
+   const ask = !!me && getTaste().done && Date.now() - read("tasteCheck", 0) > 30 * 86400000
+     const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "privacy" ? <Privacy /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
+-  return (<div className="app-pad min-h-dvh"><CursorGrid /><Nav /><Toasts />{k !== "admin" && <Tour ready={r.path === "/" && (me ? getTaste().done : guest)} />}{ask && <div role="dialog" aria-label="Your interests" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-[420px] border border-border bg-card p-4 shadow-xl"><p className="font-semibold">Still into {getTaste().topics.join(", ") || "the same things"}?</p><div className="mt-3 flex gap-4"><button className="underline" onClick={() => write("tasteCheck", Date.now())}>Yes</button><a className="underline" href="#/interests" onClick={() => write("tasteCheck", Date.now())}>Change</a></div></div>}{page}<Footer /></div>)
++  return (<div className="app-pad min-h-dvh"><CursorGrid /><Nav /><Toasts />{k !== "admin" && <PageTip />}{k !== "admin" && <Tour ready={r.path === "/" && (me ? getTaste().done : guest)} />}{ask && <div role="dialog" aria-label="Your interests" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-[420px] border border-border bg-card p-4 shadow-xl"><p className="font-semibold">Still into {getTaste().topics.join(", ") || "the same things"}?</p><div className="mt-3 flex gap-4"><button className="underline" onClick={() => write("tasteCheck", Date.now())}>Yes</button><a className="underline" href="#/interests" onClick={() => write("tasteCheck", Date.now())}>Change</a></div></div>}{page}<Footer /></div>)
+ }
+diff --git a/src/components/AdminInsights.tsx b/src/components/AdminInsights.tsx
+index 7334cc0..e0100ac 100644
+--- a/src/components/AdminInsights.tsx
++++ b/src/components/AdminInsights.tsx
+@@ -1,11 +1,13 @@
+-import { useEffect, useState } from "react"
++import { useEffect, useMemo, useState } from "react"
+ import { live } from "../lib/supabase"
+-import { loadInsights, loadWall, type Count, type Insights, type WallRow } from "../lib/insights"
++import { loadInsights, loadTasteBoard, loadWall, type Count, type Insights, type Ranked, type TasteBoard, type WallRow } from "../lib/insights"
+ import { findSticker } from "../lib/catalog"
++import { cx } from "../lib/cx"
+ 
+-// Overview first, zoom later. Rankings and counts only: nothing here says who liked or added what.
++// Overview first, zoom later. Rankings and counts only: nothing here says who liked, ordered or picked what.
+ const Card = ({ label, top, unit }: { label: string; top?: Count; unit: string }) => (<div className="border border-border p-4"><p className="eyebrow">{label}</p>
+   {top ? <><p className="t-section mt-1">{top.name}</p><p className="text-muted-foreground">{top.n} {unit}</p></> : <p className="mt-1 text-muted-foreground">No data yet</p>}</div>)
++const Stat = ({ label, value, note }: { label: string; value: string | number; note?: string }) => (<div className="border border-border p-4"><p className="eyebrow">{label}</p><p className="t-section mt-1">{value}</p>{note && <p className="text-muted-foreground">{note}</p>}</div>)
+ function Ranking({ title, rows, unit, all }: { title: string; rows: Count[]; unit: string; all: boolean }) {
+   const list = rows.slice(0, all ? 10 : 5), max = Math.max(1, ...list.map((r) => r.n))
+   return (<section className="border border-border p-4"><h3 className="t-card">{title}</h3>
+@@ -13,31 +15,79 @@ function Ranking({ title, rows, unit, all }: { title: string; rows: Count[]; uni
+       <div className="flex justify-between gap-3"><span><b className="mono mr-2 text-muted-foreground">{k + 1}</b>{r.name}</span><span className="mono">{r.n}<span className="sr-only"> {unit}</span></span></div>
+       <div aria-hidden="true" className="mt-1 h-1.5 bg-muted"><div className="h-1.5 bg-accent" style={{ width: `${(r.n / max) * 100}%` }} /></div></li>)}</ol>}</section>)
+ }
++// A spreadsheet file of a list. A name that starts with = + - or @ is made safe so a spreadsheet never runs it as a formula.
++function download(file: string, head: string[], rows: (string | number)[][]) {
++  const cell = (v: string | number) => { const t = String(v); return `"${(/^[=+\-@]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"` }
++  const a = document.createElement("a")
++  a.href = URL.createObjectURL(new Blob([[head, ...rows].map((r) => r.map(cell).join(",")).join("\n")], { type: "text/csv" })); a.download = file; a.click()
++  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
++}
++const Bar = ({ v, max }: { v: number; max: number }) => <div aria-hidden="true" className="mt-1 h-1.5 bg-muted"><div className="h-1.5 bg-accent" style={{ width: `${(v / Math.max(1, max)) * 100}%` }} /></div>
+ 
+-// The picture ranking: stickers as pictures, most liked first. The number is how many people, never who.
++// ---- Stickers: pictures ranked. Pick what to rank by.
++type Sort = "likes" | "orders" | "adds"
++const SORTS: [Sort, string][] = [["likes", "Most liked"], ["orders", "Most ordered"], ["adds", "Most added to cart"]]
+ function Wall() {
+-  const [rows, setRows] = useState<WallRow[] | null>(null), [err, setErr] = useState(""), [all, setAll] = useState(false)
++  const [rows, setRows] = useState<WallRow[] | null>(null), [err, setErr] = useState(""), [all, setAll] = useState(false), [sort, setSort] = useState<Sort>("likes")
+   useEffect(() => { loadWall().then(setRows, (x) => setErr((x as Error).message)) }, [])
++  const sorted = useMemo(() => [...(rows ?? [])].sort((a, b) => b[sort] - a[sort] || b.likes - a.likes || b.orders - a.orders || b.adds - a.adds), [rows, sort])
+   if (err) return <p role="alert" className="text-destructive">{err}</p>
+   if (!rows) return <p role="status">Loading pictures...</p>
+-  const shown = (all ? rows : rows.slice(0, 12)).map((r) => ({ r, s: findSticker(r.id) })).filter((x) => x.s)
+-  return (<section aria-label="Stickers ranked by likes"><h3 className="t-card">Stickers ranked by likes</h3>
+-    <p className="text-muted-foreground">Most liked first. The number is how many people liked it. Order more of the first ones.</p>
++  const shown = (all ? sorted : sorted.slice(0, 12)).map((r) => ({ r, s: findSticker(r.id) })).filter((x) => x.s)
++  const stat = (k: Sort) => (k === sort ? "font-bold" : "text-muted-foreground")
++  return (<section aria-label="Stickers ranked"><h3 className="t-card">Stickers ranked</h3>
++    <p className="text-muted-foreground">The numbers are how many people, never who. Order more of the first ones.</p>
++    <div className="mt-3 flex flex-wrap gap-2">{SORTS.map(([k, l]) => <button key={k} aria-pressed={sort === k} onClick={() => setSort(k)} className={cx("h-11 border px-3 font-semibold", sort === k ? "border-transparent bg-primary text-primary-foreground" : "border-border bg-card")}>{l}</button>)}</div>
+     <ol className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">{shown.map(({ r, s }, k) => <li key={r.id} className="relative"><div className="scard !p-1"><span className="scard-img"><img src={s!.src} alt={s!.name} loading="lazy" /></span>
+       <b className="mono absolute left-1.5 top-1.5 bg-background px-1.5 text-[12px]">{k + 1}</b>
+-      <span className="mt-1 flex items-center justify-between gap-1 px-1 text-[13px] font-semibold"><span aria-label={`${r.likes} likes`}>♥ {r.likes}</span><span className="font-normal text-muted-foreground" aria-label={`${r.adds} added to cart`}>+{r.adds}</span></span></div></li>)}</ol>
++      <span className="mt-1 grid gap-0.5 px-1 text-[12px] leading-tight"><span className={stat("likes")}>♥ {r.likes} liked</span><span className={stat("orders")}>{r.orders} ordered</span><span className={stat("adds")}>{r.adds} added</span></span></div></li>)}</ol>
+     {rows.length > 12 && <button className="mt-3 inline-flex min-h-11 items-center font-semibold text-accent underline" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show top 12" : `Show all ${rows.length}`}</button>}</section>)
+ }
+-export function InsightsTab() {
++
++// ---- Onboarding: what people told us in Pick your style. Full lists, a search box, and a file you can open in a spreadsheet.
++const FEW = 15
++function Rows<T extends { name: string }>({ title, note, rows, head, cells, file, csv, bar }: { title: string; note: string; rows: T[]; head: string[]; cells: (r: T) => (string | number)[]; file: string; csv: (r: T) => (string | number)[]; bar: (r: T) => number }) {
++  const [q, setQ] = useState(""), [all, setAll] = useState(false), n = q.trim().toLowerCase()
++  const hits = rows.map((r, k) => ({ r, k })).filter((x) => !n || x.r.name.toLowerCase().includes(n)), shown = all || n ? hits : hits.slice(0, FEW), max = Math.max(1, ...rows.map(bar))
++  return (<section className="border border-border p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="t-card">{title} <span className="font-normal text-muted-foreground">· {rows.length}</span></h3><p className="text-muted-foreground">{note}</p></div>
++    <button className="inline-flex min-h-11 items-center font-semibold text-accent underline" onClick={() => download(file, ["Rank", ...head], rows.map((r, k) => [k + 1, r.name, ...csv(r)]))}>Download for a spreadsheet</button></div>
++    <input type="search" aria-label={`Search ${title}`} placeholder="Search a title" value={q} onChange={(e) => setQ(e.target.value)} className="mt-2 h-11 w-full border border-border bg-card px-3" />
++    {!rows.length ? <p className="mt-3 text-muted-foreground">Nothing counted yet.</p> : !shown.length ? <p className="mt-3 text-muted-foreground">No title matches that.</p> :
++      <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-[14px]"><thead><tr className="text-muted-foreground"><th className="w-10 py-1 pr-2 font-normal">#</th><th className="py-1 pr-2 font-normal">Anime</th>{head.map((h) => <th key={h} className="py-1 pl-2 text-right font-normal">{h}</th>)}</tr></thead>
++        <tbody>{shown.map(({ r, k }) => <tr key={r.name} className="border-t border-border align-top"><td className="mono py-2 pr-2 text-muted-foreground">{k + 1}</td><td className="py-2 pr-2 font-semibold">{r.name}<Bar v={bar(r)} max={max} /></td>{cells(r).map((c, j) => <td key={j} className="mono py-2 pl-2 text-right">{c}</td>)}</tr>)}</tbody></table></div>}
++    {!n && rows.length > FEW && <button className="mt-3 inline-flex min-h-11 items-center font-semibold text-accent underline" aria-expanded={all} onClick={() => setAll(!all)}>{all ? `Show top ${FEW}` : `Show the entire list (${rows.length})`}</button>}</section>)
++}
++function Onboarding() {
++  const [d, setD] = useState<TasteBoard | null>(null), [err, setErr] = useState("")
++  useEffect(() => { loadTasteBoard().then(setD, (x) => setErr((x as Error).message)) }, [])
++  if (err) return <p role="alert" className="text-destructive">{err}</p>
++  if (!d) return <p role="status">Loading...</p>
++  if (!d.people) return <p className="border border-dashed border-border p-4">Nobody has finished Pick your style since this was switched on. People appear here, without names, once they finish it or change their interests.</p>
++  const pct = (n: number) => `${Math.round((n / d.people) * 100)}%`
++  return (<div className="space-y-6"><p className="text-muted-foreground">What people chose in Pick your style, not what they bought. Counts only: nobody is named.</p>
++    <div className="grid gap-3 sm:grid-cols-4"><Stat label="Finished onboarding" value={d.people} note="people" /><Stat label="Picked anime" value={d.anime_people} note={`${pct(d.anime_people)} of them`} />
++      <Card label="Top favourite" top={d.ranked[0] && { name: d.ranked[0].name, n: d.ranked[0].points }} unit="points" /><Card label="Most watched" top={d.watched[0]} unit="people" /></div>
++    <section className="border border-border p-4"><h3 className="t-card">Topics picked</h3><ol className="mt-3 space-y-2">{d.topics.map((t) => <li key={t.name}><div className="flex justify-between gap-3"><span>{t.name}</span><span className="mono">{t.n} · {pct(t.n)}</span></div><Bar v={t.n} max={d.people} /></li>)}{!d.topics.length && <li className="text-muted-foreground">Nobody picked a topic yet.</li>}</ol></section>
++    <Rows<Ranked> title="Favourite anime, ranked" note="Points: 10 for a favourite in 1st place, 9 for 2nd, down to 1 for 10th or lower. Highest first." rows={d.ranked} head={["People", "#1 picks", "Top 3", "Points"]} cells={(r) => [r.n, r.first, r.top3, r.points]} csv={(r) => [r.n, r.first, r.top3, r.points]} file="favourite-anime.csv" bar={(r) => r.points} />
++    <Rows<Count> title="Anime watched" note="Everything people ticked as watched. Most watched first." rows={d.watched} head={["People", "Of all"]} cells={(r) => [r.n, pct(r.n)]} csv={(r) => [r.n, pct(r.n)]} file="watched-anime.csv" bar={(r) => r.n} /></div>)
++}
++
++// ---- Shop activity: the earlier rankings (likes by anime, adds, views).
++function Activity() {
+   const [d, setD] = useState<Insights | null>(null), [err, setErr] = useState(""), [all, setAll] = useState(false)
+-  useEffect(() => { if (live) loadInsights().then(setD, (x) => setErr((x as Error).message)) }, [])
+-  if (!live) return <p>Insights need the database. See SETUP.md.</p>
++  useEffect(() => { loadInsights().then(setD, (x) => setErr((x as Error).message)) }, [])
+   if (err) return <p role="alert" className="text-destructive">{err}</p>
+   if (!d) return <p role="status">Loading...</p>
+-  return (<div className="space-y-6"><p className="text-muted-foreground">Counts only. Nobody is named: you see what is popular, not who liked it.</p>
+-    <Wall />
+-    <div className="grid gap-3 sm:grid-cols-3"><Card label="Most liked anime" top={d.anime_liked[0]} unit="likes" /><Card label="Most added sticker" top={d.stickers_added[0]} unit="adds to cart" /><Card label="Most viewed collection" top={d.collections_viewed[0]} unit="opens" /></div>
++  return (<div className="space-y-6"><div className="grid gap-3 sm:grid-cols-3"><Card label="Most liked anime" top={d.anime_liked[0]} unit="likes" /><Card label="Most added sticker" top={d.stickers_added[0]} unit="adds to cart" /><Card label="Most viewed collection" top={d.collections_viewed[0]} unit="opens" /></div>
+     <button className="inline-flex min-h-11 items-center font-semibold text-accent underline" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show top 5" : "Show top 10 for each"}</button>
+     <div className="grid gap-4 md:grid-cols-2"><Ranking title="Anime by likes" rows={d.anime_liked} unit="likes" all={all} /><Ranking title="Stickers added to cart" rows={d.stickers_added} unit="adds" all={all} />
+       <Ranking title="Collections by views" rows={d.collections_viewed} unit="opens" all={all} /><Ranking title="Stickers by likes" rows={d.stickers_liked} unit="likes" all={all} /></div></div>)
+ }
++
++const VIEWS = [["stickers", "Stickers"], ["onboarding", "Onboarding"], ["activity", "Shop activity"]] as const
++export function InsightsTab() {
++  const [view, setView] = useState<(typeof VIEWS)[number][0]>("stickers")
++  if (!live) return <p>Insights need the database. See SETUP.md.</p>
++  return (<div className="space-y-6"><div className="flex flex-wrap gap-2">{VIEWS.map(([k, l]) => <button key={k} aria-pressed={view === k} onClick={() => setView(k)} className={cx("h-11 border px-4 font-semibold", view === k ? "border-transparent bg-accent text-accent-foreground" : "border-border bg-card")}>{l}</button>)}</div>
++    {view === "stickers" ? <Wall /> : view === "onboarding" ? <Onboarding /> : <Activity />}</div>)
++}
+diff --git a/src/components/PageTip.tsx b/src/components/PageTip.tsx
+new file mode 100644
+index 0000000..47f26df
+--- /dev/null
++++ b/src/components/PageTip.tsx
+@@ -0,0 +1,55 @@
++import { useEffect, useState } from "react"
++import { useRoute } from "../app/router"
++import { Btn } from "../app/ui"
++import { cx } from "../lib/cx"
++import { read, useTick, write } from "../lib/store"
++
++// Half a tour per page: the first time someone opens a page they get its main things in plain words, a few taps, then never again.
++// The short tour on Home covers the whole store. These cover each page, when it is actually useful.
++type Tip = [string, string]
++export const PAGE_TIPS: Record<string, { title: string; tips: Tip[] }> = {
++  shop: { title: "Finding your sticker", tips: [
++    ["Topic buttons", "The row at the top picks the kind of sticker: Anime, Memes, Coding and more. Pick Anime to choose one show."],
++    ["Search", "Type a name or an anime. Short names work too, like AoT."],
++    ["Filters", "Saved shows the stickers you hearted. On the shelf now shows only what we can hand over today."],
++    ["Sold out?", "Tap it, then press Tell me when it's back. We will message you on WhatsApp."],
++  ] },
++  packs: { title: "How packs work", tips: [
++    ["Surprise", "A pack is 5 or 10 stickers picked for you. It is worth at least what you pay."],
++    ["Spin", "Open the pack and the cards flip. You need to be logged in to spin."],
++    ["Keep it", "Like one? Add it to your cart. You pay after you order."],
++  ] },
++  cart: { title: "Sending your order", tips: [
++    ["Check", "These are the stickers you picked. Change a size or remove one here."],
++    ["Your details", "Add your name, your WhatsApp number and where we deliver."],
++    ["Pay later", "You pay after you order, not before. We confirm on WhatsApp."],
++  ] },
++  custom: { title: "Your own sticker", tips: [
++    ["Send an idea", "A picture, a few words or a voice note is enough."],
++    ["Preview first", "We show you a preview on your order page. Nothing is printed until you say yes."],
++  ] },
++  orders: { title: "Your orders", tips: [
++    ["Sent", "We got your order and are waiting for payment."],
++    ["Paid, then Delivered", "Paid means we have your money. Delivered means it reached you."],
++  ] },
++  winners: { title: "Monthly prize", tips: [
++    ["Top 2 win", "The two people who buy the most each month win a free prize."],
++  ] },
++}
++const touring = () => read("tourAt", 0) > 0 && !read("toured", false)
++export function PageTip() {
++  useTick()
++  const k = useRoute().segs[0] ?? "", tip = PAGE_TIPS[k], [i, setI] = useState(0), [gone, setGone] = useState(false)
++  const show = !!tip && !gone && !read("tip." + k, false) && !touring()
++  useEffect(() => { setI(0); setGone(false) }, [k])
++  // Leaving the page counts as seen, so a tip never nags.
++  useEffect(() => { if (show) return () => { write("tip." + k, true) } }, [show, k])
++  if (!show) return null
++  const n = tip.tips.length, [lead, text] = tip.tips[Math.min(i, n - 1)], last = i >= n - 1
++  return (<div role="dialog" aria-label={tip.title} className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[35] mx-auto max-w-[420px] border border-border bg-background p-4 shadow-xl lg:inset-x-auto lg:bottom-6 lg:right-6 lg:mx-0 lg:w-[380px]">
++    <div className="flex items-start justify-between gap-2"><p className="eyebrow">{tip.title}</p><button aria-label="Close tip" className="-m-2 grid size-11 shrink-0 place-items-center text-[18px]" onClick={() => setGone(true)}>×</button></div>
++    <p className="mt-1" aria-live="polite"><b>{lead}.</b> {text}</p>
++    <div className="mt-3 flex items-center justify-between gap-3">
++      <div aria-hidden="true" className="flex gap-1">{tip.tips.map((_, j) => <span key={j} className={cx("h-1.5 w-5", j === i ? "bg-accent" : "bg-muted")} />)}</div>
++      <Btn variant="flame" onClick={() => (last ? setGone(true) : setI(i + 1))}>{last ? "Got it" : "Next"}</Btn></div></div>)
++}
+diff --git a/src/components/StickerWall.tsx b/src/components/StickerWall.tsx
+index 53eb519..44d331a 100644
+--- a/src/components/StickerWall.tsx
++++ b/src/components/StickerWall.tsx
+@@ -1,12 +1,15 @@
+-import { useMemo, useState } from "react"
+-import { collectionOf, shopStickers } from "../lib/catalog"
++import { useMemo, useState, type CSSProperties } from "react"
++import { badgeOf, collectionOf, lovedIds, shopStickers } from "../lib/catalog"
+ import { norm } from "../data/anime"
++import { Tag } from "./Tag"
+ 
+-// For people who hate scrolling: every sticker on one wall, names under the pictures, one search box.
+-// Tap a picture to open it in the shop (price, sizes, add to cart). The first screen shows a dozen; the rest is one tap.
++// For people who hate scrolling: the stickers sit on one sheet, like a real sticker sheet. One search box, one row of collections.
++// Most liked first. Tap a sticker to open it in the shop (price, sizes, add to cart). The first screen shows a dozen; the rest is one tap.
+ const FIRST = 12
++// Each sticker is tilted a little, always the same amount, so the sheet looks laid by hand and never jumps around.
++const tilt = (id: string) => ((id.split("").reduce((a, c) => a + c.charCodeAt(0), 0) % 7) - 3) * 0.9
+ export function StickerWall() {
+-  const all = shopStickers(), [q, setQ] = useState(""), [col, setCol] = useState(""), [more, setMore] = useState(false)
++  const all = shopStickers(), [q, setQ] = useState(""), [col, setCol] = useState(""), [more, setMore] = useState(false), loved = lovedIds()
+   const cols = useMemo(() => { const m = new Map<string, number>(); for (const s of all) m.set(collectionOf(s), (m.get(collectionOf(s)) ?? 0) + 1); return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n) }, [all.length])
+   const n = norm(q), list = all.filter((s) => (!col || collectionOf(s) === col) && (!n || norm(s.name).includes(n) || norm(collectionOf(s)).includes(n) || norm(s.anime).includes(n)))
+     .sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0) || (b.hot ?? 0) - (a.hot ?? 0))
+@@ -15,9 +18,10 @@ export function StickerWall() {
+   return (<div>
+     <input aria-label="Search the sticker wall" placeholder="Search by anime or name" value={q} onChange={(e) => setQ(e.target.value)} className="h-11 w-full border border-border bg-card px-3" />
+     <div className="mt-2 flex gap-2 overflow-x-auto pb-1">{["", ...cols].map((c) => <button key={c} aria-pressed={col === c} onClick={() => setCol(c)} className={`h-11 shrink-0 border px-3 font-semibold ${col === c ? "border-transparent bg-primary text-primary-foreground" : "border-border bg-card"}`}>{c || "All"}</button>)}</div>
+-    {!list.length ? <p role="status" className="mt-3 border border-dashed border-border p-4 text-muted-foreground">No sticker matches that. Clear the search to see the whole wall.</p> :
+-      <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">{shown.map((s) => <li key={s.id}><a href={`#/shop?s=${s.id}`} className="scard !p-1"><span className="scard-img"><img src={s.src} alt={s.name} loading="lazy" /></span>
+-        <span className="mt-1 block truncate px-0.5 text-[12px] font-semibold">{s.name}</span></a></li>)}</ul>}
++    {!list.length ? <p role="status" className="mt-3 border border-dashed border-border p-4 text-muted-foreground">No sticker matches that. Clear the search to see the whole sheet.</p> :
++      <div className="sheet mt-3"><ul className="sheet-grid">{shown.map((s) => { const b = badgeOf(s, loved), likes = s.likes ?? 0
++        return (<li key={s.id} className="relative"><a href={`#/shop?s=${s.id}`} title={s.name} aria-label={`${s.name}. Open details`} className="sticker" style={{ "--tilt": tilt(s.id) + "deg" } as CSSProperties}>
++          <img src={s.src} alt="" loading="lazy" />{likes >= 3 && !b && <span className="sticker-likes" aria-hidden="true">♥ {likes}</span>}</a><Tag b={b} /></li>) })}</ul></div>}
+     {!q && !col && list.length > FIRST && <button className="mt-3 inline-flex min-h-11 items-center font-semibold text-accent underline" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Show fewer" : `Show all ${list.length} stickers`}</button>}
+   </div>)
+ }
+diff --git a/src/components/Tag.tsx b/src/components/Tag.tsx
+new file mode 100644
+index 0000000..633c0d8
+--- /dev/null
++++ b/src/components/Tag.tsx
+@@ -0,0 +1,5 @@
++import type { Badge } from "../lib/catalog"
++import { cx } from "../lib/cx"
++// A small label on a sticker. It only ever shows a real fact: stock left, most liked, or a match with your taste.
++export const Tag = ({ b }: { b: Badge | null }) => b && (<span className={cx("pointer-events-none absolute left-2 top-2 z-10 px-1.5 py-0.5 text-[11px] font-bold leading-tight shadow-sm",
++  b.tone === "warn" ? "bg-[var(--truffle)] text-[var(--palladian)]" : b.tone === "hot" ? "bg-[var(--flame)] text-[var(--deep)]" : "bg-primary text-primary-foreground")}>{b.text}</span>)
+diff --git a/src/components/Tour.tsx b/src/components/Tour.tsx
+index 6027ac6..f00ce09 100644
+--- a/src/components/Tour.tsx
++++ b/src/components/Tour.tsx
+@@ -2,27 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
+ import { useRoute } from "../app/router"
+ import { Btn } from "../app/ui"
+ import { read, write } from "../lib/store"
++import { PAGE_TIPS } from "./PageTip"
+ 
+-// Page by page, easiest first. A "press" step waits until the person presses the thing;
+-// the step after it explains what that did. Short text first, the detail sits behind "Why this matters".
++// A short look around Home, then the guide steps aside. Each page explains itself the first time it is opened (PageTip),
++// so nobody has to remember a long tour and nobody can fall off it. The detail sits behind "Why this matters".
+ type Step = { on: string; at?: string; press?: boolean; optional?: boolean; title: string; text: string; why?: string }
+ const nav = (p: string) => `header a[href="#${p}"], nav a[href="#${p}"]`
+ const STEPS: Step[] = [
+-  { on: "/", title: "Welcome to Prince's", text: "A short tour. Press what I point at." },
+-  { on: "/", at: nav("/shop"), press: true, title: "Press Shop", text: "That's where the stickers are.", why: "Every sticker we sell is on that page." },
+-  { on: "/shop", at: 'input[aria-label="Search"]', title: "Find a sticker", text: "Type a name, or just scroll." },
+-  { on: "/shop", at: '[data-tour="choose"]', press: true, optional: true, title: "Tap a sticker", text: "Tap a picture to open it." },
+-  { on: "/shop", at: '[data-tour="sizes"]', optional: true, title: "Pick a size", text: "The price changes with the size.", why: "\"Add to cart\" saves the sticker until you order. You pay after you order." },
+-  { on: "/shop", at: '[data-tour="close"]', press: true, optional: true, title: "Close it", text: "Press the X." },
+-  { on: "/shop", at: nav("/cart"), press: true, title: "Press Cart", text: "See where stickers wait." },
+-  { on: "/cart", at: "main h1", title: "Your cart", text: "Send your order here. You pay after.", why: "You fill in your name, WhatsApp number and where to deliver. Then the order goes to us on WhatsApp." },
+-  { on: "/cart", at: nav("/packs"), press: true, title: "Press Packs", text: "Now the surprise way." },
+-  { on: "/packs", at: "main fieldset", title: "Packs are a surprise", text: "5 or 10 stickers, worth at least what you pay." },
+-  { on: "/packs", at: '[data-tour="spin"]', title: "Then spin", text: "Open the pack. Cards flip. Like it? Add to cart.", why: "You need to be logged in to spin." },
+-  { on: "/packs", at: '[data-tour="more"]', press: true, title: "Press More", text: "The rest of the store is in here." },
+-  { on: "/packs", at: '[data-tour="menu"] a[href="#/winners"]', press: true, title: "Press Winners", text: "A monthly prize." },
+-  { on: "/winners", at: "main h1", title: "You can win", text: "The top 2 buyers each month win a free prize.", why: "Only the top two each month. Not every purchase." },
+-  { on: "/winners", title: "That's it", text: "Shop, pick a size, add to cart, order.", why: "Lost? Press More, then Resume guide or Take the tour." },
++  { on: "/", title: "Welcome to Prince's", text: "Stickers for whatever you are into. A 20 second look around." },
++  { on: "/", at: nav("/shop"), title: "Shop", text: "Every sticker we sell. Tap one, pick a size, add it to your cart." },
++  { on: "/", at: nav("/packs"), title: "Packs", text: "Not sure what to get? Open a surprise pack of 5 or 10 stickers." },
++  { on: "/", at: nav("/cart"), title: "Cart", text: "Your stickers wait here. You pay after you order, not before." },
++  { on: "/", at: '[data-tour="more"]', title: "More", text: "Winners, sizes, the FAQ and this tour live in here." },
++  { on: "/", title: "You're set", text: "Each page gives you a quick tip the first time you open it.", why: "Want the tips again? Press More, then Take the tour." },
+ ]
+ export const guideLabel = () => (read("tourAt", 0) > 0 && !read("toured", false) ? "Resume guide" : "Take the tour")
+ const find = (q?: string) => (q ? [...document.querySelectorAll<HTMLElement>(q)].find((e) => e.getBoundingClientRect().width > 0) ?? null : null)
+@@ -44,13 +36,15 @@ export function Tour({ ready }: { ready: boolean }) {
+     const at = read("tourAt", 0)
+     // Came back mid-guide: offer to resume, do not take the screen over.
+     if (i >= 0) return
++    // The guide used to be longer. Someone who got past the new end has seen enough.
++    if (at >= STEPS.length) { write("toured", true); write("tourAt", 0); return }
+     if (at > 0 && at < STEPS.length) { setPaused(true); setI(at) } else setI(0)
+   }, [ready])
+   useEffect(() => {
+     const again = () => {
+       const at = read("tourAt", 0)
+       if (at > 0 && !read("toured", false)) { setI(at); setPaused(false); location.hash = STEPS[at].on }
+-      else { write("toured", false); write("tourAt", 0); location.hash = "/"; setPaused(false); setI(0) }
++      else { write("toured", false); write("tourAt", 0); Object.keys(PAGE_TIPS).forEach((k) => write("tip." + k, false)); location.hash = "/"; setPaused(false); setI(0) }
+     }
+     addEventListener("ps-tour", again); return () => removeEventListener("ps-tour", again)
+   }, [])
+diff --git a/src/lib/catalog.ts b/src/lib/catalog.ts
+index 422e5e3..92be718 100644
+--- a/src/lib/catalog.ts
++++ b/src/lib/catalog.ts
+@@ -46,6 +46,11 @@ export async function react(id: string, kind: "like" | "notify", on: boolean, nu
+ export const allStickers = (): Sticker[] => { const live = read<Sticker[]>("stickers", []); if (live.length) return live; const tags = getTags(); return [...STICKERS, ...getExtra()].map((s) => ({ ...s, topic: tags[s.id]?.topic ?? s.topic ?? "Anime", ...(tags[s.id]?.tier ? { tier: tags[s.id].tier! } : {}), ...(tags[s.id]?.anime ? { anime: tags[s.id].anime! } : {}), off: !!tags[s.id]?.off })) }
+ export const liveStickers = () => allStickers().filter((s) => !s.off && !soldOut(s))
+ export const shopStickers = () => allStickers().filter((s) => !s.off)
++// Honest badges: each one comes from a real number, never invented. One per sticker, most useful first.
++export type Badge = { text: string; tone: "warn" | "hot" | "you" }
++export const lovedIds = () => new Set(shopStickers().filter((s) => (s.likes ?? 0) >= 3).sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0)).slice(0, 3).map((s) => s.id))
++export const badgeOf = (s: Sticker, loved: Set<string>): Badge | null =>
++  soldOut(s) ? null : s.stock && s.stock <= 3 ? { text: `Only ${s.stock} left`, tone: "warn" } : loved.has(s.id) ? { text: "Most loved", tone: "hot" } : null
+ export const findSticker = (id: string) => allStickers().find((s) => s.id === id)
+ export const getAnimeExtra = () => read<string[]>("animeExtra", [])
+ export const addAnimeExtra = (name: string) => write("animeExtra", [...new Set([...getAnimeExtra(), name])])
+diff --git a/src/lib/insights.ts b/src/lib/insights.ts
+index df77d03..14a9e64 100644
+--- a/src/lib/insights.ts
++++ b/src/lib/insights.ts
+@@ -14,9 +14,18 @@ export async function loadInsights(): Promise<Insights> {
+ }
+ 
+ // One row per sticker, most liked first. Counts only.
+-export type WallRow = { id: string; likes: number; views: number; adds: number }
++export type WallRow = { id: string; likes: number; views: number; adds: number; orders: number }
+ export async function loadWall(): Promise<WallRow[]> {
+   const { data, error } = await adminDb!.rpc("sticker_wall")
+-  if (error) throw new Error("Could not load the picture ranking. Run migration 0011 in Supabase, or log in to admin again.")
++  if (error) throw new Error("Could not load the picture ranking. Run migrations 0011 and 0012 in Supabase, or log in to admin again.")
+   return (data as WallRow[]) ?? []
+ }
++
++// What people chose in Pick your style. Counts only, never who.
++export type Ranked = { name: string; n: number; first: number; top3: number; points: number }
++export type TasteBoard = { people: number; anime_people: number; topics: Count[]; ranked: Ranked[]; watched: Count[] }
++export async function loadTasteBoard(): Promise<TasteBoard> {
++  const { data, error } = await adminDb!.rpc("taste_board")
++  if (error) throw new Error("Could not load. Run migration 0012 in Supabase, or log in to admin again.")
++  return data as TasteBoard
++}
+diff --git a/src/lib/taste.ts b/src/lib/taste.ts
+index c96b720..decf4ff 100644
+--- a/src/lib/taste.ts
++++ b/src/lib/taste.ts
+@@ -1,12 +1,23 @@
+ import { read, write } from "./store"
+-import { liveStickers } from "./catalog"
++import { liveStickers, visitor } from "./catalog"
++import { db } from "./supabase"
+ import type { Sticker } from "../data/stickers"
+ // Taste: what the buyer told us (ranking, watched) and what they reacted to (like, see less, wishlist, not sure).
+ // Every reaction changes the weights, and the weights choose the next sticker shown, so the feed adapts while you feed it.
+ export type Taste = { rank: string[]; watched: string[]; likes: string[]; less: string[]; wish: string[]; neutral: string[]; topics: string[]; done: boolean }
+ const EMPTY: Taste = { rank: [], watched: [], likes: [], less: [], wish: [], neutral: [], topics: [], done: false }
+ export const getTaste = (): Taste => ({ ...EMPTY, ...read<Partial<Taste>>("taste", {}) })
+-export const saveTaste = (t: Taste) => write("taste", t)
++// The admin sees what people chose (counts only). Topics, ranked anime and watched anime go up under the random visitor number, never a name.
++// Only after onboarding is finished, only when they changed, and one second after the last tap so a burst of taps is one save.
++let timer = 0
++export function syncTaste(t: Taste) {
++  if (!db || !t.done) return
++  const body = { topic_list: t.topics, rank_list: t.rank, watched_list: t.watched }, sig = JSON.stringify(body)
++  if (read("tasteSig", "") === sig) return
++  clearTimeout(timer)
++  timer = window.setTimeout(() => { db!.rpc("save_taste", { who: visitor(), ...body }).then(({ error }) => { if (!error) write("tasteSig", sig) }, () => {}) }, 1000)
++}
++export const saveTaste = (t: Taste) => { write("taste", t); syncTaste(t) }
+ // Anime stickers are learned by title, everything else by topic.
+ export const keyOf = (s: Sticker) => (s.topic === "Anime" ? s.anime : s.topic)
+ export const weights = (t: Taste): Record<string, number> => {
+diff --git a/src/pages/Privacy.tsx b/src/pages/Privacy.tsx
+index 809bf5e..114dafc 100644
+--- a/src/pages/Privacy.tsx
++++ b/src/pages/Privacy.tsx
+@@ -1,7 +1,7 @@
+ import { Page } from "../app/ui"
+ 
+ const PARTS: [string, string][] = [
+-  ["What we collect", "Your name, email and WhatsApp number, your orders and delivery place, and any pictures, text or voice notes you send for a custom sticker. We also count visits with a random number saved on your device."],
++  ["What we collect", "Your name, email and WhatsApp number, your orders and delivery place, and any pictures, text or voice notes you send for a custom sticker. We also count visits with a random number saved on your device. When you pick topics and anime in Pick your style, we save those picks under that same random number, never your name, so we know what to stock."],
+   ["Why", "To make and deliver your stickers, run rewards, and see what people like."],
+   ["Who sees it", "The people running the store. Our database is hosted by Supabase, and orders are confirmed on WhatsApp. We do not sell your details."],
+   ["Your choices", "You can ask to see, correct or delete your details. To delete your account, open Account, then Settings."],
+diff --git a/src/pages/Shop.tsx b/src/pages/Shop.tsx
+index 5e86a86..f38350e 100644
+--- a/src/pages/Shop.tsx
++++ b/src/pages/Shop.tsx
+@@ -5,7 +5,8 @@ import { Heart } from "../components/Heart"
+ import { learn } from "../lib/feed"
+ import { SizeRef } from "../components/SizeRef"
+ import { TOPICS, type Sticker } from "../data/stickers"
+-import { collectionOf, react, reacted, restockShort, restockText, shopStickers, soldOut, stockLabel } from "../lib/catalog"
++import { Tag } from "../components/Tag"
++import { badgeOf, collectionOf, lovedIds, react, reacted, restockShort, restockText, shopStickers, soldOut, stockLabel } from "../lib/catalog"
+ import { useScrollLock } from "../lib/lock"
+ import { toast } from "../components/Toast"
+ import { Hint } from "../components/Hint"
+@@ -41,6 +42,7 @@ export default function Shop() {
+   useEffect(() => { const s = all.find((x) => x.id === shared); if (s) open(s) }, [shared, all.length])
+   const open = (s: Sticker) => { setMsg(""); setPick(s); setZ(SIZES.find((x) => x.label === IN_HAND[s.id]) ?? SIZES[0]); logSticker(s.id, "view") }
+   const active = (wish ? 1 : 0) + (hand ? 1 : 0), clear = () => { setQ(""); setAnime(""); setTopic(""); setWish(false); setHand(false) }
++  const loved = lovedIds()
+   // Every empty state says why it is empty and what to do next. No invented urgency, no fake stock.
+   const empty = !list.length && (hand ? { t: "Currently sold out", d: "Nothing is on the shelf right now. Open a sold-out sticker and join its restock list to hear first.", a: "Show sold-out stickers too", f: () => setHand(false) }
+     : wish ? { t: "Nothing saved yet", d: "Tap the heart on a sticker to keep it here.", a: "Show all stickers", f: () => setWish(false) }
+@@ -59,11 +61,11 @@ export default function Shop() {
+     <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{list.map((s) => <li key={s.id} className="relative"><button data-tour="choose" className="scard w-full text-left" data-selected={pick?.id === s.id} onClick={() => open(s)}>
+       <span className="scard-img"><img src={s.src} alt="" loading="lazy" /></span>
+       <span className="mt-2 block font-semibold leading-tight">{s.name}</span><span className="block text-[13px] text-muted-foreground">{soldOut(s) ? restockShort(s) : `From ${mk(SIZES[0].price)}`}</span></button>
+-      <Heart s={s} className="absolute right-2 top-2" /></li>)}</ul>
++      <Tag b={badgeOf(s, loved) ?? (taste.done && score(w, s) >= 3 ? { text: "For you", tone: "you" } : null)} /><Heart s={s} className="absolute right-2 top-2" /></li>)}</ul>
+     {pick && <div className="modal fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={() => setPick(null)}>
+       <div ref={dlg} role="dialog" aria-modal="true" aria-label={pick.name} className="max-h-[90dvh] w-full max-w-[460px] overflow-y-auto overscroll-contain bg-background p-5 pb-[calc(2rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
+         <div className="flex justify-between"><div><b className="t-section">{pick.name}</b><p className="text-[13px] text-muted-foreground">{collectionOf(pick)} · {soldOut(pick) ? "Sold out" : stockLabel(pick)}</p></div><button data-tour="close" aria-label="Close" className="size-11 text-[24px]" onClick={() => setPick(null)}>×</button></div>
+-        <div className="my-2 flex items-center gap-4"><Heart key={pick.id} s={pick} /><button className="h-11 underline" onClick={() => share(pick)}>Share</button><button className="h-11 underline text-muted-foreground" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); learn(pick, "less"); toast("We'll show fewer like this", "info"); setPick(null) }}>See less</button></div>
++        {(pick.likes ?? 0) >= 3 && <p className="text-[13px] font-semibold">♥ {pick.likes} people like this</p>}<div className="my-2 flex items-center gap-4"><Heart key={pick.id} s={pick} /><button className="h-11 underline" onClick={() => share(pick)}>Share</button><button className="h-11 underline text-muted-foreground" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); learn(pick, "less"); toast("We'll show fewer like this", "info"); setPick(null) }}>See less</button></div>
+         {soldOut(pick) ? (reacted(pick.id, "notify") ? <p className="font-semibold">{restockText(pick)} We will message you when it is back.</p> : <div className="space-y-2"><p>{restockText(pick)}</p><label className="block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value.replace(/[^\d+]/g, ""))} className={`${sel} mt-1 block w-full`} /></label><Btn className="w-full" onClick={() => act(react(pick.id, "notify", true, num), "You're on the restock list")}>Tell me when it's back</Btn></div>) : <>
+         <Hint id="size">Pick a size. The picture shows it next to a bank card.</Hint>
+         <SizeRef z={z} />
+diff --git a/src/styles/index.css b/src/styles/index.css
+index 430a839..ab3404b 100644
+--- a/src/styles/index.css
++++ b/src/styles/index.css
+@@ -288,3 +288,17 @@ a.scard:active, button.scard:not(:disabled):active { scale: .97; translate: 0 0;
+ @keyframes shake { 20%, 60% { translate: -5px 0; } 40%, 80% { translate: 5px 0; } }
+ .shake { animation: shake 360ms var(--ease); }
+ @media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
++
++/* ---------- Sticker sheet: the wall looks like a real sticker sheet (stickers with a white edge, laid on paper) ---------- */
++:root { --sheet: #F1EADB; }
++.sheet { isolation: isolate; background-color: var(--sheet); background-image: radial-gradient(rgba(0,0,0,.07) 1px, transparent 1.2px); background-size: 14px 14px; border: 1px solid var(--border); border-radius: var(--card-radius); padding: 8px; }
++.sheet-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
++@media (min-width: 640px) { .sheet-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
++@media (min-width: 1024px) { .sheet-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
++.sticker { position: relative; display: block; aspect-ratio: 3 / 4; rotate: var(--tilt, 0deg); transition: scale 200ms var(--spring), rotate 200ms var(--ease); -webkit-tap-highlight-color: transparent; }
++.sticker img { position: absolute; inset: 0; margin: auto; width: auto; height: auto; max-width: calc(100% - 12px); max-height: calc(100% - 12px); border: 3px solid #fff; border-radius: 9px; box-shadow: 0 2px 6px rgba(0,0,0,.32); background: #fff; }
++.sticker-likes { position: absolute; left: 10px; bottom: 10px; background: #fff; color: #B3261E; font: 700 11px var(--font-mono); padding: 1px 5px; border-radius: 999px; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
++@media (hover: hover) and (pointer: fine) { .sticker:hover { scale: 1.07; rotate: 0deg; z-index: 2; } }
++.sticker:active { scale: .95; transition-duration: 60ms; }
++.sticker:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
++@media (prefers-reduced-motion: reduce) { .sticker { rotate: 0deg; } }
+diff --git a/supabase/migrations/0012_onboarding_and_orders.sql b/supabase/migrations/0012_onboarding_and_orders.sql
+new file mode 100644
+index 0000000..de6b0c3
+--- /dev/null
++++ b/supabase/migrations/0012_onboarding_and_orders.sql
+@@ -0,0 +1,88 @@
++-- Onboarding answers (anonymous) for the admin, and "how many times ordered" for the sticker picture ranking.
++-- Run once, after 0011.
++
++-- 1. What people told us in Pick your style: topics, favourite anime in order, anime watched.
++--    Saved under the random visitor number already kept on the phone. Never a name, email or phone number.
++create table public.taste_profiles (visitor uuid primary key, updated_at timestamptz not null default now());
++create table public.taste_picks (
++  visitor uuid not null references public.taste_profiles on delete cascade,
++  kind text not null check (kind in ('topic','rank','watched')),
++  name text not null check (char_length(name) between 1 and 80),
++  pos int not null default 0,                      -- 1 = favourite for kind 'rank', 0 otherwise
++  primary key (visitor, kind, name)
++);
++create index taste_picks_by_kind on public.taste_picks (kind, name);
++alter table public.taste_profiles enable row level security;
++alter table public.taste_picks enable row level security;
++create policy "admin reads taste profiles" on public.taste_profiles for select using (public.is_admin());
++create policy "admin reads taste picks" on public.taste_picks for select using (public.is_admin());
++grant select on public.taste_profiles, public.taste_picks to authenticated;
++
++-- The phone sends its whole answer; the old one for that visitor is replaced. Lists are capped so nobody can flood it.
++create function public.save_taste(who uuid, topic_list text[], rank_list text[], watched_list text[]) returns void
++language plpgsql security definer set search_path = '' as
++$$
++begin
++  if who is null then return; end if;
++  insert into public.taste_profiles (visitor) values (who) on conflict (visitor) do update set updated_at = now();
++  delete from public.taste_picks where visitor = who;
++  insert into public.taste_picks (visitor, kind, name, pos)
++    select who, 'topic', t, 0 from (select distinct trim(x) as t from unnest(coalesce(topic_list[1:10], '{}')) x) q
++    where t in ('Anime','Memes','Coding','Engineering','Finance','Accounting','Business','Health');
++  insert into public.taste_picks (visitor, kind, name, pos)
++    select who, 'rank', left(trim(x), 80), o from unnest(coalesce(rank_list[1:50], '{}')) with ordinality as u(x, o)
++    where trim(x) <> '' on conflict do nothing;
++  insert into public.taste_picks (visitor, kind, name, pos)
++    select who, 'watched', left(trim(x), 80), 0 from unnest(coalesce(watched_list[1:400], '{}')) as u(x)
++    where trim(x) <> '' on conflict do nothing;
++end $$;
++grant execute on function public.save_taste(uuid, text[], text[], text[]) to anon, authenticated;
++
++-- The admin boards. Counts only: no visitor number leaves this function.
++-- points: 10 for a favourite in 1st place, 9 for 2nd ... 1 for 10th or lower (the same top-10 the shop uses).
++create function public.taste_board() returns jsonb language plpgsql stable security definer set search_path = '' as
++$$
++begin
++  if not public.is_admin() then raise exception 'not allowed' using errcode = '42501'; end if;
++  return jsonb_build_object(
++    'people', (select count(*) from public.taste_profiles),
++    'anime_people', (select count(distinct visitor) from public.taste_picks where kind in ('rank','watched')),
++    'topics', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'n', n) order by n desc, name), '[]') from (
++      select name, count(*) as n from public.taste_picks where kind = 'topic' group by name) t),
++    'ranked', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'n', n, 'first', first, 'top3', top3, 'points', points)
++      order by points desc, n desc, name), '[]') from (
++      select name, count(*) as n, count(*) filter (where pos = 1) as first, count(*) filter (where pos <= 3) as top3,
++             sum(greatest(11 - pos, 1)) as points
++      from public.taste_picks where kind = 'rank' group by name) t),
++    'watched', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'n', n) order by n desc, name), '[]') from (
++      select name, count(*) as n from public.taste_picks where kind = 'watched' group by name) t)
++  );
++end $$;
++grant execute on function public.taste_board() to authenticated;
++
++-- 2. The sticker picture ranking now also counts how many times each sticker was ordered.
++--    Orders keep their lines as text ("2 x Naruto 22, A6" and "Pack of 5: a, b, c"), so they are read the same way the money report does.
++--    Cancelled orders do not count. A sticker inside a pack counts once.
++create or replace function public.sticker_wall() returns jsonb language plpgsql stable security definer set search_path = '' as
++$$
++begin
++  if not public.is_admin() then raise exception 'not allowed' using errcode = '42501'; end if;
++  return coalesce((
++    with bought as (
++      select m[2] as name, m[1]::int as qty
++        from public.orders o, jsonb_array_elements_text(o.lines) l, regexp_match(l, '^(\d+) x (.*), ([^,]+)$') m
++       where o.status <> 'Cancelled' and m is not null
++      union all
++      select n, 1
++        from public.orders o, jsonb_array_elements_text(o.lines) l, regexp_match(l, '^Pack of \d+: (.*)$') m, unnest(string_to_array(m[1], ', ')) n
++       where o.status <> 'Cancelled' and m is not null),
++    counted as (select b.name, sum(b.qty) as qty from bought b group by b.name)
++    select jsonb_agg(jsonb_build_object('id', t.id, 'likes', t.likes, 'views', t.views, 'adds', t.adds, 'orders', t.orders)
++                     order by t.likes desc, t.orders desc, t.adds desc, t.views desc, t.name)
++    from (select s.id, s.name,
++      (select count(*) from public.reactions r where r.sticker_id = s.id and r.kind = 'like') as likes,
++      (select count(*) from public.sticker_events e where e.sticker_id = s.id and e.kind = 'view') as views,
++      (select count(*) from public.sticker_events e where e.sticker_id = s.id and e.kind = 'add') as adds,
++      coalesce((select c.qty from counted c where c.name = s.name), 0) as orders
++      from public.stickers s) t), '[]'::jsonb);
++end $$;

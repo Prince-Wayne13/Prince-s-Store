@@ -14,9 +14,18 @@ export async function loadInsights(): Promise<Insights> {
 }
 
 // One row per sticker, most liked first. Counts only.
-export type WallRow = { id: string; likes: number; views: number; adds: number }
+export type WallRow = { id: string; likes: number; views: number; adds: number; orders: number }
 export async function loadWall(): Promise<WallRow[]> {
   const { data, error } = await adminDb!.rpc("sticker_wall")
-  if (error) throw new Error("Could not load the picture ranking. Run migration 0011 in Supabase, or log in to admin again.")
+  if (error) throw new Error("Could not load the picture ranking. Run migrations 0011 and 0012 in Supabase, or log in to admin again.")
   return (data as WallRow[]) ?? []
+}
+
+// What people chose in Pick your style. Counts only, never who.
+export type Ranked = { name: string; n: number; first: number; top3: number; points: number }
+export type TasteBoard = { people: number; anime_people: number; topics: Count[]; ranked: Ranked[]; watched: Count[] }
+export async function loadTasteBoard(): Promise<TasteBoard> {
+  const { data, error } = await adminDb!.rpc("taste_board")
+  if (error) throw new Error("Could not load. Run migration 0012 in Supabase, or log in to admin again.")
+  return data as TasteBoard
 }
