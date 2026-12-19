@@ -32,7 +32,7 @@ export default function Welcome() {
   }
   const picked = step === "topics" ? t.topics : step === "rank" ? t.rank : t.watched
   const w = weights(t), top = topAnime(t, 3), max = Math.max(1, ...top.map(([, v]) => v))
-  return (<Page title={COPY[step][0]} lead={COPY[step][1]}><div className="max-w-[640px]">
+  return (<Page title={COPY[step][0]} lead={COPY[step][1]}><div className="soft soft-card max-w-[640px] p-5 sm:p-6">
     <p className="mb-4 text-[12px] text-muted-foreground" aria-live="polite">Step {at + 1} of {steps.length}.</p>
     {step === "topics" && <TopicPicker selected={t.topics} onToggle={(n) => setT({ ...t, topics: flip(t.topics, n) })} />}
     {step === "rank" && <><AnimeSearch ordered selected={t.rank} onToggle={(n) => setT({ ...t, rank: flip(t.rank, n) })} />

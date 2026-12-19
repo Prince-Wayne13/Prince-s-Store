@@ -19,7 +19,7 @@ export default function Login({ mode }: { mode: Mode }) {
   const bad = !!msg && !/^(Check your email|If that email)/.test(msg)
   return (<main id="main" className="fixed inset-0 z-50 overflow-y-auto bg-neutral-200">
     <div aria-hidden="true" className="fixed inset-0 grid scale-110 grid-cols-4 opacity-60 blur-xl">{["03", "11", "22", "39", "18", "15", "28", "44"].map((n) => <img key={n} src={`/stickers/s${n}.jpg`} alt="" className="h-full w-full object-cover" />)}</div>
-    <div className="relative grid min-h-full place-items-center p-4"><div className="w-full max-w-[400px] space-y-4 rounded-2xl bg-white p-7 text-neutral-900 shadow-2xl">
+    <div className="relative grid min-h-full place-items-center p-4"><div className="soft soft-card w-full max-w-[400px] space-y-4 p-7">
       {/* logo goes here */}
       <h1 className="text-[24px] font-semibold">{TITLE[mode]}</h1>
       {mode === "start" ? <>

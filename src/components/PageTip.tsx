@@ -12,6 +12,7 @@ export const PAGE_TIPS: Record<string, { title: string; tips: Tip[] }> = {
   shop: { title: "Finding your sticker", tips: [
     ["Topic buttons", "The row at the top picks the kind of sticker: Anime, Memes, Coding and more. Pick Anime to choose one show."],
     ["Filters", "Saved shows the stickers you hearted. On the shelf now shows only what we can hand over today."],
+    ["Grid or Scroll", "Grid shows many stickers at once. Scroll shows one big sticker at a time, like a feed."],
     ["Sold out?", "Tap it, then press Tell me when it's back. We will message you on WhatsApp."],
   ] },
   custom: { title: "Your own sticker", tips: [
@@ -33,7 +34,7 @@ export function PageTip() {
   useEffect(() => { if (show) return () => { write("tip." + k, true) } }, [show, k])
   if (!show) return null
   const n = tip.tips.length, [lead, text] = tip.tips[Math.min(i, n - 1)], last = i >= n - 1
-  return (<div role="dialog" aria-label={tip.title} className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[35] mx-auto max-w-[420px] border border-border bg-background p-4 shadow-xl lg:inset-x-auto lg:bottom-6 lg:right-6 lg:mx-0 lg:w-[380px]">
+  return (<div role="dialog" aria-label={tip.title} className="page-tip soft soft-card fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[35] mx-auto max-w-[420px] p-4 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:mx-0 lg:w-[380px]">
     <div className="flex items-start justify-between gap-2"><p className="eyebrow">{tip.title}</p><button aria-label="Close tip" className="-m-2 grid size-11 shrink-0 place-items-center text-[18px]" onClick={() => setGone(true)}>×</button></div>
     <p className="mt-1" aria-live="polite"><b>{lead}.</b> {text}</p>
     <div className="mt-3 flex items-center justify-between gap-3">

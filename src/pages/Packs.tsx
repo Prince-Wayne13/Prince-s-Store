@@ -10,6 +10,7 @@ import { live } from "../lib/supabase"
 import { dateOf } from "../lib/store"
 import { favTop3, getTaste } from "../lib/taste"
 import { mk } from "../data/sizes"
+import { PackReceipt } from "../components/PackReceipt"
 const FlipCard: any = FlipCardJs
 export default function Packs() {
   useTick()
@@ -42,7 +43,7 @@ export default function Packs() {
     {flash && <div className="legend-flash" aria-hidden="true" />}
     <div className="grid gap-6 md:grid-cols-[320px_1fr]">
       <div className="space-y-4">
-        <fieldset><legend className="eyebrow">Pack size</legend><div className="mt-2 flex gap-2">{([5, 10] as const).map((n) => <Btn key={n} variant={size === n ? "primary" : "secondary"} onClick={() => { if (!busy) { setSize(n); setCards(null); setDone(false) } }} aria-pressed={size === n}>{n} for {mk(PACK_PRICE[n])}</Btn>)}</div></fieldset>
+        <fieldset><legend className="eyebrow">Pack size</legend><div className="mt-2 flex gap-2">{([5, 10] as const).map((n) => <Btn key={n} variant={size === n ? "primary" : "secondary"} onClick={() => { if (!busy) { setSize(n); setCards(null); setDone(false) } }} aria-pressed={size === n}>{n} for {mk(PACK_PRICE[n])}</Btn>)}</div><p className="mt-2 text-[13px] text-muted-foreground">That is {mk(PACK_PRICE[size] / size)} for each sticker, and every pack is worth at least {mk(PACK_PRICE[size])}.</p></fieldset>
         <fieldset><legend className="eyebrow">Pack type</legend><div className="mt-2 flex flex-wrap gap-2">
           <Btn variant={mode === "random" || !fav ? "primary" : "secondary"} aria-pressed={mode === "random" || !fav} onClick={() => !busy && setMode("random")}>Pure random</Btn>
           <Btn variant={mode === "favourites" && fav ? "primary" : "secondary"} aria-pressed={mode === "favourites" && fav} disabled={!fav} onClick={() => !busy && setMode("favourites")}>My favourites</Btn></div>
@@ -59,7 +60,7 @@ export default function Packs() {
         <ul className="flex flex-wrap justify-center gap-3 md:justify-start">{cards.map((c, i) => (<li key={c.id} className={`r-${c.tier}`}><FlipCard width={size === 10 ? 104 : 148} height={size === 10 ? 144 : 206} radius={4} background="transparent" flipped={flip[i]} onFlipChange={(v: boolean) => setFlip((f) => f.map((x, j) => (j === i ? v : x)))}
           front={<div className="cover" data-hint={c.tier === "common" ? "" : c.tier}>P</div>} back={<div className="pcard">{c.src ? <img src={c.src} alt={c.name} /> : <b className="p-2 text-center">Custom sticker</b>}<span className="badge">{c.tier}<br />{PACK_SIZE[c.tier]} cm</span></div>} /></li>))}</ul>
         {done && <div className="mt-6 border border-border bg-muted p-4"><p className="t-card">{legend ? "Legendary! That is a rare find." : "Pack opened."}{pityHit ? " This pack had your guaranteed Legendary." : ""}</p>
-          <p className="mt-1">Worth {mk(worth)} at list price. You pay {mk(PACK_PRICE[size])}.</p>
+          <PackReceipt cards={cards} price={PACK_PRICE[size]} />
           <div className="mt-3 flex flex-wrap gap-2"><Btn disabled={added || !draw} onClick={async () => { try { await keepPack(draw!); setAdded(true) } catch (x) { setErr((x as Error).message) } }}>{added ? "Added to cart" : "Add to cart"}</Btn><Btn variant="secondary" onClick={() => { sharePack(cards); location.hash = "/board" }}>Share to board</Btn>{added && <a href="#/cart" className="inline-flex h-11 items-center px-3 font-semibold text-accent underline">Go to cart</a>}</div>
           {legend && <p className="mt-3 text-[13px]">Your Legendary is a custom sticker (up to 4 x 6 cm). After you order, send your picture on the order page.</p>}</div>}</>}
         <section aria-label="Chances" className="mt-10"><h2 className="t-section">Your chances</h2>
