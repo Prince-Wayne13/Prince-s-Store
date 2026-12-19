@@ -1,6 +1,6 @@
 -- Admin picture ranking: every sticker with how many people liked, viewed and added it, most liked first.
 -- Counts only. No visitor, name or phone number leaves this function. Run once, after 0010.
-create function public.sticker_wall() returns jsonb language plpgsql stable security definer set search_path = '' as
+create or replace function public.sticker_wall() returns jsonb language plpgsql stable security definer set search_path = '' as
 $$
 begin
   if not public.is_admin() then raise exception 'not allowed' using errcode = '42501'; end if;

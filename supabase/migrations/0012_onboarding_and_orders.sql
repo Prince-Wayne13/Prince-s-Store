@@ -86,3 +86,4 @@ begin
       coalesce((select c.qty from counted c where c.name = s.name), 0) as orders
       from public.stickers s) t), '[]'::jsonb);
 end $$;
+grant execute on function public.sticker_wall() to authenticated;
