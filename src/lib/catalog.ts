@@ -45,8 +45,10 @@ export async function react(id: string, kind: "like" | "notify", on: boolean, nu
   await loadStickers()
 }
 export const allStickers = (): Sticker[] => { const live = read<Sticker[]>("stickers", []); if (live.length) return live; const tags = getTags(); return [...STICKERS, ...getExtra()].map((s) => ({ ...s, topic: tags[s.id]?.topic ?? s.topic ?? "Anime", ...(tags[s.id]?.tier ? { tier: tags[s.id].tier! } : {}), ...(tags[s.id]?.anime ? { anime: tags[s.id].anime! } : {}), off: !!tags[s.id]?.off })) }
-export const liveStickers = () => allStickers().filter((s) => !s.off && !soldOut(s))
-export const shopStickers = () => allStickers().filter((s) => !s.off)
+// The old drawn placeholders never show, even if the online list has not been told to hide them.
+const shown = (s: Sticker) => !s.off && !s.src.startsWith("/stickers/topics/")
+export const liveStickers = () => allStickers().filter((s) => shown(s) && !soldOut(s))
+export const shopStickers = () => allStickers().filter(shown)
 // Honest badges: each one comes from a real number, never invented. One per sticker, most useful first.
 export type Badge = { text: string; tone: "warn" | "hot" | "you" }
 export const lovedIds = () => new Set(shopStickers().filter((s) => (s.likes ?? 0) >= 3).sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0)).slice(0, 3).map((s) => s.id))

@@ -351,3 +351,12 @@ html:has(.feed) .page-tip { display: none; }
 html:has(.feed) .feed-bar { padding-right: 68px; }
 @media (min-width: 1024px) { html:has(.feed) .feed-bar { padding-right: 12px; } }
 .cart-fab { padding-top: env(safe-area-inset-top); }
+.feed-new { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 999px; background: rgba(255,255,255,.14); }
+.feed-pic { touch-action: manipulation; }
+.feed-love { position: absolute; inset: 0; display: grid; place-items: center; font-size: 110px; color: #fff; pointer-events: none; animation: love .7s ease-out both; }
+@keyframes love { from { opacity: 0; scale: .5; } 30% { opacity: 1; scale: 1.1; } to { opacity: 0; scale: 1; } }
+.feed-share { height: 44px; padding: 0 14px; border-radius: 999px; background: rgba(255,255,255,.18); font-weight: 600; font-size: 13px; text-shadow: none; }
+.share-menu { position: absolute; z-index: 5; bottom: 100%; right: 0; display: grid; min-width: 140px; padding: 6px; border-radius: 12px; background: #fff; color: #0F1822; text-shadow: none; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+.share-menu > * { padding: 10px 12px; text-align: left; font-size: 14px; }
+.modal .share-menu { bottom: auto; top: 100%; left: 0; right: auto; }
+.feed-bar { padding-right: 66px; } .feed-bar > span { white-space: nowrap; } .feed-bar > span .mono { font-size: 11px; }

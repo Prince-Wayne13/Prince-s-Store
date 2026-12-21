@@ -8,6 +8,7 @@ import { SizeRef } from "../components/SizeRef"
 import { TOPICS, type Sticker } from "../data/stickers"
 import { Tag } from "../components/Tag"
 import { StickerFeed } from "../components/StickerFeed"
+import { Share } from "../components/Share"
 import { ViewToggle, type View } from "../components/ViewToggle"
 import { badgeOf, collectionOf, genderLabel, lovedIds, react, reacted, restockShort, restockText, shopStickers, soldOut, stockLabel } from "../lib/catalog"
 import { useScrollLock } from "../lib/lock"
@@ -22,10 +23,6 @@ import { getTaste, saveTaste, score } from "../lib/taste"
 import { IN_HAND, mk, SIZES } from "../data/sizes"
 import { addSingle, cartCount, useTick } from "../lib/server"
 const sel = "h-11 border border-border bg-card px-3"
-const share = (s: Sticker) => {
-  const url = `${location.origin}${location.pathname}#/shop?s=${s.id}`
-  if (navigator.share) navigator.share({ title: s.name, url }).catch(() => {}); else window.open(`https://wa.me/?text=${encodeURIComponent(s.name + " " + url)}`, "_blank")
-}
 export default function Shop() {
   useTick()
   const rt = useRoute()
@@ -87,7 +84,7 @@ export default function Shop() {
     {pick && <div className="modal fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={() => setPick(null)}>
       <div ref={dlg} role="dialog" aria-modal="true" aria-label={pick.name} className="max-h-[90dvh] w-full max-w-[460px] overflow-y-auto overscroll-contain rounded-t-3xl bg-background p-5 md:rounded-3xl pb-[calc(2rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
         <div className="flex justify-between"><div><b className="t-section">{pick.name}</b><p className="text-[13px] text-muted-foreground">{collectionOf(pick)}{genderLabel(pick) ? ` · ${genderLabel(pick)}` : ""} · {soldOut(pick) ? "Sold out" : stockLabel(pick)}</p></div><button data-tour="close" aria-label="Close" className="size-11 text-[24px]" onClick={() => setPick(null)}>×</button></div>
-        {(pick.likes ?? 0) >= 3 && <p className="text-[13px] font-semibold">♥ {pick.likes} people like this</p>}<div className="my-2 flex items-center gap-4"><Heart key={pick.id} s={pick} /><button className="h-11 underline" onClick={() => share(pick)}>Share</button><button className="h-11 underline text-muted-foreground" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); learn(pick, "less"); toast("We'll show fewer like this", "info"); setPick(null) }}>See less</button></div>
+        {(pick.likes ?? 0) >= 3 && <p className="text-[13px] font-semibold">♥ {pick.likes} people like this</p>}<div className="my-2 flex items-center gap-4"><Heart key={pick.id} s={pick} /><Share key={"s" + pick.id} s={pick} /><button className="h-11 underline text-muted-foreground" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); learn(pick, "less"); toast("We'll show fewer like this", "info"); setPick(null) }}>See less</button></div>
         {soldOut(pick) ? (reacted(pick.id, "notify") ? <p className="font-semibold">{restockText(pick)} We will message you when it is back.</p> : <div className="space-y-2"><p>{restockText(pick)}</p><label className="block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value.replace(/[^\d+]/g, ""))} className={`${sel} mt-1 block w-full`} /></label><Btn className="w-full" onClick={() => act(react(pick.id, "notify", true, num), "You're on the restock list")}>Tell me when it's back</Btn></div>) : <>
         <Hint id="size">Pick a size. The picture shows it next to a bank card.</Hint>
         <SizeRef z={z} />

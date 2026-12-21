@@ -1,0 +1,177 @@
+diff --git a/src/components/Share.tsx b/src/components/Share.tsx
+new file mode 100644
+index 0000000..325dc94
+--- /dev/null
++++ b/src/components/Share.tsx
+@@ -0,0 +1,16 @@
++import { useState } from "react"
++import type { Sticker } from "../data/stickers"
++import { toast } from "./Toast"
++
++// Phones open their own share menu, which lists the apps on that phone. Where there is none, we list a few.
++export function Share({ s, className = "" }: { s: Sticker; className?: string }) {
++  const [open, setOpen] = useState(false)
++  const url = `${location.origin}${location.pathname}#/shop?s=${s.id}`, u = encodeURIComponent(url), t = encodeURIComponent(s.name)
++  const places = [["WhatsApp", `https://wa.me/?text=${t}%20${u}`], ["Facebook", `https://www.facebook.com/sharer/sharer.php?u=${u}`], ["X", `https://twitter.com/intent/tweet?text=${t}&url=${u}`], ["Telegram", `https://t.me/share/url?url=${u}&text=${t}`]]
++  const press = () => { if (navigator.share) navigator.share({ title: s.name, url }).catch(() => {}); else setOpen(!open) }
++  return (<div className="relative">
++    <button className={className || "h-11 underline"} aria-expanded={open} onClick={press}>Share</button>
++    {open && <div className="share-menu">{places.map(([name, href]) => <a key={name} href={href} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>{name}</a>)}
++      <button onClick={() => { setOpen(false); navigator.clipboard.writeText(url).then(() => toast("Link copied"), () => toast("Could not copy", "info")) }}>Copy link</button></div>}
++  </div>)
++}
+diff --git a/src/components/StickerFeed.tsx b/src/components/StickerFeed.tsx
+index 8c9b684..71130ab 100644
+--- a/src/components/StickerFeed.tsx
++++ b/src/components/StickerFeed.tsx
+@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from "react"
+ import { Btn } from "../app/ui"
+ import { mk, SIZES } from "../data/sizes"
+ import type { Sticker } from "../data/stickers"
+-import { rank } from "../lib/feed"
++import { remix } from "../lib/feed"
++import { read, write } from "../lib/store"
++import { Icon } from "../ui/icons"
++import { Share } from "./Share"
++import { toast } from "./Toast"
+ import { collectionOf, genderLabel, restockShort, soldOut, type Badge } from "../lib/catalog"
+ import { Heart } from "./Heart"
+ import { ViewToggle, type View } from "./ViewToggle"
+@@ -11,27 +15,45 @@ import { ViewToggle, type View } from "./ViewToggle"
+ // so each wall is as tall as the phone allows. Same list, same filters, same pop-up as the grid: it is only another way to look.
+ export function StickerFeed({ list, tagOf, onOpen, view, onView }: { list: Sticker[]; tagOf: (s: Sticker) => Badge | null; onOpen: (s: Sticker) => void; view: View; onView: (v: View) => void }) {
+   const box = useRef<HTMLDivElement>(null), [i, setI] = useState(0)
+-  // Pull down on the first sticker for a fresh order, as in short video apps.
+-  const [seed, setSeed] = useState(0), [pull, setPull] = useState(0), start = useRef<number | null>(null)
+-  const shown = seed ? rank(list, { seed }) : list // a fresh order that still follows their taste
+-  const end = () => { if (pull > 70) { setSeed((n) => n + 1); box.current?.scrollTo(0, 0); setI(0) } start.current = null; setPull(0) }
++  // The order is held still while they scroll, so liking something never moves what is on screen.
++  const [order, setOrder] = useState(() => list.map((s) => s.id)), seen = useRef(new Set<string>()), [round, setRound] = useState(0)
++  const byId = new Map(list.map((s) => [s.id, s])), held = new Set(order)
++  const shown = [...order.flatMap((id) => byId.get(id) ?? []), ...list.filter((s) => !held.has(s.id))]
++  const [pull, setPull] = useState(0), start = useRef<number | null>(null), tap = useRef(0)
++  const refresh = () => {
++    const count = read("refreshes", 0) + 1; write("refreshes", count)
++    shown.slice(0, i + 1).forEach((s) => seen.current.add(s.id))
++    if (seen.current.size >= list.length) seen.current.clear()
++    setOrder(remix(list, count, seen.current).map((s) => s.id)); setRound((n) => n + 1); setI(0)
++    toast(count % 3 === 0 ? "Something different" : "Fresh stickers", "info")
++  }
++  const end = () => { if (pull > 70) refresh(); start.current = null; setPull(0) }
++  // One tap opens the sticker, two quick taps like it. The wait is how we tell them apart.
++  const press = (s: Sticker, e: React.MouseEvent<HTMLButtonElement>) => {
++    if (!e.detail) return onOpen(s) // keyboard
++    if (!tap.current) { tap.current = window.setTimeout(() => { tap.current = 0; onOpen(s) }, 260); return }
++    clearTimeout(tap.current); tap.current = 0
++    e.currentTarget.closest("article")?.querySelector<HTMLButtonElement>('.heart[aria-pressed="false"]')?.click()
++    const big = document.createElement("span"); big.className = "feed-love"; big.textContent = "♥"; e.currentTarget.append(big); setTimeout(() => big.remove(), 700)
++  }
++  useEffect(() => () => clearTimeout(tap.current), [])
+   useEffect(() => { box.current?.focus({ preventScroll: true }) }, []) // arrow keys and space work straight away
+   const onScroll = () => { const el = box.current; if (el) setI(Math.round(el.scrollTop / Math.max(1, el.clientHeight))) }
+   return (<section className="feed" aria-label="Sticker feed">
+-    <div className="feed-bar"><ViewToggle view={view} onView={onView} /><span className="mono text-[13px] text-muted-foreground" aria-live="polite">{Math.min(i + 1, list.length)} of {list.length}</span></div>
++    <div className="feed-bar"><ViewToggle view={view} onView={onView} /><span className="flex items-center gap-2"><span className="mono text-[13px]" aria-live="polite">{Math.min(i + 1, list.length)}/{list.length}</span><button className="feed-new" aria-label="Refresh" onClick={refresh}><Icon name="refresh" size={16} /></button></span></div>
+     {pull > 20 && <span className="feed-pull" role="status">{pull > 70 ? "Let go to refresh" : "Pull to refresh"}</span>}
+-    <div ref={box} tabIndex={0} aria-label="Stickers, one per screen. Scroll for the next one." className="feed-scroll" onScroll={onScroll}
++    <div key={round} ref={box} tabIndex={0} aria-label="Stickers, one per screen. Scroll for the next one." className="feed-scroll" onScroll={onScroll}
+       onTouchStart={(e) => { start.current = box.current!.scrollTop <= 0 ? e.touches[0].clientY : null }}
+       onTouchMove={(e) => { if (start.current !== null) setPull(Math.max(0, e.touches[0].clientY - start.current)) }} onTouchEnd={end} onTouchCancel={end}>
+       {shown.map((s, k) => { const out = soldOut(s), b = tagOf(s), likes = s.likes ?? 0
+         return (<article key={s.id} className="feed-wall" aria-label={s.name}>
+           {Math.abs(k - i) < 2 && <img className="feed-back" src={s.src} alt="" />}
+-          <button className="feed-pic" aria-label={`Open ${s.name}`} onClick={() => onOpen(s)}><img src={s.src} alt="" loading={k < 2 ? "eager" : "lazy"} />
++          <button className="feed-pic" aria-label={`Open ${s.name}`} onClick={(e) => press(s, e)}><img src={s.src} alt="" loading={k < 2 ? "eager" : "lazy"} />
+             {k === 0 && i === 0 && list.length > 1 && <span className="feed-nudge" aria-hidden="true">Swipe up for more</span>}</button>
+           <div className="feed-info">
+             <div className="flex items-end justify-between gap-3"><div className="min-w-0"><p className="truncate text-[20px] font-bold leading-tight">{s.name}</p>
+               <p className="text-[13px] opacity-80">{collectionOf(s)}{genderLabel(s) ? ` · ${genderLabel(s)}` : ""}{likes >= 3 ? ` · ♥ ${likes}` : ""}{b ? ` · ${b.text}` : ""}</p>
+-              <p className="text-[14px]">{out ? restockShort(s) : `From ${mk(SIZES[0].price)}`}</p></div><Heart s={s} /></div>
++              <p className="text-[14px]">{out ? restockShort(s) : `From ${mk(SIZES[0].price)}`}</p></div><div className="flex shrink-0 items-center gap-2"><Share s={s} className="feed-share" /><Heart s={s} /></div></div>
+             <Btn variant="flame" className="mt-3 w-full" onClick={() => onOpen(s)}>{out ? "Tell me when back" : "Choose size"}</Btn></div>
+         </article>) })}
+     </div></section>)
+diff --git a/src/lib/catalog.ts b/src/lib/catalog.ts
+index 3c52e45..b060ba0 100644
+--- a/src/lib/catalog.ts
++++ b/src/lib/catalog.ts
+@@ -45,8 +45,10 @@ export async function react(id: string, kind: "like" | "notify", on: boolean, nu
+   await loadStickers()
+ }
+ export const allStickers = (): Sticker[] => { const live = read<Sticker[]>("stickers", []); if (live.length) return live; const tags = getTags(); return [...STICKERS, ...getExtra()].map((s) => ({ ...s, topic: tags[s.id]?.topic ?? s.topic ?? "Anime", ...(tags[s.id]?.tier ? { tier: tags[s.id].tier! } : {}), ...(tags[s.id]?.anime ? { anime: tags[s.id].anime! } : {}), off: !!tags[s.id]?.off })) }
+-export const liveStickers = () => allStickers().filter((s) => !s.off && !soldOut(s))
+-export const shopStickers = () => allStickers().filter((s) => !s.off)
++// The old drawn placeholders never show, even if the online list has not been told to hide them.
++const shown = (s: Sticker) => !s.off && !s.src.startsWith("/stickers/topics/")
++export const liveStickers = () => allStickers().filter((s) => shown(s) && !soldOut(s))
++export const shopStickers = () => allStickers().filter(shown)
+ // Honest badges: each one comes from a real number, never invented. One per sticker, most useful first.
+ export type Badge = { text: string; tone: "warn" | "hot" | "you" }
+ export const lovedIds = () => new Set(shopStickers().filter((s) => (s.likes ?? 0) >= 3).sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0)).slice(0, 3).map((s) => s.id))
+diff --git a/src/lib/feed.ts b/src/lib/feed.ts
+index 9a5eb23..3a3705e 100644
+--- a/src/lib/feed.ts
++++ b/src/lib/feed.ts
+@@ -54,3 +54,13 @@ export function rank(list: Sticker[], { surprise = true, seed = 0 }: { surprise?
+   for (let at = SURPRISE_FIRST; other.length && at <= out.length; at += SURPRISE_EVERY) out.splice(at, 0, other.shift()!)
+   return [...out, ...other]
+ }
++
++// A refresh in the scroll view: random, but leaning towards what they like, with some pure luck mixed in.
++// Every 3rd refresh shows only things outside their likes. Stickers already seen go to the back.
++export function remix(list: Sticker[], count: number, seen: Set<string>): Sticker[] {
++  const w = profile(), outside = count % 3 === 0
++  const chance = (s: Sticker) => (Math.random() < 0.2 ? 1 : Math.exp(1.2 * Math.min(score(w, s), 6)))
++  const group = (s: Sticker) => (seen.has(s.id) ? 2 : outside && score(w, s) > 0 ? 1 : 0)
++  return list.map((s) => ({ s, g: group(s), key: Math.random() ** (1 / (outside ? 1 : chance(s))) }))
++    .sort((a, b) => a.g - b.g || b.key - a.key).map((x) => x.s)
++}
+diff --git a/src/pages/Shop.tsx b/src/pages/Shop.tsx
+index 00b6c90..aacf783 100644
+--- a/src/pages/Shop.tsx
++++ b/src/pages/Shop.tsx
+@@ -8,6 +8,7 @@ import { SizeRef } from "../components/SizeRef"
+ import { TOPICS, type Sticker } from "../data/stickers"
+ import { Tag } from "../components/Tag"
+ import { StickerFeed } from "../components/StickerFeed"
++import { Share } from "../components/Share"
+ import { ViewToggle, type View } from "../components/ViewToggle"
+ import { badgeOf, collectionOf, genderLabel, lovedIds, react, reacted, restockShort, restockText, shopStickers, soldOut, stockLabel } from "../lib/catalog"
+ import { useScrollLock } from "../lib/lock"
+@@ -22,10 +23,6 @@ import { getTaste, saveTaste, score } from "../lib/taste"
+ import { IN_HAND, mk, SIZES } from "../data/sizes"
+ import { addSingle, cartCount, useTick } from "../lib/server"
+ const sel = "h-11 border border-border bg-card px-3"
+-const share = (s: Sticker) => {
+-  const url = `${location.origin}${location.pathname}#/shop?s=${s.id}`
+-  if (navigator.share) navigator.share({ title: s.name, url }).catch(() => {}); else window.open(`https://wa.me/?text=${encodeURIComponent(s.name + " " + url)}`, "_blank")
+-}
+ export default function Shop() {
+   useTick()
+   const rt = useRoute()
+@@ -87,7 +84,7 @@ export default function Shop() {
+     {pick && <div className="modal fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={() => setPick(null)}>
+       <div ref={dlg} role="dialog" aria-modal="true" aria-label={pick.name} className="max-h-[90dvh] w-full max-w-[460px] overflow-y-auto overscroll-contain rounded-t-3xl bg-background p-5 md:rounded-3xl pb-[calc(2rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
+         <div className="flex justify-between"><div><b className="t-section">{pick.name}</b><p className="text-[13px] text-muted-foreground">{collectionOf(pick)}{genderLabel(pick) ? ` · ${genderLabel(pick)}` : ""} · {soldOut(pick) ? "Sold out" : stockLabel(pick)}</p></div><button data-tour="close" aria-label="Close" className="size-11 text-[24px]" onClick={() => setPick(null)}>×</button></div>
+-        {(pick.likes ?? 0) >= 3 && <p className="text-[13px] font-semibold">♥ {pick.likes} people like this</p>}<div className="my-2 flex items-center gap-4"><Heart key={pick.id} s={pick} /><button className="h-11 underline" onClick={() => share(pick)}>Share</button><button className="h-11 underline text-muted-foreground" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); learn(pick, "less"); toast("We'll show fewer like this", "info"); setPick(null) }}>See less</button></div>
++        {(pick.likes ?? 0) >= 3 && <p className="text-[13px] font-semibold">♥ {pick.likes} people like this</p>}<div className="my-2 flex items-center gap-4"><Heart key={pick.id} s={pick} /><Share key={"s" + pick.id} s={pick} /><button className="h-11 underline text-muted-foreground" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); learn(pick, "less"); toast("We'll show fewer like this", "info"); setPick(null) }}>See less</button></div>
+         {soldOut(pick) ? (reacted(pick.id, "notify") ? <p className="font-semibold">{restockText(pick)} We will message you when it is back.</p> : <div className="space-y-2"><p>{restockText(pick)}</p><label className="block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value.replace(/[^\d+]/g, ""))} className={`${sel} mt-1 block w-full`} /></label><Btn className="w-full" onClick={() => act(react(pick.id, "notify", true, num), "You're on the restock list")}>Tell me when it's back</Btn></div>) : <>
+         <Hint id="size">Pick a size. The picture shows it next to a bank card.</Hint>
+         <SizeRef z={z} />
+diff --git a/src/styles/index.css b/src/styles/index.css
+index 37e5419..5669c23 100644
+--- a/src/styles/index.css
++++ b/src/styles/index.css
+@@ -351,3 +351,12 @@ html:has(.feed) .page-tip { display: none; }
+ html:has(.feed) .feed-bar { padding-right: 68px; }
+ @media (min-width: 1024px) { html:has(.feed) .feed-bar { padding-right: 12px; } }
+ .cart-fab { padding-top: env(safe-area-inset-top); }
++.feed-new { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 999px; background: rgba(255,255,255,.14); }
++.feed-pic { touch-action: manipulation; }
++.feed-love { position: absolute; inset: 0; display: grid; place-items: center; font-size: 110px; color: #fff; pointer-events: none; animation: love .7s ease-out both; }
++@keyframes love { from { opacity: 0; scale: .5; } 30% { opacity: 1; scale: 1.1; } to { opacity: 0; scale: 1; } }
++.feed-share { height: 44px; padding: 0 14px; border-radius: 999px; background: rgba(255,255,255,.18); font-weight: 600; font-size: 13px; text-shadow: none; }
++.share-menu { position: absolute; z-index: 5; bottom: 100%; right: 0; display: grid; min-width: 140px; padding: 6px; border-radius: 12px; background: #fff; color: #0F1822; text-shadow: none; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
++.share-menu > * { padding: 10px 12px; text-align: left; font-size: 14px; }
++.modal .share-menu { bottom: auto; top: 100%; left: 0; right: auto; }
++.feed-bar { padding-right: 66px; } .feed-bar > span { white-space: nowrap; } .feed-bar > span .mono { font-size: 11px; }

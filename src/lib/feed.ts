@@ -54,3 +54,13 @@ export function rank(list: Sticker[], { surprise = true, seed = 0 }: { surprise?
   for (let at = SURPRISE_FIRST; other.length && at <= out.length; at += SURPRISE_EVERY) out.splice(at, 0, other.shift()!)
   return [...out, ...other]
 }
+
+// A refresh in the scroll view: random, but leaning towards what they like, with some pure luck mixed in.
+// Every 3rd refresh shows only things outside their likes. Stickers already seen go to the back.
+export function remix(list: Sticker[], count: number, seen: Set<string>): Sticker[] {
+  const w = profile(), outside = count % 3 === 0
+  const chance = (s: Sticker) => (Math.random() < 0.2 ? 1 : Math.exp(1.2 * Math.min(score(w, s), 6)))
+  const group = (s: Sticker) => (seen.has(s.id) ? 2 : outside && score(w, s) > 0 ? 1 : 0)
+  return list.map((s) => ({ s, g: group(s), key: Math.random() ** (1 / (outside ? 1 : chance(s))) }))
+    .sort((a, b) => a.g - b.g || b.key - a.key).map((x) => x.s)
+}
