@@ -2,7 +2,18 @@ import { useSyncExternalStore } from "react"
 import { track } from "./track"
 // Everything in the demo is saved on the phone. The real version swaps these two functions for server calls.
 let ver = 0
-export const read = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem("ps." + k); return v ? JSON.parse(v) : d } catch { return d } }
+// The sticker list is large, so it is only parsed again when the saved text has changed.
+const parsed = new Map<string, { raw: string; value: unknown }>()
+export const read = <T,>(k: string, d: T): T => {
+  try {
+    const v = localStorage.getItem("ps." + k)
+    if (!v) return d
+    if (k !== "stickers") return JSON.parse(v)
+    let hit = parsed.get(k)
+    if (hit?.raw !== v) parsed.set(k, (hit = { raw: v, value: JSON.parse(v) }))
+    return hit.value as T
+  } catch { return d }
+}
 export const write = (k: string, v: unknown): boolean => {
   let ok = true
   try { localStorage.setItem("ps." + k, JSON.stringify(v)) } catch { ok = false }

@@ -1,0 +1,37 @@
+diff --git a/src/lib/store.ts b/src/lib/store.ts
+index e8a3da9..eb37706 100644
+--- a/src/lib/store.ts
++++ b/src/lib/store.ts
+@@ -2,7 +2,18 @@ import { useSyncExternalStore } from "react"
+ import { track } from "./track"
+ // Everything in the demo is saved on the phone. The real version swaps these two functions for server calls.
+ let ver = 0
+-export const read = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem("ps." + k); return v ? JSON.parse(v) : d } catch { return d } }
++// The sticker list is large, so it is only parsed again when the saved text has changed.
++const parsed = new Map<string, { raw: string; value: unknown }>()
++export const read = <T,>(k: string, d: T): T => {
++  try {
++    const v = localStorage.getItem("ps." + k)
++    if (!v) return d
++    if (k !== "stickers") return JSON.parse(v)
++    let hit = parsed.get(k)
++    if (hit?.raw !== v) parsed.set(k, (hit = { raw: v, value: JSON.parse(v) }))
++    return hit.value as T
++  } catch { return d }
++}
+ export const write = (k: string, v: unknown): boolean => {
+   let ok = true
+   try { localStorage.setItem("ps." + k, JSON.stringify(v)) } catch { ok = false }
+diff --git a/src/pages/Home.tsx b/src/pages/Home.tsx
+index c482f82..5874424 100644
+--- a/src/pages/Home.tsx
++++ b/src/pages/Home.tsx
+@@ -15,7 +15,7 @@ const CARDS = [
+   { src: "/hero/ace.webp", pin: "Help", label: "04", title: "How it works", description: "Spins and ordering, in short.", cta: "Read the FAQ", href: "#/faq" },
+ ]
+ export default function Home() {
+-  useTick(); const mine = getTaste().topics, topics = [...mine, ...TOPICS.filter((t) => !mine.includes(t))], FEATURED = [...liveStickers()].sort((a, b) => score(weights(getTaste()), b) - score(weights(getTaste()), a) || order[a.tier] - order[b.tier]).slice(0, 6), reviews = getPublicReviews().slice(0, 3)
++  useTick(); const w = weights(getTaste()), mine = getTaste().topics, topics = [...mine, ...TOPICS.filter((t) => !mine.includes(t))], FEATURED = [...liveStickers()].sort((a, b) => score(w, b) - score(w, a) || order[a.tier] - order[b.tier]).slice(0, 6), reviews = getPublicReviews().slice(0, 3)
+   return (<main id="main" className="home-depth">
+     <div className="mt-6 pb-4"><div className="wrap">
+       <HeroSlides>

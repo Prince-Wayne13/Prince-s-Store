@@ -15,7 +15,7 @@ const CARDS = [
   { src: "/hero/ace.webp", pin: "Help", label: "04", title: "How it works", description: "Spins and ordering, in short.", cta: "Read the FAQ", href: "#/faq" },
 ]
 export default function Home() {
-  useTick(); const mine = getTaste().topics, topics = [...mine, ...TOPICS.filter((t) => !mine.includes(t))], FEATURED = [...liveStickers()].sort((a, b) => score(weights(getTaste()), b) - score(weights(getTaste()), a) || order[a.tier] - order[b.tier]).slice(0, 6), reviews = getPublicReviews().slice(0, 3)
+  useTick(); const w = weights(getTaste()), mine = getTaste().topics, topics = [...mine, ...TOPICS.filter((t) => !mine.includes(t))], FEATURED = [...liveStickers()].sort((a, b) => score(w, b) - score(w, a) || order[a.tier] - order[b.tier]).slice(0, 6), reviews = getPublicReviews().slice(0, 3)
   return (<main id="main" className="home-depth">
     <div className="mt-6 pb-4"><div className="wrap">
       <HeroSlides>
