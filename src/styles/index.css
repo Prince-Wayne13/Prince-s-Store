@@ -2,9 +2,9 @@
 
 /* ---------- Semantic tokens (shadcn names). Source of truth: deliverables/02-token-sheet.md ---------- */
 :root {
-  --background: #EEE9DF;      /* page */
+  --background: #FAF8F4;      /* page */
   --foreground: #0F1822;      /* text, 15:1 on paper */
-  --card: #F5F2EB;            /* paper */
+  --card: #FFFFFF;            /* paper */
   --card-foreground: #0F1822;
   --muted: #E3DDD0;           /* surface 2 */
   --muted-foreground: #36414F;
@@ -187,23 +187,14 @@ h1:focus, h1:focus-visible { outline: none; }
 /* ---------- dark theme: same palette, roles swapped ---------- */
 :root { color-scheme: light; --wash: #D5E1EC; --grid-line: rgba(15,24,34,.15); --grid-hi: rgba(138,59,36,.75); --glow: rgba(255,177,98,.3); }
 :root[data-theme="dark"] { color-scheme: dark;
-  --background: #1B2632; --foreground: #EEE9DF; --card: #22303F; --card-foreground: #EEE9DF; --muted: #2C3B4D; --muted-foreground: #DAD3C4;
+  --background: #131B24; --foreground: #EEE9DF; --card: #1E2A37; --card-foreground: #EEE9DF; --muted: #2C3B4D; --muted-foreground: #DAD3C4;
   --primary: #EEE9DF; --primary-foreground: #1B2632; --accent: #FFB162; --accent-foreground: #1B2632; --border: #3B4C61; --ring: #FFB162;
   --destructive: #F09A80; --destructive-foreground: #1B2632; --footer: #131B24; --footer-line: #2C3B4D;
   --wash: #2A4058; --grid-line: rgba(238,233,223,.12); --grid-hi: rgba(255,177,98,.7); --glow: rgba(255,177,98,.16); }
 /* ---------- cursor grid behind every page ---------- */
-.cgrid, .cgrid > div { position: fixed; inset: 0; pointer-events: none; }
-.cgrid { z-index: -1; }
 /* One calm, solid colour behind everything (paper with a cool tint) so dark text always reads and the navy, rust and flame of the UI sit on it in harmony.
    Older phones that cannot mix colours fall back to the same tint at 25%. */
-.cgrid-wash { background: var(--wash); opacity: .25; }
-@supports (background: color-mix(in srgb, red, blue)) { .cgrid-wash { background: color-mix(in srgb, var(--wash) 35%, var(--background)); opacity: 1; } }
-.cgrid-base, .cgrid-hi { background-image: linear-gradient(to right, var(--line) 1px, transparent 1px), linear-gradient(to bottom, var(--line) 1px, transparent 1px); background-size: 28px 28px; }
-.cgrid-base { display: none; } .cgrid-base { --line: var(--grid-line); } .cgrid-hi { --line: var(--grid-hi); -webkit-mask-image: radial-gradient(200px 200px at var(--mx,-999px) var(--my,-999px), #000, transparent); mask-image: radial-gradient(200px 200px at var(--mx,-999px) var(--my,-999px), #000, transparent); }
-.cgrid-glow { background: radial-gradient(260px 260px at var(--mx,-999px) var(--my,-999px), var(--glow), transparent); }
 /* The cursor grid is a whisper: 20% strength, the grid lines and the glow alike. */
-.cgrid-hi, .cgrid-glow { opacity: .2; }
-@media (prefers-reduced-motion: reduce) { .cgrid-hi, .cgrid-glow { display: none; } }
 /* boxed content sits on paper so the grid never runs through text */
 @layer components { .border-border { background-color: var(--card); } }
 
@@ -325,20 +316,32 @@ a.scard:active, button.scard:not(:disabled):active { scale: .97; translate: 0 0;
 /* ---------- Scroll feed: one sticker per screen, snapping like a feed. Sits between the header and the bottom bar, so it is as tall as the phone allows. ---------- */
 .feed { position: fixed; z-index: 29; left: 0; right: 0; top: 4rem; bottom: calc(var(--bar) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; background-color: var(--sheet); }
 @media (min-width: 1024px) { .feed { bottom: 0; } }
-.feed-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; background: var(--background); border-bottom: 1px solid var(--border); }
-.feed-scroll { flex: 1; min-height: 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background-image: radial-gradient(rgba(0,0,0,.07) 1px, transparent 1.2px); background-size: 14px 14px; }
-.feed-wall { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: grid; grid-template-rows: minmax(0, 1fr) auto; padding: 12px 12px 12px; gap: 10px; }
-.feed-pic { position: relative; min-height: 0; display: grid; place-items: center; }
-.feed-pic img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; width: auto; height: auto; border: 4px solid #fff; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.35); background: #fff; }
-.feed-info { max-width: 520px; width: 100%; margin: 0 auto; padding: 14px 16px; }
-.feed-nudge { white-space: nowrap; position: absolute; left: 50%; top: 4px; translate: -50% 0; font: 600 12px var(--font-mono); background: rgba(15,24,34,.78); color: #fff; padding: 4px 10px; border-radius: 999px; pointer-events: none; animation: nudge 1.6s var(--ease) infinite; }
-@keyframes nudge { 50% { translate: -50% -4px; } }
+.feed { background: #0E141B; color: #fff; }
+.feed-bar { position: absolute; z-index: 2; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; }
+.feed-bar .seg { background: rgba(255,255,255,.14); padding: 2px; }
+.feed-bar .seg button { height: 32px; padding: 0 11px; gap: 5px; font-size: 12px; color: #fff; }
+.feed-bar .seg button[aria-pressed="true"] { color: #0F1822; }
+.feed-bar .seg svg { width: 14px; height: 14px; }
+.feed-scroll { flex: 1; min-height: 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.feed-wall { position: relative; isolation: isolate; overflow: hidden; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; padding: 56px 16px 14px; gap: 12px; }
+.feed-back { position: absolute; z-index: -1; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(36px) brightness(.35); }
+.feed-pic { position: relative; flex: 1; min-height: 0; }
+.feed-pic img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; border-radius: 14px; }
+.feed-info { width: 100%; max-width: 520px; margin: 0 auto; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.feed-info .heart { --card: #fff; --card-foreground: #0F1822; text-shadow: none; }
+.feed-nudge { white-space: nowrap; position: absolute; left: 50%; bottom: 8px; translate: -50% 0; font-size: 12px; background: rgba(15,24,34,.78); padding: 4px 10px; border-radius: 999px; pointer-events: none; }
+.feed-pull { position: absolute; z-index: 3; left: 50%; top: 52px; translate: -50% 0; white-space: nowrap; background: #fff; color: #0F1822; font-weight: 600; font-size: 13px; padding: 6px 14px; border-radius: 999px; }
 html:has(.feed) { overflow: hidden; }
 /* Everything behind the feed is hidden from the eye, the keyboard and screen readers, so nobody tabs into controls they cannot see. */
 html:has(.feed) #main > :not(.feed) { visibility: hidden; }
 .feed { visibility: visible; }
-@media (prefers-reduced-motion: reduce) { .feed-nudge { animation: none; } .feed-scroll { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) { .feed-scroll { scroll-behavior: auto; } }
 
 /* A page tip never covers the sticker's price card: with the feed open it sits at the top, and on wide screens it sits on the left. */
 @media (min-width: 1024px) { .page-tip { right: auto; left: 1.5rem; } }
 html:has(.feed) .page-tip { bottom: auto; top: calc(4rem + 3.75rem); }
+
+/* Pop-ups opened from the Scroll view must be seen, and tips stay out of the way there. */
+.modal { visibility: visible; }
+html:has(.feed) .page-tip { display: none; }
+.feed-bar > span { color: rgba(255,255,255,.75); }

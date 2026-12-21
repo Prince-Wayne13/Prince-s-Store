@@ -6,14 +6,14 @@ import { PAGE_TIPS } from "./PageTip"
 
 // Page by page, easiest first. A "press" step waits until the person presses the thing;
 // the step after it explains what that did. Short text first, the detail sits behind "Why this matters".
-type Step = { on: string; at?: string; press?: boolean; optional?: boolean; title: string; text: string; why?: string }
+type Step = { on: string; at?: string; press?: boolean; optional?: boolean; tap?: boolean; title: string; text: string; why?: string }
 const nav = (p: string) => `header a[href="#${p}"], nav a[href="#${p}"]`
 const STEPS: Step[] = [
   { on: "/", title: "Welcome to Prince Wayne", text: "A short tour. Press what I point at." },
   { on: "/", at: nav("/shop"), press: true, title: "Press Shop", text: "That's where the stickers are.", why: "Every sticker we sell is on that page." },
   { on: "/shop", at: 'input[aria-label="Search"]', title: "Find a sticker", text: "Type a name, or just scroll." },
   { on: "/shop", at: '[data-tour="choose"]', press: true, optional: true, title: "Tap a sticker", text: "Tap a picture to open it." },
-  { on: "/shop", at: '[data-tour="sizes"]', optional: true, title: "Pick a size", text: "The price changes with the size.", why: "\"Add to cart\" saves the sticker until you order. You pay after you order." },
+  { on: "/shop", at: '[data-tour="sizes"]', optional: true, tap: true, title: "Pick a size", text: "The price changes with the size.", why: "\"Add to cart\" saves the sticker until you order. You pay after you order." },
   { on: "/shop", at: '[data-tour="close"]', press: true, optional: true, title: "Close it", text: "Press the X." },
   { on: "/shop", at: '[data-tour="walls"]', press: true, title: "Press Walls", text: "Related stickers, side by side." },
   { on: "/shop", at: nav("/cart"), press: true, title: "Press Cart", text: "See where stickers wait." },
@@ -122,7 +122,7 @@ export function Tour({ ready }: { ready: boolean }) {
       <div className={dim} style={{ left: 0, right: 0, top: b.b, bottom: 0 }} />
       <div className={dim} style={{ left: 0, width: b.l, top: b.t, height: b.b - b.t }} />
       <div className={dim} style={{ left: b.r, right: 0, top: b.t, height: b.b - b.t }} />
-      <div aria-hidden="true" className={`fixed border-2 border-dashed border-white ${s.press ? "tour-ring" : "pointer-events-auto"}`} style={{ left: box!.x, top: box!.y, width: box!.w, height: box!.h }} />
+      <div aria-hidden="true" className={`fixed border-2 border-dashed border-white ${s.press ? "tour-ring" : s.tap ? "" : "pointer-events-auto"}`} style={{ left: box!.x, top: box!.y, width: box!.w, height: box!.h }} />
     </> : <div className={dim} style={{ inset: 0 }} />}
     {path && <svg aria-hidden="true" className="tour-arrow fixed inset-0 size-full" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <defs><marker id="tour-head" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="16" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto"><path d="M 2 1 L 10 6 L 2 11" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></marker></defs>

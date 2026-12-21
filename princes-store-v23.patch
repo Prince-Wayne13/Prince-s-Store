@@ -1,0 +1,226 @@
+diff --git a/index.html b/index.html
+index 3bffa51..8ead4e9 100644
+--- a/index.html
++++ b/index.html
+@@ -3,7 +3,7 @@
+   <head>
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+-    <meta name="theme-color" content="#EEE9DF" />
++    <meta name="theme-color" content="#FAF8F4" />
+     <title>Prince Wayne: stickers for whatever you are into</title>
+     <script>try{var t=JSON.parse(localStorage.getItem("ps.theme"))}catch(e){}document.documentElement.dataset.theme=t==="dark"?"dark":"light"</script>
+   </head>
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index 76c4172..bd7132f 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -14,7 +14,6 @@ import Board from "../pages/Board"
+ import Ideas from "../pages/Ideas"
+ import Welcome from "../pages/Welcome"
+ import Interests from "../pages/Interests"
+-import { CursorGrid } from "../components/CursorGrid"
+ import Account from "../pages/Account"
+ import OrderPage from "../pages/Order"
+ import Admin from "../pages/Admin"
+@@ -48,5 +47,5 @@ export default function App() {
+   if (k === "start" || k === "login" || k === "signup" || k === "reset") return <Login key={k} mode={k} />
+   const ask = !!me && getTaste().done && Date.now() - read("tasteCheck", 0) > 30 * 86400000
+     const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "privacy" ? <Privacy /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
+-  return (<div className="app-pad min-h-dvh"><CursorGrid /><Nav /><Toasts />{k !== "admin" && <PageTip />}{k !== "admin" && <Tour ready={r.path === "/" && !!(me || guest) && getTaste().done} />}{ask && <div role="dialog" aria-label="Your interests" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-[420px] border border-border bg-card p-4 shadow-xl"><p className="font-semibold">Still into {getTaste().topics.join(", ") || "the same things"}?</p><div className="mt-3 flex gap-4"><button className="underline" onClick={() => write("tasteCheck", Date.now())}>Yes</button><a className="underline" href="#/interests" onClick={() => write("tasteCheck", Date.now())}>Change</a></div></div>}{page}<Footer /></div>)
++  return (<div className="app-pad min-h-dvh"><Nav /><Toasts />{k !== "admin" && <PageTip />}{k !== "admin" && <Tour ready={r.path === "/" && !!(me || guest) && getTaste().done} />}{ask && <div role="dialog" aria-label="Your interests" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-[420px] border border-border bg-card p-4 shadow-xl"><p className="font-semibold">Still into {getTaste().topics.join(", ") || "the same things"}?</p><div className="mt-3 flex gap-4"><button className="underline" onClick={() => write("tasteCheck", Date.now())}>Yes</button><a className="underline" href="#/interests" onClick={() => write("tasteCheck", Date.now())}>Change</a></div></div>}{page}<Footer /></div>)
+ }
+diff --git a/src/app/Shell.tsx b/src/app/Shell.tsx
+index ccbf911..cee648e 100644
+--- a/src/app/Shell.tsx
++++ b/src/app/Shell.tsx
+@@ -12,7 +12,7 @@ type L = [string, string, IconName]
+ const MAIN: L[] = [["Home", "/", "home"], ["Shop", "/shop", "box"], ["Packs", "/packs", "gift"], ["Custom", "/custom", "image"], ["Orders", "/orders", "receipt"]]
+ const MORE: L[] = [["Sizes", "/sizes", "sliders"], ["My interests", "/interests", "heart"], ["Winners", "/winners", "trophy"], ["Pulls board", "/board", "file"], ["Suggestions", "/ideas", "chat"], ["FAQ", "/faq", "help"], ["Log in", "/login", "user"]]
+ const theme = () => document.documentElement.dataset.theme ?? "light"
+-export const toggleTheme = () => { const t = theme() === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#1B2632" : "#EEE9DF"); write("theme", t) }
++export const toggleTheme = () => { const t = theme() === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#131B24" : "#FAF8F4"); write("theme", t) }
+ export const isDark = () => (read("theme", theme()) === "dark")
+ const icon = "grid size-11 shrink-0 place-items-center"
+ // One line under the names a tester did not understand (Test 1, issue 6)
+diff --git a/src/components/CursorGrid.tsx b/src/components/CursorGrid.tsx
+deleted file mode 100644
+index 0b1048e..0000000
+--- a/src/components/CursorGrid.tsx
++++ /dev/null
+@@ -1,11 +0,0 @@
+-import { useEffect } from "react"
+-// One grid behind every page; a brighter copy and a soft glow follow the pointer or finger.
+-export function CursorGrid() {
+-  useEffect(() => {
+-    let raf = 0, x = 0, y = 0
+-    const mv = (e: PointerEvent) => { x = e.clientX; y = e.clientY; raf ||= requestAnimationFrame(() => { raf = 0; const s = document.documentElement.style; s.setProperty("--mx", x + "px"); s.setProperty("--my", y + "px") }) }
+-    addEventListener("pointermove", mv); addEventListener("pointerdown", mv)
+-    return () => { removeEventListener("pointermove", mv); removeEventListener("pointerdown", mv); cancelAnimationFrame(raf) }
+-  }, [])
+-  return <div aria-hidden="true" className="cgrid"><div className="cgrid-wash" /><div className="cgrid-base" /><div className="cgrid-glow" /><div className="cgrid-hi" /></div>
+-}
+diff --git a/src/components/StickerFeed.tsx b/src/components/StickerFeed.tsx
+index 8c18c1f..e7437e2 100644
+--- a/src/components/StickerFeed.tsx
++++ b/src/components/StickerFeed.tsx
+@@ -4,29 +4,35 @@ import { mk, SIZES } from "../data/sizes"
+ import type { Sticker } from "../data/stickers"
+ import { collectionOf, restockShort, soldOut, type Badge } from "../lib/catalog"
+ import { Heart } from "./Heart"
+-import { tagColors } from "./Tag"
+ import { ViewToggle, type View } from "./ViewToggle"
+ 
+ // The scroll view: one sticker per screen, snapping into place like a feed. It sits between the header and the bottom bar,
+ // so each wall is as tall as the phone allows. Same list, same filters, same pop-up as the grid: it is only another way to look.
+ export function StickerFeed({ list, tagOf, onOpen, view, onView }: { list: Sticker[]; tagOf: (s: Sticker) => Badge | null; onOpen: (s: Sticker) => void; view: View; onView: (v: View) => void }) {
+   const box = useRef<HTMLDivElement>(null), [i, setI] = useState(0)
++  // Pull down on the first sticker for a fresh order, as in short video apps.
++  const [seed, setSeed] = useState(0), [pull, setPull] = useState(0), start = useRef<number | null>(null)
++  const rank = (id: string) => [...id + seed].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, seed)
++  const shown = seed ? [...list].sort((a, b) => rank(a.id) - rank(b.id)) : list
++  const end = () => { if (pull > 70) { setSeed((n) => n + 1); box.current?.scrollTo(0, 0); setI(0) } start.current = null; setPull(0) }
+   useEffect(() => { box.current?.focus({ preventScroll: true }) }, []) // arrow keys and space work straight away
+   const onScroll = () => { const el = box.current; if (el) setI(Math.round(el.scrollTop / Math.max(1, el.clientHeight))) }
+   return (<section className="feed" aria-label="Sticker feed">
+     <div className="feed-bar"><ViewToggle view={view} onView={onView} /><span className="mono text-[13px] text-muted-foreground" aria-live="polite">{Math.min(i + 1, list.length)} of {list.length}</span></div>
+-    <div ref={box} tabIndex={0} aria-label="Stickers, one per screen. Scroll for the next one." className="feed-scroll" onScroll={onScroll}>
+-      {list.map((s, k) => { const out = soldOut(s), b = tagOf(s), likes = s.likes ?? 0
++    {pull > 20 && <span className="feed-pull" role="status">{pull > 70 ? "Let go to refresh" : "Pull to refresh"}</span>}
++    <div ref={box} tabIndex={0} aria-label="Stickers, one per screen. Scroll for the next one." className="feed-scroll" onScroll={onScroll}
++      onTouchStart={(e) => { start.current = box.current!.scrollTop <= 0 ? e.touches[0].clientY : null }}
++      onTouchMove={(e) => { if (start.current !== null) setPull(Math.max(0, e.touches[0].clientY - start.current)) }} onTouchEnd={end} onTouchCancel={end}>
++      {shown.map((s, k) => { const out = soldOut(s), b = tagOf(s), likes = s.likes ?? 0
+         return (<article key={s.id} className="feed-wall" aria-label={s.name}>
++          {Math.abs(k - i) < 2 && <img className="feed-back" src={s.src} alt="" />}
+           <button className="feed-pic" aria-label={`Open ${s.name}`} onClick={() => onOpen(s)}><img src={s.src} alt="" loading={k < 2 ? "eager" : "lazy"} />
+-            {k === 0 && i === 0 && list.length > 1 && <span className="feed-nudge" aria-hidden="true">Scroll for more</span>}</button>
+-          <div className="feed-info soft soft-card">
+-            <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-[18px] font-bold leading-tight">{s.name}</p>
+-              <p className="text-[13px] text-muted-foreground">{collectionOf(s)}{likes >= 3 ? ` · ♥ ${likes}` : ""}</p></div><Heart s={s} /></div>
+-            <div className="mt-2 flex items-center gap-3"><div className="min-w-0 flex-1">
+-              {b && <span className={`mr-2 inline-block rounded-full px-2 py-0.5 text-[12px] font-bold ${tagColors(b)}`}>{b.text}</span>}
+-              {out ? <span className="text-[14px] text-muted-foreground">{restockShort(s)}</span> : <span className="text-[14px] text-muted-foreground">From <b className="text-[18px] text-foreground">{mk(SIZES[0].price)}</b></span>}</div>
+-              <Btn variant="flame" onClick={() => onOpen(s)}>{out ? "Tell me when back" : "Choose size"}</Btn></div></div>
++            {k === 0 && i === 0 && list.length > 1 && <span className="feed-nudge" aria-hidden="true">Swipe up for more</span>}</button>
++          <div className="feed-info">
++            <div className="flex items-end justify-between gap-3"><div className="min-w-0"><p className="truncate text-[20px] font-bold leading-tight">{s.name}</p>
++              <p className="text-[13px] opacity-80">{collectionOf(s)}{likes >= 3 ? ` · ♥ ${likes}` : ""}{b ? ` · ${b.text}` : ""}</p>
++              <p className="text-[14px]">{out ? restockShort(s) : `From ${mk(SIZES[0].price)}`}</p></div><Heart s={s} /></div>
++            <Btn variant="flame" className="mt-3 w-full" onClick={() => onOpen(s)}>{out ? "Tell me when back" : "Choose size"}</Btn></div>
+         </article>) })}
+     </div></section>)
+ }
+diff --git a/src/components/Tour.tsx b/src/components/Tour.tsx
+index d45926b..4816f96 100644
+--- a/src/components/Tour.tsx
++++ b/src/components/Tour.tsx
+@@ -6,14 +6,14 @@ import { PAGE_TIPS } from "./PageTip"
+ 
+ // Page by page, easiest first. A "press" step waits until the person presses the thing;
+ // the step after it explains what that did. Short text first, the detail sits behind "Why this matters".
+-type Step = { on: string; at?: string; press?: boolean; optional?: boolean; title: string; text: string; why?: string }
++type Step = { on: string; at?: string; press?: boolean; optional?: boolean; tap?: boolean; title: string; text: string; why?: string }
+ const nav = (p: string) => `header a[href="#${p}"], nav a[href="#${p}"]`
+ const STEPS: Step[] = [
+   { on: "/", title: "Welcome to Prince Wayne", text: "A short tour. Press what I point at." },
+   { on: "/", at: nav("/shop"), press: true, title: "Press Shop", text: "That's where the stickers are.", why: "Every sticker we sell is on that page." },
+   { on: "/shop", at: 'input[aria-label="Search"]', title: "Find a sticker", text: "Type a name, or just scroll." },
+   { on: "/shop", at: '[data-tour="choose"]', press: true, optional: true, title: "Tap a sticker", text: "Tap a picture to open it." },
+-  { on: "/shop", at: '[data-tour="sizes"]', optional: true, title: "Pick a size", text: "The price changes with the size.", why: "\"Add to cart\" saves the sticker until you order. You pay after you order." },
++  { on: "/shop", at: '[data-tour="sizes"]', optional: true, tap: true, title: "Pick a size", text: "The price changes with the size.", why: "\"Add to cart\" saves the sticker until you order. You pay after you order." },
+   { on: "/shop", at: '[data-tour="close"]', press: true, optional: true, title: "Close it", text: "Press the X." },
+   { on: "/shop", at: '[data-tour="walls"]', press: true, title: "Press Walls", text: "Related stickers, side by side." },
+   { on: "/shop", at: nav("/cart"), press: true, title: "Press Cart", text: "See where stickers wait." },
+@@ -122,7 +122,7 @@ export function Tour({ ready }: { ready: boolean }) {
+       <div className={dim} style={{ left: 0, right: 0, top: b.b, bottom: 0 }} />
+       <div className={dim} style={{ left: 0, width: b.l, top: b.t, height: b.b - b.t }} />
+       <div className={dim} style={{ left: b.r, right: 0, top: b.t, height: b.b - b.t }} />
+-      <div aria-hidden="true" className={`fixed border-2 border-dashed border-white ${s.press ? "tour-ring" : "pointer-events-auto"}`} style={{ left: box!.x, top: box!.y, width: box!.w, height: box!.h }} />
++      <div aria-hidden="true" className={`fixed border-2 border-dashed border-white ${s.press ? "tour-ring" : s.tap ? "" : "pointer-events-auto"}`} style={{ left: box!.x, top: box!.y, width: box!.w, height: box!.h }} />
+     </> : <div className={dim} style={{ inset: 0 }} />}
+     {path && <svg aria-hidden="true" className="tour-arrow fixed inset-0 size-full" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+       <defs><marker id="tour-head" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="16" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto"><path d="M 2 1 L 10 6 L 2 11" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></marker></defs>
+diff --git a/src/styles/index.css b/src/styles/index.css
+index 6432627..f88baba 100644
+--- a/src/styles/index.css
++++ b/src/styles/index.css
+@@ -2,9 +2,9 @@
+ 
+ /* ---------- Semantic tokens (shadcn names). Source of truth: deliverables/02-token-sheet.md ---------- */
+ :root {
+-  --background: #EEE9DF;      /* page */
++  --background: #FAF8F4;      /* page */
+   --foreground: #0F1822;      /* text, 15:1 on paper */
+-  --card: #F5F2EB;            /* paper */
++  --card: #FFFFFF;            /* paper */
+   --card-foreground: #0F1822;
+   --muted: #E3DDD0;           /* surface 2 */
+   --muted-foreground: #36414F;
+@@ -187,23 +187,14 @@ h1:focus, h1:focus-visible { outline: none; }
+ /* ---------- dark theme: same palette, roles swapped ---------- */
+ :root { color-scheme: light; --wash: #D5E1EC; --grid-line: rgba(15,24,34,.15); --grid-hi: rgba(138,59,36,.75); --glow: rgba(255,177,98,.3); }
+ :root[data-theme="dark"] { color-scheme: dark;
+-  --background: #1B2632; --foreground: #EEE9DF; --card: #22303F; --card-foreground: #EEE9DF; --muted: #2C3B4D; --muted-foreground: #DAD3C4;
++  --background: #131B24; --foreground: #EEE9DF; --card: #1E2A37; --card-foreground: #EEE9DF; --muted: #2C3B4D; --muted-foreground: #DAD3C4;
+   --primary: #EEE9DF; --primary-foreground: #1B2632; --accent: #FFB162; --accent-foreground: #1B2632; --border: #3B4C61; --ring: #FFB162;
+   --destructive: #F09A80; --destructive-foreground: #1B2632; --footer: #131B24; --footer-line: #2C3B4D;
+   --wash: #2A4058; --grid-line: rgba(238,233,223,.12); --grid-hi: rgba(255,177,98,.7); --glow: rgba(255,177,98,.16); }
+ /* ---------- cursor grid behind every page ---------- */
+-.cgrid, .cgrid > div { position: fixed; inset: 0; pointer-events: none; }
+-.cgrid { z-index: -1; }
+ /* One calm, solid colour behind everything (paper with a cool tint) so dark text always reads and the navy, rust and flame of the UI sit on it in harmony.
+    Older phones that cannot mix colours fall back to the same tint at 25%. */
+-.cgrid-wash { background: var(--wash); opacity: .25; }
+-@supports (background: color-mix(in srgb, red, blue)) { .cgrid-wash { background: color-mix(in srgb, var(--wash) 35%, var(--background)); opacity: 1; } }
+-.cgrid-base, .cgrid-hi { background-image: linear-gradient(to right, var(--line) 1px, transparent 1px), linear-gradient(to bottom, var(--line) 1px, transparent 1px); background-size: 28px 28px; }
+-.cgrid-base { display: none; } .cgrid-base { --line: var(--grid-line); } .cgrid-hi { --line: var(--grid-hi); -webkit-mask-image: radial-gradient(200px 200px at var(--mx,-999px) var(--my,-999px), #000, transparent); mask-image: radial-gradient(200px 200px at var(--mx,-999px) var(--my,-999px), #000, transparent); }
+-.cgrid-glow { background: radial-gradient(260px 260px at var(--mx,-999px) var(--my,-999px), var(--glow), transparent); }
+ /* The cursor grid is a whisper: 20% strength, the grid lines and the glow alike. */
+-.cgrid-hi, .cgrid-glow { opacity: .2; }
+-@media (prefers-reduced-motion: reduce) { .cgrid-hi, .cgrid-glow { display: none; } }
+ /* boxed content sits on paper so the grid never runs through text */
+ @layer components { .border-border { background-color: var(--card); } }
+ 
+@@ -325,20 +316,32 @@ a.scard:active, button.scard:not(:disabled):active { scale: .97; translate: 0 0;
+ /* ---------- Scroll feed: one sticker per screen, snapping like a feed. Sits between the header and the bottom bar, so it is as tall as the phone allows. ---------- */
+ .feed { position: fixed; z-index: 29; left: 0; right: 0; top: 4rem; bottom: calc(var(--bar) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; background-color: var(--sheet); }
+ @media (min-width: 1024px) { .feed { bottom: 0; } }
+-.feed-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; background: var(--background); border-bottom: 1px solid var(--border); }
+-.feed-scroll { flex: 1; min-height: 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background-image: radial-gradient(rgba(0,0,0,.07) 1px, transparent 1.2px); background-size: 14px 14px; }
+-.feed-wall { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: grid; grid-template-rows: minmax(0, 1fr) auto; padding: 12px 12px 12px; gap: 10px; }
+-.feed-pic { position: relative; min-height: 0; display: grid; place-items: center; }
+-.feed-pic img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; width: auto; height: auto; border: 4px solid #fff; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.35); background: #fff; }
+-.feed-info { max-width: 520px; width: 100%; margin: 0 auto; padding: 14px 16px; }
+-.feed-nudge { white-space: nowrap; position: absolute; left: 50%; top: 4px; translate: -50% 0; font: 600 12px var(--font-mono); background: rgba(15,24,34,.78); color: #fff; padding: 4px 10px; border-radius: 999px; pointer-events: none; animation: nudge 1.6s var(--ease) infinite; }
+-@keyframes nudge { 50% { translate: -50% -4px; } }
++.feed { background: #0E141B; color: #fff; }
++.feed-bar { position: absolute; z-index: 2; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; }
++.feed-bar .seg { background: rgba(255,255,255,.14); padding: 2px; }
++.feed-bar .seg button { height: 32px; padding: 0 11px; gap: 5px; font-size: 12px; color: #fff; }
++.feed-bar .seg button[aria-pressed="true"] { color: #0F1822; }
++.feed-bar .seg svg { width: 14px; height: 14px; }
++.feed-scroll { flex: 1; min-height: 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
++.feed-wall { position: relative; isolation: isolate; overflow: hidden; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; padding: 56px 16px 14px; gap: 12px; }
++.feed-back { position: absolute; z-index: -1; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(36px) brightness(.35); }
++.feed-pic { position: relative; flex: 1; min-height: 0; }
++.feed-pic img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; border-radius: 14px; }
++.feed-info { width: 100%; max-width: 520px; margin: 0 auto; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
++.feed-info .heart { --card: #fff; --card-foreground: #0F1822; text-shadow: none; }
++.feed-nudge { white-space: nowrap; position: absolute; left: 50%; bottom: 8px; translate: -50% 0; font-size: 12px; background: rgba(15,24,34,.78); padding: 4px 10px; border-radius: 999px; pointer-events: none; }
++.feed-pull { position: absolute; z-index: 3; left: 50%; top: 52px; translate: -50% 0; white-space: nowrap; background: #fff; color: #0F1822; font-weight: 600; font-size: 13px; padding: 6px 14px; border-radius: 999px; }
+ html:has(.feed) { overflow: hidden; }
+ /* Everything behind the feed is hidden from the eye, the keyboard and screen readers, so nobody tabs into controls they cannot see. */
+ html:has(.feed) #main > :not(.feed) { visibility: hidden; }
+ .feed { visibility: visible; }
+-@media (prefers-reduced-motion: reduce) { .feed-nudge { animation: none; } .feed-scroll { scroll-behavior: auto; } }
++@media (prefers-reduced-motion: reduce) { .feed-scroll { scroll-behavior: auto; } }
+ 
+ /* A page tip never covers the sticker's price card: with the feed open it sits at the top, and on wide screens it sits on the left. */
+ @media (min-width: 1024px) { .page-tip { right: auto; left: 1.5rem; } }
+ html:has(.feed) .page-tip { bottom: auto; top: calc(4rem + 3.75rem); }
++
++/* Pop-ups opened from the Scroll view must be seen, and tips stay out of the way there. */
++.modal { visibility: visible; }
++html:has(.feed) .page-tip { display: none; }
++.feed-bar > span { color: rgba(255,255,255,.75); }

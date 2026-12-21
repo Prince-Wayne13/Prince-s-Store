@@ -14,7 +14,6 @@ import Board from "../pages/Board"
 import Ideas from "../pages/Ideas"
 import Welcome from "../pages/Welcome"
 import Interests from "../pages/Interests"
-import { CursorGrid } from "../components/CursorGrid"
 import Account from "../pages/Account"
 import OrderPage from "../pages/Order"
 import Admin from "../pages/Admin"
@@ -48,5 +47,5 @@ export default function App() {
   if (k === "start" || k === "login" || k === "signup" || k === "reset") return <Login key={k} mode={k} />
   const ask = !!me && getTaste().done && Date.now() - read("tasteCheck", 0) > 30 * 86400000
     const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "privacy" ? <Privacy /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
-  return (<div className="app-pad min-h-dvh"><CursorGrid /><Nav /><Toasts />{k !== "admin" && <PageTip />}{k !== "admin" && <Tour ready={r.path === "/" && !!(me || guest) && getTaste().done} />}{ask && <div role="dialog" aria-label="Your interests" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-[420px] border border-border bg-card p-4 shadow-xl"><p className="font-semibold">Still into {getTaste().topics.join(", ") || "the same things"}?</p><div className="mt-3 flex gap-4"><button className="underline" onClick={() => write("tasteCheck", Date.now())}>Yes</button><a className="underline" href="#/interests" onClick={() => write("tasteCheck", Date.now())}>Change</a></div></div>}{page}<Footer /></div>)
+  return (<div className="app-pad min-h-dvh"><Nav /><Toasts />{k !== "admin" && <PageTip />}{k !== "admin" && <Tour ready={r.path === "/" && !!(me || guest) && getTaste().done} />}{ask && <div role="dialog" aria-label="Your interests" className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-[420px] border border-border bg-card p-4 shadow-xl"><p className="font-semibold">Still into {getTaste().topics.join(", ") || "the same things"}?</p><div className="mt-3 flex gap-4"><button className="underline" onClick={() => write("tasteCheck", Date.now())}>Yes</button><a className="underline" href="#/interests" onClick={() => write("tasteCheck", Date.now())}>Change</a></div></div>}{page}<Footer /></div>)
 }
