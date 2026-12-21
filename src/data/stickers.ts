@@ -1,7 +1,7 @@
 import catalog from "./catalog.json"
 export type Tier = "common" | "rare" | "epic" | "legendary"
 export type Sticker = { id: string; src: string; tier: Tier; name: string; anime: string; topic: string; gender?: "girls" | "guys" | null; off?: boolean; source?: "ordered" | "made"; stock?: number; days?: number; likes?: number; hot?: number; restock_on?: string }
-export const TOPICS = ["Anime", "Cartoons", "Memes", "Gaming", "Sports", "Music", "Quotes", "Faith", "Style", "Cars", "Coding", "Engineering", "Finance", "Health", "Accounting", "Business"]
+export const TOPICS = ["Anime", "Cartoons", "Movies & TV", "Memes", "Gaming", "Sports", "Music", "Quotes", "Faith", "Aesthetic", "Fashion", "Books", "Cars", "Coding", "Engineering", "Finance", "Health", "Accounting", "Business"]
 export const STICKERS = catalog as Sticker[]
 export const PACK_SIZE: Record<Tier, string> = { common: "3 x 5", rare: "4 x 4", epic: "4 x 6", legendary: "up to 4 x 6" }
 export const LIST_PRICE: Record<Tier, number> = { common: 800, rare: 800, epic: 950, legendary: 1425 }
