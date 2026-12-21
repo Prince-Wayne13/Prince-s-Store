@@ -21,7 +21,7 @@ export const saveTaste = (t: Taste) => { write("taste", t); syncTaste(t) }
 // Anime stickers are learned by title, everything else by topic.
 export const keyOf = (s: Sticker) => (s.topic === "Anime" ? s.anime : s.topic)
 export const weights = (t: Taste): Record<string, number> => {
-  const w: Record<string, number> = {}, add = (a: string, n: number) => { if (a !== "Other" && a !== "Quotes") w[a] = (w[a] ?? 0) + n }
+  const w: Record<string, number> = {}, add = (a: string, n: number) => { if (a !== "Other") w[a] = (w[a] ?? 0) + n }
   t.topics.forEach((a) => add(a, 2))
   t.rank.slice(0, 10).forEach((a, i) => add(a, 3 - i * 0.25))
   t.watched.forEach((a) => add(a, 0.6))

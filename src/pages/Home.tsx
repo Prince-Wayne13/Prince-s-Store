@@ -1,13 +1,13 @@
 import { liveStickers } from "../lib/catalog"
 import { Link } from "../app/ui"
 import { Icon } from "../ui/icons"
-import { getTaste, score, weights } from "../lib/taste"
+import { getTaste } from "../lib/taste"
+import { rank } from "../lib/feed"
 import { TOPICS } from "../data/stickers"
 import { CutoutCard, HeroSlides } from "../components/blocks"
 import { StickerWall } from "../components/StickerWall"
 import { getPublicReviews, loadReviews } from "../lib/posts"
 import { useTick } from "../lib/server"
-const order = { legendary: 0, epic: 1, rare: 2, common: 3 }
 const CARDS = [
   { src: "/hero/itachi.webp", pin: "Browse", label: "01", title: "Stickers", description: "Pick the exact sticker you want.", cta: "Shop stickers", href: "#/shop" },
   { src: "/hero/law.webp", pin: "Surprise", label: "02", title: "Packs", description: "5 or 10 surprise stickers, worth at least what you pay.", cta: "Open a pack", href: "#/packs" },
@@ -15,7 +15,7 @@ const CARDS = [
   { src: "/hero/ace.webp", pin: "Help", label: "04", title: "How it works", description: "Spins and ordering, in short.", cta: "Read the FAQ", href: "#/faq" },
 ]
 export default function Home() {
-  useTick(); const w = weights(getTaste()), mine = getTaste().topics, topics = [...mine, ...TOPICS.filter((t) => !mine.includes(t))], FEATURED = [...liveStickers()].sort((a, b) => score(w, b) - score(w, a) || order[a.tier] - order[b.tier]).slice(0, 6), reviews = getPublicReviews().slice(0, 3)
+  useTick(); const mine = getTaste().topics, topics = [...mine, ...TOPICS.filter((t) => !mine.includes(t))], FEATURED = rank(liveStickers()).slice(0, 6), reviews = getPublicReviews().slice(0, 3)
   return (<main id="main" className="home-depth">
     <div className="mt-6 pb-4"><div className="wrap">
       <HeroSlides>

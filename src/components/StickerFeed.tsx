@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react"
 import { Btn } from "../app/ui"
 import { mk, SIZES } from "../data/sizes"
 import type { Sticker } from "../data/stickers"
-import { collectionOf, restockShort, soldOut, type Badge } from "../lib/catalog"
+import { rank } from "../lib/feed"
+import { collectionOf, genderLabel, restockShort, soldOut, type Badge } from "../lib/catalog"
 import { Heart } from "./Heart"
 import { ViewToggle, type View } from "./ViewToggle"
 
@@ -12,8 +13,7 @@ export function StickerFeed({ list, tagOf, onOpen, view, onView }: { list: Stick
   const box = useRef<HTMLDivElement>(null), [i, setI] = useState(0)
   // Pull down on the first sticker for a fresh order, as in short video apps.
   const [seed, setSeed] = useState(0), [pull, setPull] = useState(0), start = useRef<number | null>(null)
-  const rank = (id: string) => [...id + seed].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, seed)
-  const shown = seed ? [...list].sort((a, b) => rank(a.id) - rank(b.id)) : list
+  const shown = seed ? rank(list, { seed }) : list // a fresh order that still follows their taste
   const end = () => { if (pull > 70) { setSeed((n) => n + 1); box.current?.scrollTo(0, 0); setI(0) } start.current = null; setPull(0) }
   useEffect(() => { box.current?.focus({ preventScroll: true }) }, []) // arrow keys and space work straight away
   const onScroll = () => { const el = box.current; if (el) setI(Math.round(el.scrollTop / Math.max(1, el.clientHeight))) }
@@ -30,7 +30,7 @@ export function StickerFeed({ list, tagOf, onOpen, view, onView }: { list: Stick
             {k === 0 && i === 0 && list.length > 1 && <span className="feed-nudge" aria-hidden="true">Swipe up for more</span>}</button>
           <div className="feed-info">
             <div className="flex items-end justify-between gap-3"><div className="min-w-0"><p className="truncate text-[20px] font-bold leading-tight">{s.name}</p>
-              <p className="text-[13px] opacity-80">{collectionOf(s)}{likes >= 3 ? ` · ♥ ${likes}` : ""}{b ? ` · ${b.text}` : ""}</p>
+              <p className="text-[13px] opacity-80">{collectionOf(s)}{genderLabel(s) ? ` · ${genderLabel(s)}` : ""}{likes >= 3 ? ` · ♥ ${likes}` : ""}{b ? ` · ${b.text}` : ""}</p>
               <p className="text-[14px]">{out ? restockShort(s) : `From ${mk(SIZES[0].price)}`}</p></div><Heart s={s} /></div>
             <Btn variant="flame" className="mt-3 w-full" onClick={() => onOpen(s)}>{out ? "Tell me when back" : "Choose size"}</Btn></div>
         </article>) })}

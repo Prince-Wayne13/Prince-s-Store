@@ -136,8 +136,8 @@ export function Tour({ ready }: { ready: boolean }) {
       <div className="mt-3 h-1 bg-muted"><div className="h-1 bg-[var(--flame)]" style={{ width: `${((i + 1) / STEPS.length) * 100}%` }} /></div>
       <div className="mt-3 flex items-center justify-between gap-2">
         {i + 1 < STEPS.length ? <Btn variant="secondary" onClick={done}>End tour</Btn> : <span />}
-        {s.press && !lost && <span className="t-caption text-muted-foreground">Try it, or press Next</span>}
-        <Btn onClick={() => { if (!s.press) return next(); const x = find(s.at); if (s.at?.includes("close") && x) x.click(); else set(i + (s.jump ?? 1)) }}>{i === 0 ? "Start the tour" : i + 1 === STEPS.length ? "Finish" : "Next"}</Btn>
+        {s.press && !lost && <span className="t-caption text-muted-foreground">Press the highlighted button</span>}
+        {(!s.press || lost) && <Btn onClick={() => { if (!s.press) return next(); const x = find(s.at); if (s.at?.includes("close") && x) x.click(); else set(i + (s.jump ?? 1)) }}>{i === 0 ? "Start the tour" : i + 1 === STEPS.length ? "Finish" : "Next"}</Btn>}
       </div>
     </div></div>)
 }

@@ -1,0 +1,589 @@
+diff --git a/README.md b/README.md
+index 6d670d1..16c9205 100644
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,6 @@
+ # Prince's Store (demo)
+ 
+-Sticker shop for every interest (anime, memes, coding, money, health and more). The non-anime pictures in `public/stickers/topics` are placeholders. Built with Vite and React, in the T-Tech look with the new colours.
++Sticker shop for every interest (anime, memes, coding, money, health and more). Real pictures are in `public/stickers` (804 WebP). The old `s01`-`s52` pictures and the SVGs in `public/stickers/topics` are placeholders and should stay hidden. Built with Vite and React, in the T-Tech look with the new colours.
+ 
+ ## Run it on your computer
+ 1. Install Node.js (version 20 or newer).
+@@ -17,7 +17,10 @@ Sticker shop for every interest (anime, memes, coding, money, health and more).
+ - Onboarding (search, ranking, swipe deck that adapts), My anime, Account, Order page, Custom with a 2-minute voice note, and the Admin screens are built.
+ - Spins, rests, pauses, streaks, the Legendary meter, rewards, orders and monthly winners are decided and saved on the server (run migrations 0001 to 0006). The cart and taste are still saved on the phone.
+ - The admin passcode ("admin") sits in the page code. It is a demo gate, not security.
+-- Sticker pictures are your placeholders in `public/stickers`. Tiers (Common to Legendary) are handed out by position for now.
++- All 804 stickers are tier Common for now.
++
++## How the shop decides what to show first
++One function, `rank()` in `src/lib/feed.ts`, orders stickers for the shop grid, the scroll view, walls and the home sheet. It adds up what the buyer told us (`taste.ts`: genres, girls/guys, anime ranking, swipes) and what they do (look, like, wish, cart, buy; fades over 14 days). It keeps the same genre from appearing more than twice in a row, and puts one sticker from outside their taste about every 6th place (daily, not on searches or filters). Pull down on the scroll view for a fresh order.
+ 
+ ## Before going public
+ - The flip card in `src/vendor` came from the shared folder, whose notes say its licence is unknown. Check it first.
+diff --git a/index.html b/index.html
+index 8ead4e9..491779d 100644
+--- a/index.html
++++ b/index.html
+@@ -5,7 +5,7 @@
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+     <meta name="theme-color" content="#FAF8F4" />
+     <title>Prince Wayne: stickers for whatever you are into</title>
+-    <script>try{var t=JSON.parse(localStorage.getItem("ps.theme"))}catch(e){}document.documentElement.dataset.theme=t==="dark"?"dark":"light"</script>
++    <script>try{var t=JSON.parse(localStorage.getItem("ps.theme"))}catch(e){}if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;if(t==="dark")document.querySelector('meta[name="theme-color"]').setAttribute("content","#131B24")</script>
+   </head>
+   <body>
+     <div id="root"></div>
+diff --git a/src/app/Shell.tsx b/src/app/Shell.tsx
+index cee648e..7a1425d 100644
+--- a/src/app/Shell.tsx
++++ b/src/app/Shell.tsx
+@@ -30,6 +30,8 @@ export function Nav() {
+     else if (was.current === "more" && trigger.current && (!document.activeElement || document.activeElement === document.body || menu.current?.contains(document.activeElement))) trigger.current.focus()
+     was.current = open
+   }, [open])
++  // On a phone only Home shows the top bar. Every other page has the bottom bar, so the top one only took space.
++  const bare = r.path !== "/"
+   const on = (p: string) => (p === "/" ? r.path === "/" : r.path.startsWith(p))
+   const next = REWARD_STEPS.find((s) => s.at > os.n)?.at ?? 5
+   const toggle = (k: "streak" | "more", e: MouseEvent<HTMLElement>) => { trigger.current = e.currentTarget; setOpen(open === k ? "" : k) }
+@@ -43,7 +45,7 @@ export function Nav() {
+   const nav = (p: string) => (e: MouseEvent<HTMLAnchorElement>) => to(e, p)
+   return (<>
+     {open && <div className="modal fixed inset-0 z-30 bg-black/20" onClick={() => setOpen("")} />}
+-    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur"><div className="wrap relative flex h-16 items-center gap-1 !px-3 md:!px-6">
++    <header className={cx("sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur", bare && "nav-bare max-lg:hidden")}><div className="wrap relative flex h-16 items-center gap-1 !px-3 md:!px-6">
+       <a href="#/" onClick={nav("/")} className="display mr-auto !text-[20px] !leading-none">Prince Wayne</a>
+       <nav aria-label="Main" className="mr-auto hidden items-center lg:flex">{MAIN.map(([l, p]) => <a key={p} href={"#" + p} onClick={nav(p)} aria-current={on(p) ? "page" : undefined} className={cx("relative px-3 py-2 font-semibold", !on(p) && "text-muted-foreground")}>{l}{on(p) && <span className="absolute inset-x-3 bottom-0 h-[2px] bg-accent" />}</a>)}
+         <button data-tour="more" aria-expanded={open === "more"} aria-haspopup="true" onClick={(e) => toggle("more", e)} className="flex items-center gap-1 px-3 py-2 font-semibold text-muted-foreground">More <Icon name="chevDown" size={14} /></button></nav>
+@@ -57,10 +59,14 @@ export function Nav() {
+       {open === "streak" && <div role="dialog" aria-label="Your streaks" className="absolute right-3 top-[66px] max-h-[75dvh] w-[min(360px,calc(100vw-24px))] overflow-y-auto overscroll-contain border border-border p-4 shadow-xl"><StreakPanel /><a href="#/account" className="mt-3 inline-block font-semibold text-accent underline">Open your profile</a></div>}
+     </div></header>
+     {open === "more" && <div ref={menu} data-tour="menu" role="dialog" aria-label="More" className="more-menu fixed inset-x-0 z-40 flex flex-col border border-border shadow-xl lg:inset-x-auto lg:right-[max(24px,calc((100vw-1200px)/2))] lg:top-16 lg:w-60">
+-      <div className="grid min-h-0 flex-1 grid-cols-2 overflow-y-auto overscroll-contain p-2 lg:block"><div className="contents lg:hidden">{[MAIN[3], MAIN[4]].map(item)}</div>{MORE.filter(([l]) => !me || l !== "Log in").map(item)}</div>
++      <div className="grid min-h-0 flex-1 grid-cols-2 overflow-y-auto overscroll-contain p-2 lg:block"><div className="contents lg:hidden">{[MAIN[3], MAIN[4], ["Profile", "/account", "user"] as L].map(item)}<button onClick={toggleTheme} className="flex min-h-12 items-center gap-3 px-3 py-1 text-left font-semibold hover:bg-muted active:bg-muted"><Icon name={theme() === "dark" ? "sun" : "moon"} />{theme() === "dark" ? "Light mode" : "Dark mode"}</button></div>{MORE.filter(([l]) => !me || l !== "Log in").map(item)}</div>
+       <button className="flex min-h-12 w-full items-center gap-3 border-t border-border px-5 font-semibold hover:bg-muted active:bg-muted lg:min-h-11 lg:px-5" onClick={() => { setOpen(""); dispatchEvent(new Event("ps-tour")) }}><Icon name="help" />{guideLabel()}</button></div>}
+-    <nav aria-label="Main (phone)" className="bottom-bar fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card lg:hidden">
+-      {[...MAIN.slice(0, 3), ["Cart", "/cart", "cart"] as L].map(([l, p, i]) => <a key={p} href={"#" + p} onClick={nav(p)} className={cx("flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on(p) ? "text-accent" : "text-muted-foreground")}><Icon name={i} size={18} />{l}{p === "/cart" && n > 0 ? ` (${n})` : ""}</a>)}
++    {/* Phone: the cart floats at the top right, always one tap away, and never takes a slot from the bottom bar. */}
++    {r.path !== "/cart" && r.path !== "/welcome" && <nav aria-label="Cart" className={cx("cart-fab fixed right-3 z-40 lg:hidden", bare ? "top-3" : "top-[4.75rem]")}>
++      <a href="#/cart" onClick={nav("/cart")} aria-label={`Cart, ${n} items`} className="relative grid size-12 place-items-center rounded-full border border-border bg-card shadow-lg active:scale-95"><Icon name="cart" size={22} />
++        {n > 0 && <b className="round absolute -right-1 -top-1 min-w-5 bg-[var(--flame)] px-1 text-center text-[11px] text-[var(--deep)]">{n}</b>}</a></nav>}
++    <nav aria-label="Main (phone)" className="bottom-bar fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-card lg:hidden">
++      {MAIN.slice(0, 3).map(([l, p, i]) => <a key={p} href={"#" + p} onClick={nav(p)} className={cx("flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold", on(p) ? "text-accent" : "text-muted-foreground")}><Icon name={i} size={18} />{l}</a>)}
+       <button data-tour="more" aria-expanded={open === "more"} aria-haspopup="true" onClick={(e) => toggle("more", e)} className="flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted-foreground"><Icon name="menu" size={18} />More</button></nav></>)
+ }
+ const COLS: [string, L[]][] = [["Buy", [...MAIN.slice(1, 4), MORE[0]]], ["Yours", [["Profile", "/account", "user"], MAIN[4], MORE[1], ["Cart", "/cart", "cart"], MORE[6]]], ["Community", MORE.slice(2, 6)]]
+diff --git a/src/components/PageTip.tsx b/src/components/PageTip.tsx
+index 958cff4..074ad73 100644
+--- a/src/components/PageTip.tsx
++++ b/src/components/PageTip.tsx
+@@ -1,7 +1,6 @@
+ import { useEffect, useState } from "react"
+ import { useRoute } from "../app/router"
+ import { Btn } from "../app/ui"
+-import { cx } from "../lib/cx"
+ import { read, useTick, write } from "../lib/store"
+ 
+ // Half a tour per page: the first time someone opens a page they get its main things in plain words, a few taps, then never again.
+@@ -10,9 +9,8 @@ type Tip = [string, string]
+ export const PAGE_TIPS: Record<string, { title: string; tips: Tip[] }> = {
+   // The tour already explains search, sizes, the cart, packs and winners. These only add what the tour never covers.
+   shop: { title: "Finding your sticker", tips: [
+-    ["Topic buttons", "The row at the top picks the kind of sticker: Anime, Memes, Coding and more. Pick Anime to choose one show."],
+-    ["Filters", "Saved shows the stickers you hearted. On the shelf now shows only what we can hand over today."],
+-    ["Grid or Scroll", "Grid shows many stickers at once. Scroll shows one big sticker at a time, like a feed."],
++    ["Funnel button", "Next to the search bar. Pick a category, girls or guys, saved, or what is on the shelf now."],
++    ["Grid, Scroll, Walls", "Many at once, one big one at a time, or related stickers together."],
+     ["Sold out?", "Tap it, then press Tell me when it's back. We will message you on WhatsApp."],
+   ] },
+   custom: { title: "Your own sticker", tips: [
+@@ -27,17 +25,15 @@ export const PAGE_TIPS: Record<string, { title: string; tips: Tip[] }> = {
+ const touring = () => read("tourAt", 0) > 0 && !read("toured", false)
+ export function PageTip() {
+   useTick()
+-  const k = useRoute().segs[0] ?? "", tip = PAGE_TIPS[k], [i, setI] = useState(0), [gone, setGone] = useState(false)
++  const k = useRoute().segs[0] ?? "", tip = PAGE_TIPS[k], [gone, setGone] = useState(false)
+   const show = !!tip && !gone && !read("tip." + k, false) && !touring()
+-  useEffect(() => { setI(0); setGone(false) }, [k])
++  useEffect(() => { setGone(false) }, [k])
+   // Leaving the page counts as seen, so a tip never nags.
+   useEffect(() => { if (show) return () => { write("tip." + k, true) } }, [show, k])
+   if (!show) return null
+-  const n = tip.tips.length, [lead, text] = tip.tips[Math.min(i, n - 1)], last = i >= n - 1
++  // Every tip on one small card and one button: nothing to page through.
+   return (<div role="dialog" aria-label={tip.title} className="page-tip soft soft-card fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[35] mx-auto max-w-[420px] p-4 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:mx-0 lg:w-[380px]">
+     <div className="flex items-start justify-between gap-2"><p className="eyebrow">{tip.title}</p><button aria-label="Close tip" className="-m-2 grid size-11 shrink-0 place-items-center text-[18px]" onClick={() => setGone(true)}>×</button></div>
+-    <p className="mt-1" aria-live="polite"><b>{lead}.</b> {text}</p>
+-    <div className="mt-3 flex items-center justify-between gap-3">
+-      <div aria-hidden="true" className="flex gap-1">{tip.tips.map((_, j) => <span key={j} className={cx("h-1.5 w-5", j === i ? "bg-accent" : "bg-muted")} />)}</div>
+-      <Btn variant="flame" onClick={() => (last ? setGone(true) : setI(i + 1))}>{last ? "Got it" : "Next"}</Btn></div></div>)
++    <ul className="mt-1 space-y-1.5">{tip.tips.map(([lead, text]) => <li key={lead}><b>{lead}.</b> {text}</li>)}</ul>
++    <div className="mt-3 flex justify-end"><Btn variant="flame" onClick={() => setGone(true)}>Got it</Btn></div></div>)
+ }
+diff --git a/src/components/StickerFeed.tsx b/src/components/StickerFeed.tsx
+index e7437e2..8c9b684 100644
+--- a/src/components/StickerFeed.tsx
++++ b/src/components/StickerFeed.tsx
+@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react"
+ import { Btn } from "../app/ui"
+ import { mk, SIZES } from "../data/sizes"
+ import type { Sticker } from "../data/stickers"
+-import { collectionOf, restockShort, soldOut, type Badge } from "../lib/catalog"
++import { rank } from "../lib/feed"
++import { collectionOf, genderLabel, restockShort, soldOut, type Badge } from "../lib/catalog"
+ import { Heart } from "./Heart"
+ import { ViewToggle, type View } from "./ViewToggle"
+ 
+@@ -12,8 +13,7 @@ export function StickerFeed({ list, tagOf, onOpen, view, onView }: { list: Stick
+   const box = useRef<HTMLDivElement>(null), [i, setI] = useState(0)
+   // Pull down on the first sticker for a fresh order, as in short video apps.
+   const [seed, setSeed] = useState(0), [pull, setPull] = useState(0), start = useRef<number | null>(null)
+-  const rank = (id: string) => [...id + seed].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, seed)
+-  const shown = seed ? [...list].sort((a, b) => rank(a.id) - rank(b.id)) : list
++  const shown = seed ? rank(list, { seed }) : list // a fresh order that still follows their taste
+   const end = () => { if (pull > 70) { setSeed((n) => n + 1); box.current?.scrollTo(0, 0); setI(0) } start.current = null; setPull(0) }
+   useEffect(() => { box.current?.focus({ preventScroll: true }) }, []) // arrow keys and space work straight away
+   const onScroll = () => { const el = box.current; if (el) setI(Math.round(el.scrollTop / Math.max(1, el.clientHeight))) }
+@@ -30,7 +30,7 @@ export function StickerFeed({ list, tagOf, onOpen, view, onView }: { list: Stick
+             {k === 0 && i === 0 && list.length > 1 && <span className="feed-nudge" aria-hidden="true">Swipe up for more</span>}</button>
+           <div className="feed-info">
+             <div className="flex items-end justify-between gap-3"><div className="min-w-0"><p className="truncate text-[20px] font-bold leading-tight">{s.name}</p>
+-              <p className="text-[13px] opacity-80">{collectionOf(s)}{likes >= 3 ? ` · ♥ ${likes}` : ""}{b ? ` · ${b.text}` : ""}</p>
++              <p className="text-[13px] opacity-80">{collectionOf(s)}{genderLabel(s) ? ` · ${genderLabel(s)}` : ""}{likes >= 3 ? ` · ♥ ${likes}` : ""}{b ? ` · ${b.text}` : ""}</p>
+               <p className="text-[14px]">{out ? restockShort(s) : `From ${mk(SIZES[0].price)}`}</p></div><Heart s={s} /></div>
+             <Btn variant="flame" className="mt-3 w-full" onClick={() => onOpen(s)}>{out ? "Tell me when back" : "Choose size"}</Btn></div>
+         </article>) })}
+diff --git a/src/components/StickerWall.tsx b/src/components/StickerWall.tsx
+index 44d331a..55f652e 100644
+--- a/src/components/StickerWall.tsx
++++ b/src/components/StickerWall.tsx
+@@ -2,17 +2,18 @@ import { useMemo, useState, type CSSProperties } from "react"
+ import { badgeOf, collectionOf, lovedIds, shopStickers } from "../lib/catalog"
+ import { norm } from "../data/anime"
+ import { Tag } from "./Tag"
++import { rank } from "../lib/feed"
+ 
+ // For people who hate scrolling: the stickers sit on one sheet, like a real sticker sheet. One search box, one row of collections.
+-// Most liked first. Tap a sticker to open it in the shop (price, sizes, add to cart). The first screen shows a dozen; the rest is one tap.
++// Ranked by taste first, then most liked. Tap a sticker to open it in the shop (price, sizes, add to cart). The first screen shows a dozen; the rest is one tap.
+ const FIRST = 12
+ // Each sticker is tilted a little, always the same amount, so the sheet looks laid by hand and never jumps around.
+ const tilt = (id: string) => ((id.split("").reduce((a, c) => a + c.charCodeAt(0), 0) % 7) - 3) * 0.9
+ export function StickerWall() {
+   const all = shopStickers(), [q, setQ] = useState(""), [col, setCol] = useState(""), [more, setMore] = useState(false), loved = lovedIds()
+   const cols = useMemo(() => { const m = new Map<string, number>(); for (const s of all) m.set(collectionOf(s), (m.get(collectionOf(s)) ?? 0) + 1); return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n) }, [all.length])
+-  const n = norm(q), list = all.filter((s) => (!col || collectionOf(s) === col) && (!n || norm(s.name).includes(n) || norm(collectionOf(s)).includes(n) || norm(s.anime).includes(n)))
+-    .sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0) || (b.hot ?? 0) - (a.hot ?? 0))
++  const n = norm(q), found = all.filter((s) => (!col || collectionOf(s) === col) && (!n || norm(s.name).includes(n) || norm(collectionOf(s)).includes(n) || norm(s.anime).includes(n)))
++  const list = rank(found, { surprise: !q && !col }) // same ranking as the shop: their taste first, a few surprises
+   const shown = more || q || col ? list : list.slice(0, FIRST)
+   if (!all.length) return null
+   return (<div>
+diff --git a/src/components/TopicPicker.tsx b/src/components/TopicPicker.tsx
+index e20eb74..eea57bc 100644
+--- a/src/components/TopicPicker.tsx
++++ b/src/components/TopicPicker.tsx
+@@ -1,11 +1,21 @@
++import { useMemo } from "react"
+ import { liveStickers } from "../lib/catalog"
+ import { TOPICS } from "../data/stickers"
+ import { cx } from "../lib/cx"
++// Genres come from TOPICS and from the stickers that really exist, so a new genre shows up here by itself.
++// Each tile shows a real sticker from that genre (one that fits the chosen gender), so people pick by looking, not reading.
+ const HINT: Record<string, string> = { Anime: "Characters and scenes", Memes: "Random and funny", Coding: "Bugs, git, late nights", Engineering: "Builders and maths", Finance: "Money moves", Accounting: "Debits and credits", Business: "Hustle", Health: "Care and wellness", Cartoons: "Shows and films", Gaming: "Play and respawn", Sports: "Clubs and players", Music: "Beats and instruments", Quotes: "Words to live by", Faith: "Verses and prayer", Style: "Cute and aesthetic", Cars: "Speed" }
+-export function TopicPicker({ selected, onToggle }: { selected: string[]; onToggle: (t: string) => void }) {
+-  return (<ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">{TOPICS.filter((t) => selected.includes(t) || liveStickers().some((s) => s.topic === t)).map((t) => { const on = selected.includes(t)
+-    return <li key={t}><button aria-pressed={on} onClick={() => onToggle(t)} className={cx("h-full min-h-24 w-full border p-3 text-left", on ? "border-[var(--flame)] bg-[var(--flame)] text-[var(--deep)]" : "border-border bg-card")}><b className="t-card">{on ? "✓ " : ""}{t}</b><span className="mt-1 block text-[12px]">{HINT[t]}</span></button></li> })}</ul>)
++export function TopicPicker({ selected, onToggle, gender = "" }: { selected: string[]; onToggle: (t: string) => void; gender?: "" | "girls" | "guys" }) {
++  const all = liveStickers(), tiles = useMemo(() => TOPICS.map((t) => {
++    const of = all.filter((s) => s.topic === t).sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0))
++    return { t, n: of.length, pic: (of.find((s) => gender && s.gender === gender) ?? of.find((s) => !s.gender) ?? of[0])?.src }
++  }).filter((x) => x.n > 0 || selected.includes(x.t)), [all.length, gender])
++  return (<ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">{tiles.map(({ t, n, pic }) => { const on = selected.includes(t)
++    return <li key={t}><button aria-pressed={on} onClick={() => onToggle(t)} className={cx("flex h-full min-h-[68px] w-full items-center gap-2 border p-2 text-left", on ? "border-[var(--flame)] bg-[var(--flame)] text-[var(--deep)]" : "border-border bg-card")}>
++      {pic && <img src={pic} alt="" loading="lazy" className="size-12 shrink-0 bg-[var(--palladian)] object-contain" />}
++      <span className="min-w-0"><b className="t-card block truncate">{on ? "✓ " : ""}{t}</b><span className="block text-[11px] leading-tight">{HINT[t] ?? `${n} stickers`}</span></span></button></li> })}</ul>)
+ }
+ export function GenderPick({ value, onPick }: { value: string; onPick: (g: "" | "girls" | "guys") => void }) {
+-  return (<div className="mt-5"><p className="font-semibold">Which styles first?</p><div className="mt-2 flex gap-2">{([["girls", "Girls"], ["guys", "Guys"], ["", "Mix of all"]] as const).map(([g, l]) => <button key={l} aria-pressed={value === g} onClick={() => onPick(g)} className={cx("h-11 flex-1 border font-semibold", value === g ? "border-[var(--flame)] bg-[var(--flame)] text-[var(--deep)]" : "border-border bg-card")}>{l}</button>)}</div></div>)
++  return (<div className="mb-5"><p className="font-semibold">Which styles first?</p><div className="mt-2 flex gap-2">{([["girls", "Girls"], ["guys", "Guys"], ["", "Surprise me"]] as const).map(([g, l]) => <button key={l} aria-pressed={value === g} onClick={() => onPick(g)} className={cx("h-11 flex-1 border font-semibold", value === g ? "border-[var(--flame)] bg-[var(--flame)] text-[var(--deep)]" : "border-border bg-card")}>{l}</button>)}</div>
++    <p className="mt-1 text-[12px] text-muted-foreground">You will still see everything. This only decides what comes first.</p></div>)
+ }
+diff --git a/src/components/Tour.tsx b/src/components/Tour.tsx
+index 04e8049..1cc3c57 100644
+--- a/src/components/Tour.tsx
++++ b/src/components/Tour.tsx
+@@ -136,8 +136,8 @@ export function Tour({ ready }: { ready: boolean }) {
+       <div className="mt-3 h-1 bg-muted"><div className="h-1 bg-[var(--flame)]" style={{ width: `${((i + 1) / STEPS.length) * 100}%` }} /></div>
+       <div className="mt-3 flex items-center justify-between gap-2">
+         {i + 1 < STEPS.length ? <Btn variant="secondary" onClick={done}>End tour</Btn> : <span />}
+-        {s.press && !lost && <span className="t-caption text-muted-foreground">Try it, or press Next</span>}
+-        <Btn onClick={() => { if (!s.press) return next(); const x = find(s.at); if (s.at?.includes("close") && x) x.click(); else set(i + (s.jump ?? 1)) }}>{i === 0 ? "Start the tour" : i + 1 === STEPS.length ? "Finish" : "Next"}</Btn>
++        {s.press && !lost && <span className="t-caption text-muted-foreground">Press the highlighted button</span>}
++        {(!s.press || lost) && <Btn onClick={() => { if (!s.press) return next(); const x = find(s.at); if (s.at?.includes("close") && x) x.click(); else set(i + (s.jump ?? 1)) }}>{i === 0 ? "Start the tour" : i + 1 === STEPS.length ? "Finish" : "Next"}</Btn>}
+       </div>
+     </div></div>)
+ }
+diff --git a/src/lib/catalog.ts b/src/lib/catalog.ts
+index 92be718..3c52e45 100644
+--- a/src/lib/catalog.ts
++++ b/src/lib/catalog.ts
+@@ -19,6 +19,7 @@ export const soldOut = (s: Sticker) => s.source === "ordered" && !s.stock
+ export const restockText = (s: Sticker) => (s.restock_on ? `Sold out. Restock expected ${new Date(s.restock_on + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.` : "Currently sold out. Join the restock list to hear first.")
+ export const restockShort = (s: Sticker) => (s.restock_on ? `Sold out · back ${new Date(s.restock_on + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : "Sold out · notify me")
+ export const collectionOf = (s: Sticker) => (s.topic === "Anime" ? (s.anime === "Other" ? "More anime" : s.anime) : s.topic)
++export const genderLabel = (s: Sticker) => (s.gender === "girls" ? "For girls" : s.gender === "guys" ? "For guys" : "")
+ export const stockLabel = (s: Sticker) => (s.stock ? `Available, ${s.stock} left` : soldOut(s) ? "Sold out" : `Made to order, ${s.days ?? 3} days`)
+ export async function editSticker(id: string, fields: Record<string, unknown>) {
+   if (!db) return
+diff --git a/src/lib/feed.ts b/src/lib/feed.ts
+index 20150e2..9a5eb23 100644
+--- a/src/lib/feed.ts
++++ b/src/lib/feed.ts
+@@ -1,32 +1,56 @@
+ import { read, write } from "./store"
+-import { getTaste, keyOf, score, weights } from "./taste"
++import { getTaste, keyOf, score, weights, type Taste } from "./taste"
+ import type { Sticker } from "../data/stickers"
+-// What the buyer does earns points for the sticker's topic or anime. Points lose half their weight every 14 days.
++
++// ONE place decides what the buyer sees first. Every screen (shop grid, scroll feed, walls, home sheet) calls rank().
++// Three layers, each with one job, and nothing else is allowed to sort stickers:
++//   1. taste.ts   what they TOLD us (topics, gender, ranked anime, swipes)      -> weights()
++//   2. here       what they DO (look, like, wish, cart, buy), fading over time   -> learned()
++//   3. here       rank() = score both, spread the topics out, add a few surprises
++
++// Points earned by what the buyer does. Points lose half their weight every 14 days.
+ export const POINTS = { look: 0.5, like: 1, wish: 2, cart: 4, bought: 6, less: -3 }
++const HALF_LIFE_DAYS = 14, KEEP_EVENTS = 300
++// Roughly 1 sticker in 6 comes from outside what they like, first one in third place. Controlled here only.
++export const SURPRISE_EVERY = 6, SURPRISE_FIRST = 2
++
+ type Event = { k: string; p: number; t: number }
+-export const learn = (s: Sticker, what: keyof typeof POINTS) => write("events", [...read<Event[]>("events", []), { k: keyOf(s), p: POINTS[what], t: Date.now() }].slice(-300))
+-export const markSeen = (id: string) => write("seen", [...read<string[]>("seen", []).filter((x) => x !== id), id].slice(-200))
+-const learned = () => read<Event[]>("events", []).reduce((w, e) => { w[e.k] = (w[e.k] ?? 0) + e.p * 0.5 ** ((Date.now() - e.t) / (14 * 86400000)); return w }, {} as Record<string, number>)
+-// Each screenful of 10: 6 from their taste, 2 popular, 1 new, 1 surprise. No topic more than twice in a row.
+-export function buildFeed(all: Sticker[]): string[] {
+-  const t = getTaste(), base = weights(t), l = learned(), seen = new Set(read<string[]>("seen", []))
+-  const mine = (s: Sticker) => score(base, s) + (l[keyOf(s)] ?? 0)
+-  const order = (f: (s: Sticker) => number) => all.filter((s) => !t.less.includes(s.id)).map((s) => ({ s, v: f(s) - (seen.has(s.id) ? 1000 : 0) + Math.random() * 0.5 })).sort((a, b) => b.v - a.v).map((x) => x.s)
+-  const pools = [order(mine), order((s) => s.hot ?? 0), order((s) => Date.parse((s as Sticker & { created_at?: string }).created_at ?? "") / 86400000 || 0), order(Math.random)]
+-  const plan = [0, 0, 1, 0, 0, 2, 0, 1, 0, 3], out: Sticker[] = [], used = new Set<string>()
+-  const same = (s: Sticker) => out.length > 1 && out.slice(-2).every((x) => keyOf(x) === keyOf(s))
+-  for (let i = 0; used.size < pools[0].length; i++) {
+-    const pool = pools[plan[i % 10]], s = pool.find((x) => !used.has(x.id) && !same(x)) ?? pool.find((x) => !used.has(x.id))!
+-    out.push(s); used.add(s.id)
++
++// Layer 2: record one thing the buyer did. A sticker teaches us its topic (or anime) and, lightly, its gender.
++export function learn(s: Sticker, what: keyof typeof POINTS) {
++  const p = POINTS[what], now = Date.now(), add: Event[] = [{ k: keyOf(s), p, t: now }]
++  if (s.gender && p > 0) add.push({ k: "g:" + s.gender, p: p * 0.25, t: now })
++  write("events", [...read<Event[]>("events", []), ...add].slice(-KEEP_EVENTS))
++}
++const learned = () => read<Event[]>("events", []).reduce((w, e) => { w[e.k] = (w[e.k] ?? 0) + e.p * 0.5 ** ((Date.now() - e.t) / (HALF_LIFE_DAYS * 86400000)); return w }, {} as Record<string, number>)
++
++// Told + done, as one set of weights. Pass it to score() from taste.ts.
++export const profile = (t: Taste = getTaste()) => { const w = weights(t), l = learned(); for (const k in l) w[k] = (w[k] ?? 0) + l[k]; return w }
++
++// A number for today, stable for the whole day and different for every sticker, so surprises change daily but never flicker.
++const day = () => Math.floor(Date.now() / 86400000)
++const daily = (id: string, seed = 0) => [...(id + day() + ":" + seed)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7)
++
++// No more than two in a row from the same topic or anime, so the top of the list is never one wall of the same thing.
++function spread(list: Sticker[]): Sticker[] {
++  const out: Sticker[] = [], rest = [...list]
++  while (rest.length) {
++    const last = out.slice(-2), blocked = last.length === 2 && keyOf(last[0]) === keyOf(last[1]) ? keyOf(last[0]) : ""
++    const i = blocked ? rest.findIndex((s) => keyOf(s) !== blocked) : 0
++    out.push(...rest.splice(i < 0 ? 0 : i, 1))
+   }
+-  return out.map((s) => s.id)
++  return out
+ }
+-// About 1 in 6 is from outside what they like, starting third, so they can discover something. The picks change daily.
+-export function mix(list: Sticker[], w: Record<string, number>) {
+-  const day = Math.floor(Date.now() / 86400000), rank = (s: Sticker) => [...(s.id + day)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7)
+-  const mine = list.filter((s) => score(w, s) > 0), other = list.filter((s) => score(w, s) <= 0).sort((a, b) => rank(a) - rank(b))
+-  if (!mine.length) return list
+-  const out = [...mine]
+-  for (let at = 2; other.length && at <= out.length; at += 6) out.splice(at, 0, other.shift()!)
++
++// Order any list of stickers for this buyer. Same call everywhere.
++//   surprise:false  for searches and filters, where the buyer asked for something specific.
++//   seed            pull-to-refresh bumps it: same taste, fresh order among equals, new surprises.
++export function rank(list: Sticker[], { surprise = true, seed = 0 }: { surprise?: boolean; seed?: number } = {}): Sticker[] {
++  const t = getTaste(), w = profile(t), pop = (s: Sticker) => (s.hot ?? 0) * 2 + (s.likes ?? 0)
++  const pool = list.filter((s) => !t.less.includes(s.id)).map((s) => ({ s, v: score(w, s) })).sort((a, b) => b.v - a.v || pop(b.s) - pop(a.s) || daily(a.s.id, seed) - daily(b.s.id, seed)).map((x) => x.s)
++  const mine = pool.filter((s) => score(w, s) > 0)
++  if (!surprise || !mine.length) return spread(pool)
++  const other = pool.filter((s) => score(w, s) <= 0).sort((a, b) => daily(a.id, seed) - daily(b.id, seed)), out = spread(mine)
++  for (let at = SURPRISE_FIRST; other.length && at <= out.length; at += SURPRISE_EVERY) out.splice(at, 0, other.shift()!)
+   return [...out, ...other]
+ }
+diff --git a/src/lib/taste.ts b/src/lib/taste.ts
+index b1e54a6..bdd8283 100644
+--- a/src/lib/taste.ts
++++ b/src/lib/taste.ts
+@@ -21,7 +21,7 @@ export const saveTaste = (t: Taste) => { write("taste", t); syncTaste(t) }
+ // Anime stickers are learned by title, everything else by topic.
+ export const keyOf = (s: Sticker) => (s.topic === "Anime" ? s.anime : s.topic)
+ export const weights = (t: Taste): Record<string, number> => {
+-  const w: Record<string, number> = {}, add = (a: string, n: number) => { if (a !== "Other" && a !== "Quotes") w[a] = (w[a] ?? 0) + n }
++  const w: Record<string, number> = {}, add = (a: string, n: number) => { if (a !== "Other") w[a] = (w[a] ?? 0) + n }
+   t.topics.forEach((a) => add(a, 2))
+   t.rank.slice(0, 10).forEach((a, i) => add(a, 3 - i * 0.25))
+   t.watched.forEach((a) => add(a, 0.6))
+diff --git a/src/main.tsx b/src/main.tsx
+index 73ae332..dc18949 100644
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -5,7 +5,18 @@ import "@fontsource/source-sans-3/600.css"
+ import "@fontsource/ibm-plex-mono/400.css"
+ import "./styles/index.css"
+ import App from "./app/App"
++import { read, write } from "./lib/store"
+ // A failed Google or email link comes back with the error in the address. Send it to the login page.
+ const back = [location.search, location.hash].map((x) => new URLSearchParams(x.slice(1))).find((p) => p.has("error_description"))
+ if (back) history.replaceState(null, "", location.pathname + "#/login?problem=" + encodeURIComponent(back.get("error_code") ?? back.get("error") ?? "unknown"))
+ createRoot(document.getElementById("root")!).render(<App />)
++// Follow the phone or computer theme until the person picks one with the sun/moon button. Then their pick wins.
++const sys = matchMedia("(prefers-color-scheme: dark)")
++sys.addEventListener("change", () => {
++  const chosen = read<string>("theme", "")
++  if (chosen === "dark" || chosen === "light") return
++  const t = sys.matches ? "dark" : "light"
++  document.documentElement.dataset.theme = t
++  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#131B24" : "#FAF8F4")
++  write("sysTheme", t) // wakes the screens so the button icon updates
++})
+diff --git a/src/pages/Home.tsx b/src/pages/Home.tsx
+index 5874424..aab500a 100644
+--- a/src/pages/Home.tsx
++++ b/src/pages/Home.tsx
+@@ -1,13 +1,13 @@
+ import { liveStickers } from "../lib/catalog"
+ import { Link } from "../app/ui"
+ import { Icon } from "../ui/icons"
+-import { getTaste, score, weights } from "../lib/taste"
++import { getTaste } from "../lib/taste"
++import { rank } from "../lib/feed"
+ import { TOPICS } from "../data/stickers"
+ import { CutoutCard, HeroSlides } from "../components/blocks"
+ import { StickerWall } from "../components/StickerWall"
+ import { getPublicReviews, loadReviews } from "../lib/posts"
+ import { useTick } from "../lib/server"
+-const order = { legendary: 0, epic: 1, rare: 2, common: 3 }
+ const CARDS = [
+   { src: "/hero/itachi.webp", pin: "Browse", label: "01", title: "Stickers", description: "Pick the exact sticker you want.", cta: "Shop stickers", href: "#/shop" },
+   { src: "/hero/law.webp", pin: "Surprise", label: "02", title: "Packs", description: "5 or 10 surprise stickers, worth at least what you pay.", cta: "Open a pack", href: "#/packs" },
+@@ -15,7 +15,7 @@ const CARDS = [
+   { src: "/hero/ace.webp", pin: "Help", label: "04", title: "How it works", description: "Spins and ordering, in short.", cta: "Read the FAQ", href: "#/faq" },
+ ]
+ export default function Home() {
+-  useTick(); const w = weights(getTaste()), mine = getTaste().topics, topics = [...mine, ...TOPICS.filter((t) => !mine.includes(t))], FEATURED = [...liveStickers()].sort((a, b) => score(w, b) - score(w, a) || order[a.tier] - order[b.tier]).slice(0, 6), reviews = getPublicReviews().slice(0, 3)
++  useTick(); const mine = getTaste().topics, topics = [...mine, ...TOPICS.filter((t) => !mine.includes(t))], FEATURED = rank(liveStickers()).slice(0, 6), reviews = getPublicReviews().slice(0, 3)
+   return (<main id="main" className="home-depth">
+     <div className="mt-6 pb-4"><div className="wrap">
+       <HeroSlides>
+diff --git a/src/pages/Interests.tsx b/src/pages/Interests.tsx
+index 0c104d6..e868203 100644
+--- a/src/pages/Interests.tsx
++++ b/src/pages/Interests.tsx
+@@ -9,8 +9,8 @@ export default function Interests() {
+   useTick(); const t = getTaste()
+   const move = (i: number, by: number) => { const r = [...t.rank], j = i + by; if (j < 0 || j >= r.length) return; [r[i], r[j]] = [r[j], r[i]]; saveTaste({ ...t, rank: r }) }
+   return (<Page title="My interests" lead="What you are into. The shop sorts by this, and My favourites packs lean towards your top 3.">
+-    <TopicPicker selected={t.topics} onToggle={(n) => saveTaste({ ...t, topics: flip(t.topics, n) })} />
+     <GenderPick value={t.gender} onPick={(gender) => saveTaste({ ...t, gender })} />
++    <TopicPicker gender={t.gender} selected={t.topics} onToggle={(n) => saveTaste({ ...t, topics: flip(t.topics, n) })} />
+     {!t.topics.includes("Anime") ? <p className="mt-6 text-muted-foreground">Pick Anime above to rank your favourite titles.</p> : <div className="mt-8 grid gap-10 md:grid-cols-2">
+       <section aria-label="Favourites"><h2 className="t-section">Favourites, best first</h2>
+         {!t.rank.length ? <p className="mt-2 text-muted-foreground">Nothing ranked yet. Search below and tap to add.</p> :
+diff --git a/src/pages/Shop.tsx b/src/pages/Shop.tsx
+index 67e5a7c..00b6c90 100644
+--- a/src/pages/Shop.tsx
++++ b/src/pages/Shop.tsx
+@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from "react"
+ import { useRoute } from "../app/router"
+ import { Btn, Page } from "../app/ui"
+ import { Heart } from "../components/Heart"
+-import { learn, mix } from "../lib/feed"
++import { learn, profile, rank } from "../lib/feed"
+ import { Walls } from "../components/Walls"
+ import { SizeRef } from "../components/SizeRef"
+ import { TOPICS, type Sticker } from "../data/stickers"
+ import { Tag } from "../components/Tag"
+ import { StickerFeed } from "../components/StickerFeed"
+ import { ViewToggle, type View } from "../components/ViewToggle"
+-import { badgeOf, collectionOf, lovedIds, react, reacted, restockShort, restockText, shopStickers, soldOut, stockLabel } from "../lib/catalog"
++import { badgeOf, collectionOf, genderLabel, lovedIds, react, reacted, restockShort, restockText, shopStickers, soldOut, stockLabel } from "../lib/catalog"
+ import { useScrollLock } from "../lib/lock"
+ import { toast } from "../components/Toast"
+ import { Hint } from "../components/Hint"
+@@ -18,7 +18,7 @@ import { read, write } from "../lib/store"
+ import { savedNumber } from "../lib/server"
+ import { allAnime } from "../lib/catalog"
+ import { norm } from "../data/anime"
+-import { getTaste, saveTaste, score, weights } from "../lib/taste"
++import { getTaste, saveTaste, score } from "../lib/taste"
+ import { IN_HAND, mk, SIZES } from "../data/sizes"
+ import { addSingle, cartCount, useTick } from "../lib/server"
+ const sel = "h-11 border border-border bg-card px-3"
+@@ -29,23 +29,24 @@ const share = (s: Sticker) => {
+ export default function Shop() {
+   useTick()
+   const rt = useRoute()
+-  const [q, setQ] = useState(""), [anime, setAnime] = useState(rt.query.get("anime") ?? ""), [topic, setTopic] = useState(rt.query.get("topic") ?? ""), [hand, setHand] = useState(false), [pick, setPick] = useState<Sticker | null>(null), [z, setZ] = useState(SIZES[0]), [num, setNum] = useState(savedNumber()), [msg, setMsg] = useState(""), [hits, setHits] = useState<Record<string, number>>(() => read("topicHits", {})), [fopen, setFopen] = useState(false), [view, setViewRaw] = useState<View>(() => read<View>("shopView", "grid"))
++  const [q, setQ] = useState(""), [anime, setAnime] = useState(rt.query.get("anime") ?? ""), [topic, setTopic] = useState(rt.query.get("topic") ?? ""), [hand, setHand] = useState(false), [pick, setPick] = useState<Sticker | null>(null), [z, setZ] = useState(SIZES[0]), [num, setNum] = useState(savedNumber()), [msg, setMsg] = useState(""), [hits, setHits] = useState<Record<string, number>>(() => read("topicHits", {})), [fopen, setFopen] = useState(false), [gen, setGen] = useState<"" | "girls" | "guys">(""), [view, setViewRaw] = useState<View>(() => read<View>("shopView", "grid"))
+   const dlg = useRef<HTMLDivElement>(null), back = useRef<HTMLElement | null>(null)
+   // The page behind a pop-up stays still, and focus goes into it and back out (Test 1, issue 8).
+-  useScrollLock(!!pick)
++  useScrollLock(!!pick || fopen)
+   useEffect(() => { if (pick) { back.current = document.activeElement as HTMLElement; dlg.current?.querySelector<HTMLElement>("button")?.focus() } else back.current?.focus?.() }, [pick?.id])
+-  useEffect(() => { const f = (e: KeyboardEvent) => e.key === "Escape" && setPick(null); addEventListener("keydown", f); return () => removeEventListener("keydown", f) }, [])
+-  const taste = getTaste(), [wish, setWish] = useState(false), all = shopStickers(), w = weights(taste), animes = [...new Set(all.filter((s) => s.topic === "Anime").map((s) => s.anime))]
++  useEffect(() => { const f = (e: KeyboardEvent) => e.key === "Escape" && (setPick(null), setFopen(false)); addEventListener("keydown", f); return () => removeEventListener("keydown", f) }, [])
++  const taste = getTaste(), [wish, setWish] = useState(false), all = shopStickers(), w = profile(taste), animes = [...new Set(all.filter((s) => s.topic === "Anime").map((s) => s.anime))]
+   const aliases = (a: string) => [a, ...(allAnime().find((x) => x.name === a)?.alias ?? [])].map(norm)
+   const hit = (s: Sticker) => { const n = norm(q); return !n || norm(s.name).includes(n) || norm(s.topic).includes(n) || aliases(s.anime).some((x) => x.includes(n)) }
+-  const found = all.filter((s) => !taste.less.includes(s.id) && (!wish || taste.wish.includes(s.id)) && (!topic || s.topic === topic) && (!anime || s.anime === anime) && (!hand || !!s.stock) && hit(s)).sort((a, b) => score(w, b) - score(w, a) || (b.hot ?? 0) - (a.hot ?? 0))
+-  const list = q || topic || anime || wish ? found : mix(found, w)
++  const found = all.filter((s) => !taste.less.includes(s.id) && (!wish || taste.wish.includes(s.id)) && (!topic || s.topic === topic) && (!anime || s.anime === anime) && (!gen || !s.gender || s.gender === gen) && (!hand || !!s.stock) && hit(s))
++  // One ranking for every view. Surprises only when they are just browsing, not when they searched or filtered.
++  const list = rank(found, { surprise: !(q || topic || anime || gen || wish || hand) })
+   const act = (f: Promise<void>, ok = "") => { setMsg(""); f.then(() => ok && toast(ok)).catch((x) => setMsg((x as Error).message)) }
+   const shared = rt.query.get("s")
+   // A shared link opens that sticker once the list has it.
+   useEffect(() => { const s = all.find((x) => x.id === shared); if (s) open(s) }, [shared, all.length])
+-  const open = (s: Sticker) => { setMsg(""); setPick(s); setZ(SIZES.find((x) => x.label === IN_HAND[s.id]) ?? SIZES[0]); logSticker(s.id, "view") }
+-  const active = (wish ? 1 : 0) + (hand ? 1 : 0), clear = () => { setQ(""); setAnime(""); setTopic(""); setWish(false); setHand(false) }
++  const open = (s: Sticker) => { setMsg(""); setPick(s); setZ(SIZES.find((x) => x.label === IN_HAND[s.id]) ?? SIZES[0]); logSticker(s.id, "view"); learn(s, "look") }
++  const active = (topic ? 1 : 0) + (anime ? 1 : 0) + (gen ? 1 : 0) + (wish ? 1 : 0) + (hand ? 1 : 0), clear = () => { setQ(""); setAnime(""); setTopic(""); setGen(""); setWish(false); setHand(false) }
+   const loved = lovedIds(), setView = (v: View) => { setViewRaw(v); write("shopView", v) }
+   const tagOf = (s: Sticker) => badgeOf(s, loved) ?? (taste.done && score(w, s) >= 3 ? { text: "For you", tone: "you" as const } : null)
+   // The guided tour points at the grid, so the grid always shows while the tour is running.
+@@ -55,26 +56,37 @@ export default function Shop() {
+     : wish ? { t: "Nothing saved yet", d: "Tap the heart on a sticker to keep it here.", a: "Show all stickers", f: () => setWish(false) }
+     : { t: "No stickers match this filter", d: "Try another category, or clear your search.", a: "Clear filters", f: clear })
+   return (<Page title="Shop" lead="Tap a sticker to buy it. Tap the heart to save it.">
+-    <div className="mb-3 flex gap-2 overflow-x-auto pb-1">{["", ...[...TOPICS].sort((a, b) => (hits[b] ?? 0) - (hits[a] ?? 0))].map((t) => <Btn key={t} className="shrink-0" variant={topic === t ? "primary" : "secondary"} aria-pressed={topic === t} onClick={() => { setTopic(t); setAnime(""); if (t) { const h = { ...hits, [t]: (hits[t] ?? 0) + 1 }; setHits(h); write("topicHits", h) } }}>{t || "Everything"}</Btn>)}</div>
+-    <input aria-label="Search" placeholder="Search stickers" value={q} onChange={(e) => setQ(e.target.value)} className={`${sel} w-full`} />
++    {/* One search row. The funnel opens everything else (categories, anime, girls/guys, saved, on the shelf), so the page keeps its space for stickers. */}
++    <div className="flex gap-2"><input aria-label="Search" placeholder="Search stickers" value={q} onChange={(e) => setQ(e.target.value)} className={`${sel} min-w-0 flex-1`} />
++      <button data-tour="filter" aria-label={`Filters${active ? `, ${active} on` : ""}`} aria-haspopup="dialog" aria-expanded={fopen} onClick={() => setFopen(true)} className={`relative grid size-11 shrink-0 place-items-center border ${active ? "border-transparent bg-primary text-primary-foreground" : "border-border bg-card"}`}>
++        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z" /></svg>
++        {active > 0 && <b className="round absolute -right-1.5 -top-1.5 min-w-5 bg-[var(--flame)] px-1 text-center text-[11px] text-[var(--deep)]">{active}</b>}</button></div>
+     <div className="mt-2 flex flex-wrap items-center gap-2">
+-      {topic === "Anime" && <select aria-label="Anime" value={anime} onChange={(e) => setAnime(e.target.value)} className={sel}><option value="">All anime</option>{animes.map((a) => <option key={a}>{a}</option>)}</select>}
+-      <Btn variant={active ? "primary" : "secondary"} aria-expanded={fopen} onClick={() => setFopen(!fopen)}>Filters{active ? ` (${active})` : ""}</Btn>
+       <ViewToggle view={view} onView={setView} />
+-      <a href="#/cart" className="ml-auto inline-flex min-h-11 items-center font-semibold text-accent underline">Cart ({cartCount()})</a>
++      {[topic, anime, gen && (gen === "girls" ? "For girls" : "For guys"), wish && "Saved", hand && "On the shelf"].map((c, k) => c ? <button key={k} aria-label={`Remove filter ${c}`} onClick={() => [() => { setTopic(""); setAnime("") }, () => setAnime(""), () => setGen(""), () => setWish(false), () => setHand(false)][k]()} className="h-9 border border-border bg-card px-3 text-[13px] font-semibold">{c} ×</button> : null)}
++      <a href="#/cart" className="ml-auto hidden min-h-11 items-center font-semibold text-accent underline lg:inline-flex">Cart ({cartCount()})</a>
+     </div>
+-    {fopen && <div className="mt-2 flex flex-wrap gap-2"><Btn variant={wish ? "primary" : "secondary"} aria-pressed={wish} onClick={() => setWish(!wish)}>Saved</Btn><Btn variant={hand ? "primary" : "secondary"} aria-pressed={hand} onClick={() => setHand(!hand)}>On the shelf now</Btn></div>}
+     {taste.done && Object.keys(w).length > 0 && !anime && !q && <p className="mt-3 text-[13px] text-muted-foreground">Sorted for you. <a href="#/interests" className="underline">Change your interests</a></p>}
+     {empty && <div role="status" className="mt-4 border border-dashed border-border p-5"><p className="t-card">{empty.t}</p><p className="mt-1 max-w-[52ch] text-muted-foreground">{empty.d}</p><Btn className="mt-3" variant="secondary" onClick={empty.f}>{empty.a}</Btn></div>}
+     {feedOn && <StickerFeed list={list} tagOf={tagOf} onOpen={open} view={view} onView={setView} />}
+-    {view === "walls" && <Walls list={found} onOpen={open} />}
++    {view === "walls" && <Walls list={list} onOpen={open} />}
+     {!feedOn && view !== "walls" && <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{list.map((s) => <li key={s.id} className="relative"><button data-tour="choose" className="scard w-full text-left" data-selected={pick?.id === s.id} onClick={() => open(s)}>
+       <span className="scard-img"><img src={s.src} alt="" loading="lazy" /></span>
+       <span className="mt-2 block font-semibold leading-tight">{s.name}</span><span className="block text-[13px] text-muted-foreground">{soldOut(s) ? restockShort(s) : `From ${mk(SIZES[0].price)}`}</span></button>
+       <Tag b={tagOf(s)} /><Heart s={s} className="absolute right-2 top-2" /></li>)}</ul>}
++    {fopen && <div className="modal fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={() => setFopen(false)}>
++      <div role="dialog" aria-modal="true" aria-label="Filters" className="flex max-h-[88dvh] w-full max-w-[460px] flex-col rounded-t-3xl bg-background md:rounded-3xl" onClick={(e) => e.stopPropagation()}>
++        <div className="flex items-center justify-between px-5 pt-4"><b className="t-section">Filters</b><button aria-label="Close filters" className="size-11 text-[24px]" onClick={() => setFopen(false)}>×</button></div>
++        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 pb-4">
++          <section aria-label="Category"><h3 className="t-card">Category</h3><div className="mt-2 flex flex-wrap gap-2">{["", ...[...TOPICS].filter((t) => all.some((s) => s.topic === t)).sort((a, b) => (hits[b] ?? 0) - (hits[a] ?? 0))].map((t) => <Btn key={t} variant={topic === t ? "primary" : "secondary"} aria-pressed={topic === t} className="!h-10 !px-3" onClick={() => { setTopic(t); setAnime(""); if (t) { const h = { ...hits, [t]: (hits[t] ?? 0) + 1 }; setHits(h); write("topicHits", h) } }}>{t || "Everything"}{t ? <span className="ml-1 font-normal opacity-70">{all.filter((s) => s.topic === t).length}</span> : null}</Btn>)}</div></section>
++          {topic === "Anime" && <section aria-label="Anime"><h3 className="t-card">Anime</h3><select aria-label="Anime" value={anime} onChange={(e) => setAnime(e.target.value)} className={`${sel} mt-2 w-full`}><option value="">All anime</option>{animes.map((a) => <option key={a}>{a}</option>)}</select></section>}
++          <section aria-label="For"><h3 className="t-card">For</h3><div className="mt-2 grid grid-cols-3 gap-2">{([["", "Everyone"], ["girls", "Girls"], ["guys", "Guys"]] as const).map(([g, l]) => <Btn key={l} variant={gen === g ? "primary" : "secondary"} aria-pressed={gen === g} className="!px-2" onClick={() => setGen(g)}>{l}</Btn>)}</div></section>
++          <section aria-label="Show only"><h3 className="t-card">Show only</h3><div className="mt-2 flex flex-wrap gap-2"><Btn variant={wish ? "primary" : "secondary"} aria-pressed={wish} onClick={() => setWish(!wish)}>Saved</Btn><Btn variant={hand ? "primary" : "secondary"} aria-pressed={hand} onClick={() => setHand(!hand)}>On the shelf now</Btn></div></section>
++        </div>
++        <div className="flex gap-2 border-t border-border px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"><Btn variant="secondary" disabled={!active} onClick={clear}>Reset</Btn><Btn variant="flame" className="flex-1" onClick={() => setFopen(false)}>Show {found.length} stickers</Btn></div></div></div>}
+     {pick && <div className="modal fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={() => setPick(null)}>
+       <div ref={dlg} role="dialog" aria-modal="true" aria-label={pick.name} className="max-h-[90dvh] w-full max-w-[460px] overflow-y-auto overscroll-contain rounded-t-3xl bg-background p-5 md:rounded-3xl pb-[calc(2rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
+-        <div className="flex justify-between"><div><b className="t-section">{pick.name}</b><p className="text-[13px] text-muted-foreground">{collectionOf(pick)} · {soldOut(pick) ? "Sold out" : stockLabel(pick)}</p></div><button data-tour="close" aria-label="Close" className="size-11 text-[24px]" onClick={() => setPick(null)}>×</button></div>
++        <div className="flex justify-between"><div><b className="t-section">{pick.name}</b><p className="text-[13px] text-muted-foreground">{collectionOf(pick)}{genderLabel(pick) ? ` · ${genderLabel(pick)}` : ""} · {soldOut(pick) ? "Sold out" : stockLabel(pick)}</p></div><button data-tour="close" aria-label="Close" className="size-11 text-[24px]" onClick={() => setPick(null)}>×</button></div>
+         {(pick.likes ?? 0) >= 3 && <p className="text-[13px] font-semibold">♥ {pick.likes} people like this</p>}<div className="my-2 flex items-center gap-4"><Heart key={pick.id} s={pick} /><button className="h-11 underline" onClick={() => share(pick)}>Share</button><button className="h-11 underline text-muted-foreground" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); learn(pick, "less"); toast("We'll show fewer like this", "info"); setPick(null) }}>See less</button></div>
+         {soldOut(pick) ? (reacted(pick.id, "notify") ? <p className="font-semibold">{restockText(pick)} We will message you when it is back.</p> : <div className="space-y-2"><p>{restockText(pick)}</p><label className="block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value.replace(/[^\d+]/g, ""))} className={`${sel} mt-1 block w-full`} /></label><Btn className="w-full" onClick={() => act(react(pick.id, "notify", true, num), "You're on the restock list")}>Tell me when it's back</Btn></div>) : <>
+         <Hint id="size">Pick a size. The picture shows it next to a bank card.</Hint>
+diff --git a/src/pages/Welcome.tsx b/src/pages/Welcome.tsx
+index 1c6adac..90139de 100644
+--- a/src/pages/Welcome.tsx
++++ b/src/pages/Welcome.tsx
+@@ -8,24 +8,27 @@ import { GenderPick, TopicPicker } from "../components/TopicPicker"
+ import type { Sticker } from "../data/stickers"
+ const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
+ const COPY = {
+-  topics: ["What are you into?", "Pick as many as you like. Skip to see everything."],
++  topics: ["What are you into?", "Tap a few. Takes 10 seconds."],
+   rank: ["Your best anime", "Search and tap in order, best first."],
+   watched: ["What you have watched", "Tap everything you have seen."],
+-  swipe: ["Pick your style", "Swipe or tap. Not sure? Tap Not sure."],
++  swipe: ["Which do you like?", "Swipe or tap. It teaches your feed."],
+ } as const
+ type Step = keyof typeof COPY
+ export default function Welcome() {
+   const [at, setStep] = useState(0), [t, setT] = useState<Taste>(getTaste), [seen, setSeen] = useState<string[]>([])
+   const [card, setCard] = useState<Sticker | null>(null)
+-  // Anime questions only appear for people who picked Anime.
+-  const steps: Step[] = !currentUser() ? ["topics"] : t.topics.includes("Anime") ? ["topics", "rank", "swipe"] : ["topics", "swipe"]
++  // Short for everyone, and the same for guests: pick, then a few swipes. Anime ranking is only for members who picked Anime.
++  // Guests get 5 cards, members 8. The last swipe finishes by itself, so nobody has to find a Finish button.
++  const member = !!currentUser(), LIMIT = member ? 8 : 5
++  const steps: Step[] = member && t.topics.includes("Anime") ? ["topics", "rank", "swipe"] : ["topics", "swipe"]
+   const step = steps[at], last = at === steps.length - 1
+   const finish = (x: Taste = t) => { saveTaste({ ...x, done: true }); location.hash = "/" }
+   const react = (a: Act | "neutral") => {
+     if (!card) return
+     const key = a === "like" ? "likes" : a === "less" ? "less" : a === "wish" ? "wish" : "neutral"
+     const next = { ...t, [key]: [...new Set([...t[key], card.id])] }, ids = [...seen, card.id]
+-    setT(next); setSeen(ids); setCard(nextCard(next, ids)); saveTaste(next)
++    setT(next); setSeen(ids); saveTaste(next)
++    if (ids.length >= LIMIT) finish(next); else setCard(nextCard(next, ids))
+   }
+   const go = (n: number) => {
+     const next = steps[n] === "watched" && !t.watched.length ? { ...t, watched: [...t.rank] } : t
+@@ -33,19 +36,19 @@ export default function Welcome() {
+   }
+   const picked = step === "topics" ? t.topics : step === "rank" ? t.rank : t.watched
+   return (<Page title={COPY[step][0]} lead={COPY[step][1]}><div className="soft soft-card max-w-[640px] p-5 sm:p-6">
+-    <p className="mb-4 text-[12px] text-muted-foreground" aria-live="polite">Step {at + 1} of {steps.length}.</p>
+-    {step === "topics" && <TopicPicker selected={t.topics} onToggle={(n) => setT({ ...t, topics: flip(t.topics, n) })} />}
++    <div className="mb-4 flex gap-1" role="img" aria-label={`Step ${at + 1} of ${steps.length}`}>{steps.map((_, i) => <span key={i} className={`h-1.5 flex-1 ${i <= at ? "bg-[var(--flame)]" : "bg-muted"}`} />)}</div>
+     {step === "topics" && <GenderPick value={t.gender} onPick={(gender) => setT({ ...t, gender })} />}
++    {step === "topics" && <TopicPicker gender={t.gender} selected={t.topics} onToggle={(n) => setT({ ...t, topics: flip(t.topics, n) })} />}
+     {step === "rank" && <><AnimeSearch ordered selected={t.rank} onToggle={(n) => setT({ ...t, rank: flip(t.rank, n) })} />
+       {t.rank.length > 0 && <p className="mt-4 text-muted-foreground">Your order: {t.rank.map((n, i) => `${i + 1}. ${n}`).join(", ")}</p>}</>}
+     {step === "watched" && <AnimeSearch selected={t.watched} onToggle={(n) => setT({ ...t, watched: flip(t.watched, n) })} placeholder="Search what you have watched" />}
+-    {step === "swipe" && <>{card && seen.length < 8 ? <><SwipeCard key={card.id} s={card} onAct={react} />
+-      <p className="mt-2 text-center font-semibold">{card.topic === "Anime" ? card.anime : card.topic}</p>
++    {step === "swipe" && <>{card && seen.length < LIMIT ? <><SwipeCard key={card.id} s={card} onAct={react} />
++      <p className="mt-2 text-center font-semibold">{card.topic === "Anime" ? card.anime : card.topic} <span className="font-normal text-muted-foreground">· {seen.length + 1} of {LIMIT}</span></p>
+       <div className="mt-3 grid grid-cols-4 gap-2"><Btn variant="secondary" className="!px-1" onClick={() => react("less")}>See less</Btn><Btn variant="secondary" className="!px-1" onClick={() => react("neutral")}>Not sure</Btn><Btn variant="flame" className="!px-1" onClick={() => react("like")}>Like</Btn><Btn className="!px-1" onClick={() => react("wish")}>Wishlist</Btn></div></> :
+       <p>All done. Tap Finish.</p>}</>}
+     <div className="mt-6 flex flex-wrap gap-2">
+       {at > 0 && <Btn variant="secondary" onClick={() => go(at - 1)}>Back</Btn>}
+-      {!last ? <Btn variant="flame" className="flex-1" onClick={() => go(at + 1)}>{picked.length ? "Next" : "Skip this step"}</Btn> : <Btn variant="flame" className="flex-1" onClick={() => finish()}>Finish</Btn>}
++      {!last ? <Btn variant="flame" className="flex-1" onClick={() => go(at + 1)}>{picked.length ? "Next" : "Skip"}</Btn> : <Btn variant="flame" className="flex-1" onClick={() => finish()}>Finish</Btn>}
+     </div>
+     <button onClick={() => finish()} className="mt-3 h-11 w-full underline">Skip all</button></div></Page>)
+ }
+diff --git a/src/styles/index.css b/src/styles/index.css
+index f88baba..37e5419 100644
+--- a/src/styles/index.css
++++ b/src/styles/index.css
+@@ -345,3 +345,9 @@ html:has(.feed) .page-tip { bottom: auto; top: calc(4rem + 3.75rem); }
+ .modal { visibility: visible; }
+ html:has(.feed) .page-tip { display: none; }
+ .feed-bar > span { color: rgba(255,255,255,.75); }
++
++/* Phones: the top bar only shows on Home, so the scroll view starts at the very top elsewhere, and its counter makes room for the floating cart. */
++@media (max-width: 1023px) { html:has(.nav-bare) .feed { top: 0; } }
++html:has(.feed) .feed-bar { padding-right: 68px; }
++@media (min-width: 1024px) { html:has(.feed) .feed-bar { padding-right: 12px; } }
++.cart-fab { padding-top: env(safe-area-inset-top); }

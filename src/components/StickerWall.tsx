@@ -2,17 +2,18 @@ import { useMemo, useState, type CSSProperties } from "react"
 import { badgeOf, collectionOf, lovedIds, shopStickers } from "../lib/catalog"
 import { norm } from "../data/anime"
 import { Tag } from "./Tag"
+import { rank } from "../lib/feed"
 
 // For people who hate scrolling: the stickers sit on one sheet, like a real sticker sheet. One search box, one row of collections.
-// Most liked first. Tap a sticker to open it in the shop (price, sizes, add to cart). The first screen shows a dozen; the rest is one tap.
+// Ranked by taste first, then most liked. Tap a sticker to open it in the shop (price, sizes, add to cart). The first screen shows a dozen; the rest is one tap.
 const FIRST = 12
 // Each sticker is tilted a little, always the same amount, so the sheet looks laid by hand and never jumps around.
 const tilt = (id: string) => ((id.split("").reduce((a, c) => a + c.charCodeAt(0), 0) % 7) - 3) * 0.9
 export function StickerWall() {
   const all = shopStickers(), [q, setQ] = useState(""), [col, setCol] = useState(""), [more, setMore] = useState(false), loved = lovedIds()
   const cols = useMemo(() => { const m = new Map<string, number>(); for (const s of all) m.set(collectionOf(s), (m.get(collectionOf(s)) ?? 0) + 1); return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n) }, [all.length])
-  const n = norm(q), list = all.filter((s) => (!col || collectionOf(s) === col) && (!n || norm(s.name).includes(n) || norm(collectionOf(s)).includes(n) || norm(s.anime).includes(n)))
-    .sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0) || (b.hot ?? 0) - (a.hot ?? 0))
+  const n = norm(q), found = all.filter((s) => (!col || collectionOf(s) === col) && (!n || norm(s.name).includes(n) || norm(collectionOf(s)).includes(n) || norm(s.anime).includes(n)))
+  const list = rank(found, { surprise: !q && !col }) // same ranking as the shop: their taste first, a few surprises
   const shown = more || q || col ? list : list.slice(0, FIRST)
   if (!all.length) return null
   return (<div>

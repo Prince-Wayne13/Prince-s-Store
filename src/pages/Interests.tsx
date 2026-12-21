@@ -9,8 +9,8 @@ export default function Interests() {
   useTick(); const t = getTaste()
   const move = (i: number, by: number) => { const r = [...t.rank], j = i + by; if (j < 0 || j >= r.length) return; [r[i], r[j]] = [r[j], r[i]]; saveTaste({ ...t, rank: r }) }
   return (<Page title="My interests" lead="What you are into. The shop sorts by this, and My favourites packs lean towards your top 3.">
-    <TopicPicker selected={t.topics} onToggle={(n) => saveTaste({ ...t, topics: flip(t.topics, n) })} />
     <GenderPick value={t.gender} onPick={(gender) => saveTaste({ ...t, gender })} />
+    <TopicPicker gender={t.gender} selected={t.topics} onToggle={(n) => saveTaste({ ...t, topics: flip(t.topics, n) })} />
     {!t.topics.includes("Anime") ? <p className="mt-6 text-muted-foreground">Pick Anime above to rank your favourite titles.</p> : <div className="mt-8 grid gap-10 md:grid-cols-2">
       <section aria-label="Favourites"><h2 className="t-section">Favourites, best first</h2>
         {!t.rank.length ? <p className="mt-2 text-muted-foreground">Nothing ranked yet. Search below and tap to add.</p> :

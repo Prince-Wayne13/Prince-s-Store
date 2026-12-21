@@ -345,3 +345,9 @@ html:has(.feed) .page-tip { bottom: auto; top: calc(4rem + 3.75rem); }
 .modal { visibility: visible; }
 html:has(.feed) .page-tip { display: none; }
 .feed-bar > span { color: rgba(255,255,255,.75); }
+
+/* Phones: the top bar only shows on Home, so the scroll view starts at the very top elsewhere, and its counter makes room for the floating cart. */
+@media (max-width: 1023px) { html:has(.nav-bare) .feed { top: 0; } }
+html:has(.feed) .feed-bar { padding-right: 68px; }
+@media (min-width: 1024px) { html:has(.feed) .feed-bar { padding-right: 12px; } }
+.cart-fab { padding-top: env(safe-area-inset-top); }
