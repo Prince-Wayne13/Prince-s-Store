@@ -44,7 +44,7 @@ export function Nav() {
   return (<>
     {open && <div className="modal fixed inset-0 z-30 bg-black/20" onClick={() => setOpen("")} />}
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur"><div className="wrap relative flex h-16 items-center gap-1 !px-3 md:!px-6">
-      <a href="#/" onClick={nav("/")} className="display mr-auto !text-[20px] !leading-none">Prince's</a>
+      <a href="#/" onClick={nav("/")} className="display mr-auto !text-[20px] !leading-none">Prince Wayne</a>
       <nav aria-label="Main" className="mr-auto hidden items-center lg:flex">{MAIN.map(([l, p]) => <a key={p} href={"#" + p} onClick={nav(p)} aria-current={on(p) ? "page" : undefined} className={cx("relative px-3 py-2 font-semibold", !on(p) && "text-muted-foreground")}>{l}{on(p) && <span className="absolute inset-x-3 bottom-0 h-[2px] bg-accent" />}</a>)}
         <button data-tour="more" aria-expanded={open === "more"} aria-haspopup="true" onClick={(e) => toggle("more", e)} className="flex items-center gap-1 px-3 py-2 font-semibold text-muted-foreground">More <Icon name="chevDown" size={14} /></button></nav>
       {me && <button aria-expanded={open === "streak"} aria-label={`${days}-day streak, ${os.n} order streak. Show details`} onClick={(e) => toggle("streak", e)} className="flex h-11 items-center gap-2 px-2">
@@ -66,5 +66,5 @@ export function Nav() {
 const COLS: [string, L[]][] = [["Buy", [...MAIN.slice(1, 4), MORE[0]]], ["Yours", [["Profile", "/account", "user"], MAIN[4], MORE[1], ["Cart", "/cart", "cart"], MORE[6]]], ["Community", MORE.slice(2, 6)]]
 export const Footer = () => (<footer className="mt-16 bg-footer text-[var(--palladian)]"><div className="wrap pb-8 pt-10">
   <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">{COLS.map(([h, ls]) => <div key={h}><p className="eyebrow !text-[var(--flame)]">{h}</p><ul className="mt-2">{ls.filter(([l]) => l !== "Log in" || !currentUser()).map(([l, p]) => <li key={p}><a href={"#" + p} className="inline-block py-1.5 hover:underline">{l}</a></li>)}</ul></div>)}</div>
-  <p aria-hidden="true" className="display mt-6 select-none !text-[clamp(56px,15vw,200px)] !leading-[0.8]">Prince's</p>
-  <p className="mt-6 text-[12px] text-footer-muted">© {new Date().getFullYear()} Prince's Store · <a href="#/privacy" className="underline">Privacy</a></p></div></footer>)
+  <p aria-hidden="true" className="display mt-6 select-none !text-[clamp(40px,11vw,150px)] !leading-[0.8]">Prince Wayne</p>
+  <p className="mt-6 text-[12px] text-footer-muted">© {new Date().getFullYear()} Prince Wayne · <a href="#/privacy" className="underline">Privacy</a></p></div></footer>)

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react"
 import { useRoute } from "../app/router"
 import { Btn, Page } from "../app/ui"
 import { Heart } from "../components/Heart"
-import { learn } from "../lib/feed"
+import { learn, mix } from "../lib/feed"
+import { Walls } from "../components/Walls"
 import { SizeRef } from "../components/SizeRef"
 import { TOPICS, type Sticker } from "../data/stickers"
 import { Tag } from "../components/Tag"
@@ -28,7 +29,7 @@ const share = (s: Sticker) => {
 export default function Shop() {
   useTick()
   const rt = useRoute()
-  const [q, setQ] = useState(""), [anime, setAnime] = useState(rt.query.get("anime") ?? ""), [topic, setTopic] = useState(rt.query.get("topic") ?? ""), [hand, setHand] = useState(false), [pick, setPick] = useState<Sticker | null>(null), [z, setZ] = useState(SIZES[0]), [num, setNum] = useState(savedNumber()), [msg, setMsg] = useState(""), [hits, setHits] = useState<Record<string, number>>(() => read("topicHits", {})), [fopen, setFopen] = useState(false), [view, setViewRaw] = useState<View>(() => (read<string>("shopView", "grid") === "feed" ? "feed" : "grid"))
+  const [q, setQ] = useState(""), [anime, setAnime] = useState(rt.query.get("anime") ?? ""), [topic, setTopic] = useState(rt.query.get("topic") ?? ""), [hand, setHand] = useState(false), [pick, setPick] = useState<Sticker | null>(null), [z, setZ] = useState(SIZES[0]), [num, setNum] = useState(savedNumber()), [msg, setMsg] = useState(""), [hits, setHits] = useState<Record<string, number>>(() => read("topicHits", {})), [fopen, setFopen] = useState(false), [view, setViewRaw] = useState<View>(() => read<View>("shopView", "grid"))
   const dlg = useRef<HTMLDivElement>(null), back = useRef<HTMLElement | null>(null)
   // The page behind a pop-up stays still, and focus goes into it and back out (Test 1, issue 8).
   useScrollLock(!!pick)
@@ -37,7 +38,8 @@ export default function Shop() {
   const taste = getTaste(), [wish, setWish] = useState(false), all = shopStickers(), w = weights(taste), animes = [...new Set(all.filter((s) => s.topic === "Anime").map((s) => s.anime))]
   const aliases = (a: string) => [a, ...(allAnime().find((x) => x.name === a)?.alias ?? [])].map(norm)
   const hit = (s: Sticker) => { const n = norm(q); return !n || norm(s.name).includes(n) || norm(s.topic).includes(n) || aliases(s.anime).some((x) => x.includes(n)) }
-  const list = all.filter((s) => !taste.less.includes(s.id) && (!wish || taste.wish.includes(s.id)) && (!topic || s.topic === topic) && (!anime || s.anime === anime) && (!hand || !!s.stock) && hit(s)).sort((a, b) => score(w, b) - score(w, a) || (b.hot ?? 0) - (a.hot ?? 0))
+  const found = all.filter((s) => !taste.less.includes(s.id) && (!wish || taste.wish.includes(s.id)) && (!topic || s.topic === topic) && (!anime || s.anime === anime) && (!hand || !!s.stock) && hit(s)).sort((a, b) => score(w, b) - score(w, a) || (b.hot ?? 0) - (a.hot ?? 0))
+  const list = q || topic || anime || wish ? found : mix(found, w)
   const act = (f: Promise<void>, ok = "") => { setMsg(""); f.then(() => ok && toast(ok)).catch((x) => setMsg((x as Error).message)) }
   const shared = rt.query.get("s")
   // A shared link opens that sticker once the list has it.
@@ -65,7 +67,8 @@ export default function Shop() {
     {taste.done && Object.keys(w).length > 0 && !anime && !q && <p className="mt-3 text-[13px] text-muted-foreground">Sorted for you. <a href="#/interests" className="underline">Change your interests</a></p>}
     {empty && <div role="status" className="mt-4 border border-dashed border-border p-5"><p className="t-card">{empty.t}</p><p className="mt-1 max-w-[52ch] text-muted-foreground">{empty.d}</p><Btn className="mt-3" variant="secondary" onClick={empty.f}>{empty.a}</Btn></div>}
     {feedOn && <StickerFeed list={list} tagOf={tagOf} onOpen={open} view={view} onView={setView} />}
-    {!feedOn && <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{list.map((s) => <li key={s.id} className="relative"><button data-tour="choose" className="scard w-full text-left" data-selected={pick?.id === s.id} onClick={() => open(s)}>
+    {view === "walls" && <Walls list={found} onOpen={open} />}
+    {!feedOn && view !== "walls" && <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{list.map((s) => <li key={s.id} className="relative"><button data-tour="choose" className="scard w-full text-left" data-selected={pick?.id === s.id} onClick={() => open(s)}>
       <span className="scard-img"><img src={s.src} alt="" loading="lazy" /></span>
       <span className="mt-2 block font-semibold leading-tight">{s.name}</span><span className="block text-[13px] text-muted-foreground">{soldOut(s) ? restockShort(s) : `From ${mk(SIZES[0].price)}`}</span></button>
       <Tag b={tagOf(s)} /><Heart s={s} className="absolute right-2 top-2" /></li>)}</ul>}

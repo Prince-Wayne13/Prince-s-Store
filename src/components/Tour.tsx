@@ -9,12 +9,13 @@ import { PAGE_TIPS } from "./PageTip"
 type Step = { on: string; at?: string; press?: boolean; optional?: boolean; title: string; text: string; why?: string }
 const nav = (p: string) => `header a[href="#${p}"], nav a[href="#${p}"]`
 const STEPS: Step[] = [
-  { on: "/", title: "Welcome to Prince's", text: "A short tour. Press what I point at." },
+  { on: "/", title: "Welcome to Prince Wayne", text: "A short tour. Press what I point at." },
   { on: "/", at: nav("/shop"), press: true, title: "Press Shop", text: "That's where the stickers are.", why: "Every sticker we sell is on that page." },
   { on: "/shop", at: 'input[aria-label="Search"]', title: "Find a sticker", text: "Type a name, or just scroll." },
   { on: "/shop", at: '[data-tour="choose"]', press: true, optional: true, title: "Tap a sticker", text: "Tap a picture to open it." },
   { on: "/shop", at: '[data-tour="sizes"]', optional: true, title: "Pick a size", text: "The price changes with the size.", why: "\"Add to cart\" saves the sticker until you order. You pay after you order." },
   { on: "/shop", at: '[data-tour="close"]', press: true, optional: true, title: "Close it", text: "Press the X." },
+  { on: "/shop", at: '[data-tour="walls"]', press: true, title: "Press Walls", text: "Related stickers, side by side." },
   { on: "/shop", at: nav("/cart"), press: true, title: "Press Cart", text: "See where stickers wait." },
   { on: "/cart", at: "main h1", title: "Your cart", text: "Send your order here. You pay after.", why: "You fill in your name, WhatsApp number and where to deliver. Then the order goes to us on WhatsApp." },
   { on: "/cart", at: nav("/packs"), press: true, title: "Press Packs", text: "Now the surprise way." },
@@ -23,7 +24,10 @@ const STEPS: Step[] = [
   { on: "/packs", at: '[data-tour="more"]', press: true, title: "Press More", text: "The rest of the store is in here." },
   { on: "/packs", at: '[data-tour="menu"] a[href="#/winners"]', press: true, title: "Press Winners", text: "A monthly prize." },
   { on: "/winners", at: "main h1", title: "You can win", text: "The top 2 buyers each month win a free prize.", why: "Only the top two each month. Not every purchase." },
-  { on: "/winners", title: "That's it", text: "Shop, pick a size, add to cart, order.", why: "Lost? Press More, then Resume guide or Take the tour." },
+  { on: "/winners", at: '[data-tour="more"]', press: true, title: "Press More again", text: "One last thing." },
+  { on: "/winners", at: '[data-tour="menu"] a[href="#/ideas"]', press: true, title: "Press Suggestions", text: "Tell us what to add." },
+  { on: "/ideas", at: "main h1", title: "Your ideas", text: "Ask for a sticker or suggest a change here." },
+  { on: "/ideas", title: "That's it", text: "Shop, pick a size, add to cart, order.", why: "Lost? Press More, then Resume guide or Take the tour." },
 ]
 export const guideLabel = () => (read("tourAt", 0) > 0 && !read("toured", false) ? "Resume guide" : "Take the tour")
 const find = (q?: string) => (q ? [...document.querySelectorAll<HTMLElement>(q)].find((e) => e.getBoundingClientRect().width > 0) ?? null : null)

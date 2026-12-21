@@ -329,7 +329,7 @@ a.scard:active, button.scard:not(:disabled):active { scale: .97; translate: 0 0;
 .feed-scroll { flex: 1; min-height: 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background-image: radial-gradient(rgba(0,0,0,.07) 1px, transparent 1.2px); background-size: 14px 14px; }
 .feed-wall { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: grid; grid-template-rows: minmax(0, 1fr) auto; padding: 12px 12px 12px; gap: 10px; }
 .feed-pic { position: relative; min-height: 0; display: grid; place-items: center; }
-.feed-pic img { max-width: 100%; max-height: 100%; width: auto; height: auto; border: 4px solid #fff; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.35); background: #fff; }
+.feed-pic img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; width: auto; height: auto; border: 4px solid #fff; border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.35); background: #fff; }
 .feed-info { max-width: 520px; width: 100%; margin: 0 auto; padding: 14px 16px; }
 .feed-nudge { white-space: nowrap; position: absolute; left: 50%; top: 4px; translate: -50% 0; font: 600 12px var(--font-mono); background: rgba(15,24,34,.78); color: #fff; padding: 4px 10px; border-radius: 999px; pointer-events: none; animation: nudge 1.6s var(--ease) infinite; }
 @keyframes nudge { 50% { translate: -50% -4px; } }

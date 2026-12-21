@@ -21,3 +21,12 @@ export function buildFeed(all: Sticker[]): string[] {
   }
   return out.map((s) => s.id)
 }
+// About 1 in 6 is from outside what they like, starting third, so they can discover something. The picks change daily.
+export function mix(list: Sticker[], w: Record<string, number>) {
+  const day = Math.floor(Date.now() / 86400000), rank = (s: Sticker) => [...(s.id + day)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7)
+  const mine = list.filter((s) => score(w, s) > 0), other = list.filter((s) => score(w, s) <= 0).sort((a, b) => rank(a) - rank(b))
+  if (!mine.length) return list
+  const out = [...mine]
+  for (let at = 2; other.length && at <= out.length; at += 6) out.splice(at, 0, other.shift()!)
+  return [...out, ...other]
+}
