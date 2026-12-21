@@ -1,0 +1,67 @@
+diff --git a/src/components/Tour.tsx b/src/components/Tour.tsx
+index 4816f96..04e8049 100644
+--- a/src/components/Tour.tsx
++++ b/src/components/Tour.tsx
+@@ -6,25 +6,26 @@ import { PAGE_TIPS } from "./PageTip"
+ 
+ // Page by page, easiest first. A "press" step waits until the person presses the thing;
+ // the step after it explains what that did. Short text first, the detail sits behind "Why this matters".
+-type Step = { on: string; at?: string; press?: boolean; optional?: boolean; tap?: boolean; title: string; text: string; why?: string }
++type Step = { on: string; at?: string; press?: boolean; optional?: boolean; tap?: boolean; look?: boolean; jump?: number; title: string; text: string; why?: string }
+ const nav = (p: string) => `header a[href="#${p}"], nav a[href="#${p}"]`
+ const STEPS: Step[] = [
+   { on: "/", title: "Welcome to Prince Wayne", text: "A short tour. Press what I point at." },
+   { on: "/", at: nav("/shop"), press: true, title: "Press Shop", text: "That's where the stickers are.", why: "Every sticker we sell is on that page." },
+   { on: "/shop", at: 'input[aria-label="Search"]', title: "Find a sticker", text: "Type a name, or just scroll." },
+-  { on: "/shop", at: '[data-tour="choose"]', press: true, optional: true, title: "Tap a sticker", text: "Tap a picture to open it." },
++  { on: "/shop", at: '[data-tour="choose"]', press: true, optional: true, jump: 3, title: "Tap a sticker", text: "Tap a picture to open it." },
+   { on: "/shop", at: '[data-tour="sizes"]', optional: true, tap: true, title: "Pick a size", text: "The price changes with the size.", why: "\"Add to cart\" saves the sticker until you order. You pay after you order." },
+   { on: "/shop", at: '[data-tour="close"]', press: true, optional: true, title: "Close it", text: "Press the X." },
+-  { on: "/shop", at: '[data-tour="walls"]', press: true, title: "Press Walls", text: "Related stickers, side by side." },
++  { on: "/shop", at: '[data-tour="walls"]', press: true, jump: 2, title: "Press Walls", text: "Related stickers, side by side." },
++  { on: "/shop", look: true, title: "This is Walls", text: "Scroll and look around. Press Next when you are ready." },
+   { on: "/shop", at: nav("/cart"), press: true, title: "Press Cart", text: "See where stickers wait." },
+   { on: "/cart", at: "main h1", title: "Your cart", text: "Send your order here. You pay after.", why: "You fill in your name, WhatsApp number and where to deliver. Then the order goes to us on WhatsApp." },
+   { on: "/cart", at: nav("/packs"), press: true, title: "Press Packs", text: "Now the surprise way." },
+   { on: "/packs", at: "main fieldset", title: "Packs are a surprise", text: "5 or 10 stickers, worth at least what you pay." },
+   { on: "/packs", at: '[data-tour="spin"]', title: "Then spin", text: "Open the pack. Cards flip. Like it? Add to cart.", why: "You need to be logged in to spin." },
+-  { on: "/packs", at: '[data-tour="more"]', press: true, title: "Press More", text: "The rest of the store is in here." },
++  { on: "/packs", at: '[data-tour="more"]', press: true, jump: 2, title: "Press More", text: "The rest of the store is in here." },
+   { on: "/packs", at: '[data-tour="menu"] a[href="#/winners"]', press: true, title: "Press Winners", text: "A monthly prize." },
+   { on: "/winners", at: "main h1", title: "You can win", text: "The top 2 buyers each month win a free prize.", why: "Only the top two each month. Not every purchase." },
+-  { on: "/winners", at: '[data-tour="more"]', press: true, title: "Press More again", text: "One last thing." },
++  { on: "/winners", at: '[data-tour="more"]', press: true, jump: 2, title: "Press More again", text: "One last thing." },
+   { on: "/winners", at: '[data-tour="menu"] a[href="#/ideas"]', press: true, title: "Press Suggestions", text: "Tell us what to add." },
+   { on: "/ideas", at: "main h1", title: "Your ideas", text: "Ask for a sticker or suggest a change here." },
+   { on: "/ideas", title: "That's it", text: "Shop, pick a size, add to cart, order.", why: "Lost? Press More, then Resume guide or Take the tour." },
+@@ -113,6 +114,8 @@ export function Tour({ ready }: { ready: boolean }) {
+     const sy = below ? top - 4 : top + ch + 4, ey = below ? box.y + box.h + 8 : box.y - 8
+     if (below ? sy - ey > 18 : ey - sy > 18) path = `M ${sx} ${sy} C ${sx} ${(sy + ey) / 2}, ${tx} ${(sy + ey) / 2}, ${tx} ${ey}`
+   }
++  // A "look" step leaves the page clear, with the card low down.
++  if (s.look) top = H - ch - 76
+   // Four panels dim and block everything except the hole, so only the target can be pressed.
+   const dim = "pointer-events-auto fixed bg-black/55"
+   const b = box && { l: clamp(box.x, 0, W), t: clamp(box.y, 0, H), r: clamp(box.x + box.w, 0, W), b: clamp(box.y + box.h, 0, H) }
+@@ -123,7 +126,7 @@ export function Tour({ ready }: { ready: boolean }) {
+       <div className={dim} style={{ left: 0, width: b.l, top: b.t, height: b.b - b.t }} />
+       <div className={dim} style={{ left: b.r, right: 0, top: b.t, height: b.b - b.t }} />
+       <div aria-hidden="true" className={`fixed border-2 border-dashed border-white ${s.press ? "tour-ring" : s.tap ? "" : "pointer-events-auto"}`} style={{ left: box!.x, top: box!.y, width: box!.w, height: box!.h }} />
+-    </> : <div className={dim} style={{ inset: 0 }} />}
++    </> : s.look ? null : <div className={dim} style={{ inset: 0 }} />}
+     {path && <svg aria-hidden="true" className="tour-arrow fixed inset-0 size-full" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+       <defs><marker id="tour-head" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="16" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto"><path d="M 2 1 L 10 6 L 2 11" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></marker></defs>
+       <path strokeDasharray="7 7" markerEnd="url(#tour-head)" d={path} /></svg>}
+@@ -132,9 +135,9 @@ export function Tour({ ready }: { ready: boolean }) {
+       {s.why && <details className="mt-2" onToggle={() => card.current && setCh(card.current.offsetHeight)}><summary className="hit cursor-pointer font-semibold text-accent underline">Why this matters</summary><p className="mt-1 text-muted-foreground">{s.why}</p></details>}
+       <div className="mt-3 h-1 bg-muted"><div className="h-1 bg-[var(--flame)]" style={{ width: `${((i + 1) / STEPS.length) * 100}%` }} /></div>
+       <div className="mt-3 flex items-center justify-between gap-2">
+-        {i + 1 < STEPS.length ? <Btn variant="secondary" onClick={done}>Skip</Btn> : <span />}
+-        {s.press && !lost ? <span className="t-caption text-muted-foreground">Tap the glowing button</span> :
+-          <Btn onClick={() => (s.press ? set(i + 1) : next())}>{i === 0 ? "Start the tour" : i + 1 === STEPS.length ? "Finish" : "Next"}</Btn>}
++        {i + 1 < STEPS.length ? <Btn variant="secondary" onClick={done}>End tour</Btn> : <span />}
++        {s.press && !lost && <span className="t-caption text-muted-foreground">Try it, or press Next</span>}
++        <Btn onClick={() => { if (!s.press) return next(); const x = find(s.at); if (s.at?.includes("close") && x) x.click(); else set(i + (s.jump ?? 1)) }}>{i === 0 ? "Start the tour" : i + 1 === STEPS.length ? "Finish" : "Next"}</Btn>
+       </div>
+     </div></div>)
+ }
