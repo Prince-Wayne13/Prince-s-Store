@@ -1,3 +1,4 @@
+import { Oops, say } from "./errors"
 import { db } from "./supabase"
 import { read, write } from "./store"
 import { customCard, type Sticker } from "../data/stickers"
@@ -6,8 +7,8 @@ import { favTop3, getTaste } from "./taste"
 import { putInCart, type PackMode } from "./server"
 
 // Spins, streaks, rewards and winners. The phone only asks; the database draws, counts and checks (migration 0006).
-const need = () => { if (!db) throw new Error("This needs the database. See SETUP.md."); return db }
-const fail = (e: { message: string; code?: string }) => new Error(e.code === "P0001" ? e.message : "That did not work. Check your internet and try again.")
+const need = () => { if (!db) throw new Oops("This is not ready yet. Please message us on WhatsApp."); return db }
+const fail = (e: { message: string; code?: string }) => new Oops(say(e))
 
 // Loads the signed-in person's streaks, spins left, rewards and month total. Run after anything that could change them.
 export async function refreshPlay() {

@@ -1,0 +1,215 @@
+diff --git a/src/components/AdminOrders.tsx b/src/components/AdminOrders.tsx
+index eb1ce09..a8be1a9 100644
+--- a/src/components/AdminOrders.tsx
++++ b/src/components/AdminOrders.tsx
+@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
+ import { Btn } from "../app/ui"
+ import { mk } from "../data/sizes"
+ import { fmtDate } from "../lib/cx"
++import { allStickers } from "../lib/catalog"
+ import { shrink } from "../lib/img"
+ import { addPayment, deleteFiles, editOrder, orderFiles, type AdminOrder } from "../lib/orders"
+ import type { Status } from "../lib/server"
+@@ -21,6 +22,15 @@ export function AdminOrders({ orders, reload }: { orders: AdminOrder[]; reload:
+     {!list.length ? <p>No orders here.</p> : <ul className="space-y-4">{list.map((o) => <Row key={o.id} o={o} reload={reload} />)}</ul>}</div>)
+ }
+ 
++// Pictures for an order line, matched by name against the sticker list. Nothing new is stored: it shows the shop's own images.
++function Pics({ line }: { line: string }) {
++  const one = line.match(/^\d+ x (.*), [^,]+$/), pack = line.match(/^Pack of \d+: (.*)$/), gift = line.match(/^(.*) \(reward,/)
++  const names = pack ? pack[1].split(", ") : [(one ?? gift)?.[1] ?? ""], all = allStickers()
++  const found = names.flatMap((n) => all.find((s) => s.name === n) ?? [])
++  if (!found.length) return null
++  return <div className="mt-1 flex flex-wrap gap-2">{found.map((s, i) => <a key={i} href={s.src} target="_blank" rel="noreferrer" title={s.name}><img src={s.src} alt={s.name} loading="lazy" className="size-16 border border-border bg-card object-contain" /></a>)}</div>
++}
++
+ function Row({ o, reload }: { o: AdminOrder; reload: () => Promise<void> }) {
+   const due = o.total + (o.fee ?? 0) - paidIn(o)
+   const [amount, setAmount] = useState(""), [method, setMethod] = useState("TNM Mpamba"), [ref, setRef] = useState(""), [fee, setFee] = useState(String(o.fee ?? 0)), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
+@@ -35,7 +45,7 @@ function Row({ o, reload }: { o: AdminOrder; reload: () => Promise<void> }) {
+   return (<li className="border border-border p-4">
+     <div className="flex flex-wrap items-center gap-3"><b className="mono">{o.id}</b><span>{o.name}{o.guest ? " (guest)" : ""}</span><a className="underline" target="_blank" rel="noreferrer" href={`https://wa.me/265${o.number.slice(1)}`}>{o.number}</a><span className="ml-auto font-semibold">{o.status}</span></div>
+     <p className="mt-1 text-muted-foreground">{fmtDate(o.date)}, {o.place}{o.branch ? `, ${o.branch}` : ""}</p>
+-    <ul className="mt-1 list-disc pl-5">{o.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
++    <ul className="mt-2 space-y-2">{o.lines.map((l, i) => <li key={i}><p>{l}</p><Pics line={l} /></li>)}</ul>
+     <p className="mt-2 font-semibold">Items {mk(o.total)}, delivery {mk(o.fee ?? 0)}, paid {mk(paidIn(o))}{due > 0 ? `, owing ${mk(due)}` : ""}</p>
+     {o.payments.length > 0 && <ul className="text-[13px] text-muted-foreground">{o.payments.map((p) => <li key={p.id}>{new Date(p.created_at).toLocaleDateString("en-GB")}: {mk(p.amount)}, {p.method}{p.reference ? `, ref ${p.reference}` : ""}</li>)}</ul>}
+     <form onSubmit={pay} className="mt-3 flex flex-wrap gap-2"><input aria-label="Amount received" inputMode="numeric" placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${box} w-28`} />
+diff --git a/src/components/StickerBoard.tsx b/src/components/StickerBoard.tsx
+index 6b2cc0d..0ae4a84 100644
+--- a/src/components/StickerBoard.tsx
++++ b/src/components/StickerBoard.tsx
+@@ -1,6 +1,7 @@
+ import { useMemo } from "react"
+ import type { Sticker } from "../data/stickers"
+ import { collectionOf, shopStickers } from "../lib/catalog"
++import { rank } from "../lib/feed"
+ import { Icon } from "../ui/icons"
+ 
+ // Overview first, details on demand: many stickers at a glance, grouped by anime or collection.
+@@ -11,8 +12,8 @@ const seeAll = (name: string, list: Sticker[]) => `#/shop?topic=${list[0].topic}
+ export function StickerBoard({ first = SHOW }: { first?: number }) {
+   const groups = useMemo(() => {
+     const m = new Map<string, Sticker[]>()
+-    for (const s of shopStickers()) { const k = collectionOf(s); m.set(k, [...(m.get(k) ?? []), s]) }
+-    return [...m.entries()].sort((a, b) => (a[0] === "More anime" ? 1 : b[0] === "More anime" ? -1 : b[1].length - a[1].length))
++    for (const s of rank(shopStickers())) { const k = collectionOf(s); m.set(k, [...(m.get(k) ?? []), s]) }
++    return [...m.entries()] // collections follow the ranked order, so they change from visit to visit
+   }, [shopStickers().length])
+   if (!groups.length) return null
+   const row = ([name, list]: [string, Sticker[]]) => (<li key={name} className="border border-border p-3">
+diff --git a/src/components/StickerFeed.tsx b/src/components/StickerFeed.tsx
+index 71130ab..fca4c25 100644
+--- a/src/components/StickerFeed.tsx
++++ b/src/components/StickerFeed.tsx
+@@ -1,9 +1,11 @@
+ import { useEffect, useRef, useState } from "react"
+ import { Btn } from "../app/ui"
+-import { mk, SIZES } from "../data/sizes"
++import { IN_HAND, mk, SIZES } from "../data/sizes"
+ import type { Sticker } from "../data/stickers"
+-import { remix } from "../lib/feed"
++import { learn, remix } from "../lib/feed"
+ import { read, write } from "../lib/store"
++import { addSingle } from "../lib/server"
++import { logSticker } from "../lib/insights"
+ import { Icon } from "../ui/icons"
+ import { Share } from "./Share"
+ import { toast } from "./Toast"
+@@ -19,7 +21,8 @@ export function StickerFeed({ list, tagOf, onOpen, view, onView }: { list: Stick
+   const [order, setOrder] = useState(() => list.map((s) => s.id)), seen = useRef(new Set<string>()), [round, setRound] = useState(0)
+   const byId = new Map(list.map((s) => [s.id, s])), held = new Set(order)
+   const shown = [...order.flatMap((id) => byId.get(id) ?? []), ...list.filter((s) => !held.has(s.id))]
+-  const [pull, setPull] = useState(0), start = useRef<number | null>(null), tap = useRef(0)
++  const [pull, setPull] = useState(0), start = useRef<number | null>(null), tap = useRef({ id: "", at: 0 })
++  const [sizes, setSizes] = useState<Record<string, string>>({})
+   const refresh = () => {
+     const count = read("refreshes", 0) + 1; write("refreshes", count)
+     shown.slice(0, i + 1).forEach((s) => seen.current.add(s.id))
+@@ -28,15 +31,14 @@ export function StickerFeed({ list, tagOf, onOpen, view, onView }: { list: Stick
+     toast(count % 3 === 0 ? "Something different" : "Fresh stickers", "info")
+   }
+   const end = () => { if (pull > 70) refresh(); start.current = null; setPull(0) }
+-  // One tap opens the sticker, two quick taps like it. The wait is how we tell them apart.
++  // Two quick taps like it. One tap does nothing, so scrolling never opens anything by accident.
+   const press = (s: Sticker, e: React.MouseEvent<HTMLButtonElement>) => {
+-    if (!e.detail) return onOpen(s) // keyboard
+-    if (!tap.current) { tap.current = window.setTimeout(() => { tap.current = 0; onOpen(s) }, 260); return }
+-    clearTimeout(tap.current); tap.current = 0
++    const now = Date.now(), twice = !e.detail || (tap.current.id === s.id && now - tap.current.at < 350) // !detail: keyboard
++    tap.current = twice ? { id: "", at: 0 } : { id: s.id, at: now }
++    if (!twice) return
+     e.currentTarget.closest("article")?.querySelector<HTMLButtonElement>('.heart[aria-pressed="false"]')?.click()
+     const big = document.createElement("span"); big.className = "feed-love"; big.textContent = "♥"; e.currentTarget.append(big); setTimeout(() => big.remove(), 700)
+   }
+-  useEffect(() => () => clearTimeout(tap.current), [])
+   useEffect(() => { box.current?.focus({ preventScroll: true }) }, []) // arrow keys and space work straight away
+   const onScroll = () => { const el = box.current; if (el) setI(Math.round(el.scrollTop / Math.max(1, el.clientHeight))) }
+   return (<section className="feed" aria-label="Sticker feed">
+@@ -46,15 +48,18 @@ export function StickerFeed({ list, tagOf, onOpen, view, onView }: { list: Stick
+       onTouchStart={(e) => { start.current = box.current!.scrollTop <= 0 ? e.touches[0].clientY : null }}
+       onTouchMove={(e) => { if (start.current !== null) setPull(Math.max(0, e.touches[0].clientY - start.current)) }} onTouchEnd={end} onTouchCancel={end}>
+       {shown.map((s, k) => { const out = soldOut(s), b = tagOf(s), likes = s.likes ?? 0
++        const z = SIZES.find((x) => x.label === (sizes[s.id] ?? IN_HAND[s.id])) ?? SIZES[0]
+         return (<article key={s.id} className="feed-wall" aria-label={s.name}>
+           {Math.abs(k - i) < 2 && <img className="feed-back" src={s.src} alt="" />}
+-          <button className="feed-pic" aria-label={`Open ${s.name}`} onClick={(e) => press(s, e)}><img src={s.src} alt="" loading={k < 2 ? "eager" : "lazy"} />
++          <button className="feed-pic" aria-label={`${s.name}. Double tap to like`} onClick={(e) => press(s, e)}><img src={s.src} alt="" loading={k < 2 ? "eager" : "lazy"} />
+             {k === 0 && i === 0 && list.length > 1 && <span className="feed-nudge" aria-hidden="true">Swipe up for more</span>}</button>
+           <div className="feed-info">
+             <div className="flex items-end justify-between gap-3"><div className="min-w-0"><p className="truncate text-[20px] font-bold leading-tight">{s.name}</p>
+               <p className="text-[13px] opacity-80">{collectionOf(s)}{genderLabel(s) ? ` · ${genderLabel(s)}` : ""}{likes >= 3 ? ` · ♥ ${likes}` : ""}{b ? ` · ${b.text}` : ""}</p>
+-              <p className="text-[14px]">{out ? restockShort(s) : `From ${mk(SIZES[0].price)}`}</p></div><div className="flex shrink-0 items-center gap-2"><Share s={s} className="feed-share" /><Heart s={s} /></div></div>
+-            <Btn variant="flame" className="mt-3 w-full" onClick={() => onOpen(s)}>{out ? "Tell me when back" : "Choose size"}</Btn></div>
++              {out && <p className="text-[14px]">{restockShort(s)}</p>}</div><div className="flex shrink-0 items-center gap-2"><Share s={s} className="feed-share" /><Heart s={s} /></div></div>
++            {out ? <Btn variant="flame" className="mt-3 w-full" onClick={() => onOpen(s)}>Tell me when back</Btn> : <div className="mt-3 flex gap-2">
++              <select aria-label={`Size for ${s.name}`} value={z.label} onChange={(e) => setSizes({ ...sizes, [s.id]: e.target.value })} className="h-11 rounded-full bg-white px-3 text-[16px] font-semibold text-neutral-900 [text-shadow:none]">{SIZES.map((x) => <option key={x.label} value={x.label}>{x.label}</option>)}</select>
++              <Btn variant="flame" className="flex-1" onClick={() => { addSingle(s.id, z.label); logSticker(s.id, "add"); learn(s, "cart"); toast(`${s.name} added to cart`) }}>Add to cart, {mk(z.price)}</Btn></div>}</div>
+         </article>) })}
+     </div></section>)
+ }
+diff --git a/src/lib/auth.ts b/src/lib/auth.ts
+index 935ffff..9ec2fcc 100644
+--- a/src/lib/auth.ts
++++ b/src/lib/auth.ts
+@@ -22,11 +22,20 @@ export async function logOut() {
+   write("liveUser", null); write("play", null); write("guest", false); write("orders", []); write("pending", null); write("verify", { code: "", status: "none", number: "" }); saveName(""); saveNumber("")
+   location.hash = "/start"
+ }
++// Answers are saved on the phone, so a brand new account on a used phone would skip the questions. Clear them once for it.
++function startFresh(u: { id: string; created_at: string; user_metadata?: { onboarded?: boolean } }) {
++  if (read("tasteOwner", "") === u.id) return
++  write("tasteOwner", u.id)
++  if (u.user_metadata?.onboarded || Date.now() - Date.parse(u.created_at) > 7 * 86400000) return
++  for (const k of ["taste", "events", "tasteSig", "tasteCheck", "toured", "tourAt"]) write(k, null)
++}
++export const markOnboarded = () => { if (currentUser()) db?.auth.updateUser({ data: { onboarded: true } }).catch(() => {}) }
+ export async function refreshUser() {
+   if (!db) return
+   const { data: { session } } = await db.auth.getSession()
+   if (!session) { if (read("liveUser", null)) write("liveUser", null); return }
+   const [{ data: p }, { data: admin }] = await Promise.all([db.from("profiles").select("name,phone,verified,verify_code").eq("id", session.user.id).maybeSingle(), db.rpc("is_admin_account")])
++  startFresh(session.user)
+   write("liveUser", { name: p?.name ?? "Customer", admin: !!admin }); if (p) saveName(p.name)
+   if (p?.phone) { const local = "0" + p.phone.slice(3); saveNumber(local); write("verify", { code: p.verify_code, number: local, status: p.verified ? "verified" : "none" }) }
+ }
+diff --git a/src/lib/feed.ts b/src/lib/feed.ts
+index 3a3705e..a006c28 100644
+--- a/src/lib/feed.ts
++++ b/src/lib/feed.ts
+@@ -31,6 +31,11 @@ export const profile = (t: Taste = getTaste()) => { const w = weights(t), l = le
+ const day = () => Math.floor(Date.now() / 86400000)
+ const daily = (id: string, seed = 0) => [...(id + day() + ":" + seed)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7)
+ 
++// Changes on every screen change, so the boards are arranged differently each time you come back, but never move while you look.
++let visit = Math.floor(Math.random() * 1e9)
++if (typeof window !== "undefined") window.addEventListener("hashchange", () => visit++)
++const jitter = (id: string) => { let h = visit; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 2654435761); h ^= h >>> 15; return (Math.imul(h, 2246822519) >>> 0) / 2 ** 32 }
++
+ // No more than two in a row from the same topic or anime, so the top of the list is never one wall of the same thing.
+ function spread(list: Sticker[]): Sticker[] {
+   const out: Sticker[] = [], rest = [...list]
+@@ -47,7 +52,7 @@ function spread(list: Sticker[]): Sticker[] {
+ //   seed            pull-to-refresh bumps it: same taste, fresh order among equals, new surprises.
+ export function rank(list: Sticker[], { surprise = true, seed = 0 }: { surprise?: boolean; seed?: number } = {}): Sticker[] {
+   const t = getTaste(), w = profile(t), pop = (s: Sticker) => (s.hot ?? 0) * 2 + (s.likes ?? 0)
+-  const pool = list.filter((s) => !t.less.includes(s.id)).map((s) => ({ s, v: score(w, s) })).sort((a, b) => b.v - a.v || pop(b.s) - pop(a.s) || daily(a.s.id, seed) - daily(b.s.id, seed)).map((x) => x.s)
++  const pool = list.filter((s) => !t.less.includes(s.id)).map((s) => ({ s, v: surprise ? Math.min(score(w, s), 6) + jitter(s.id) * 4 : score(w, s) })).sort((a, b) => b.v - a.v || pop(b.s) - pop(a.s) || daily(a.s.id, seed) - daily(b.s.id, seed)).map((x) => x.s)
+   const mine = pool.filter((s) => score(w, s) > 0)
+   if (!surprise || !mine.length) return spread(pool)
+   const other = pool.filter((s) => score(w, s) <= 0).sort((a, b) => daily(a.id, seed) - daily(b.id, seed)), out = spread(mine)
+diff --git a/src/lib/store.ts b/src/lib/store.ts
+index eb37706..f1fff34 100644
+--- a/src/lib/store.ts
++++ b/src/lib/store.ts
+@@ -7,7 +7,7 @@ const parsed = new Map<string, { raw: string; value: unknown }>()
+ export const read = <T,>(k: string, d: T): T => {
+   try {
+     const v = localStorage.getItem("ps." + k)
+-    if (!v) return d
++    if (!v || v === "null") return d
+     if (k !== "stickers") return JSON.parse(v)
+     let hit = parsed.get(k)
+     if (hit?.raw !== v) parsed.set(k, (hit = { raw: v, value: JSON.parse(v) }))
+diff --git a/src/pages/Welcome.tsx b/src/pages/Welcome.tsx
+index 90139de..71f0b47 100644
+--- a/src/pages/Welcome.tsx
++++ b/src/pages/Welcome.tsx
+@@ -3,7 +3,7 @@ import { Btn, Page } from "../app/ui"
+ import { AnimeSearch } from "../components/AnimeSearch"
+ import { SwipeCard, type Act } from "../components/SwipeCard"
+ import { nextCard, saveTaste, getTaste, type Taste } from "../lib/taste"
+-import { currentUser } from "../lib/auth"
++import { currentUser, markOnboarded } from "../lib/auth"
+ import { GenderPick, TopicPicker } from "../components/TopicPicker"
+ import type { Sticker } from "../data/stickers"
+ const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
+@@ -22,7 +22,7 @@ export default function Welcome() {
+   const member = !!currentUser(), LIMIT = member ? 8 : 5
+   const steps: Step[] = member && t.topics.includes("Anime") ? ["topics", "rank", "swipe"] : ["topics", "swipe"]
+   const step = steps[at], last = at === steps.length - 1
+-  const finish = (x: Taste = t) => { saveTaste({ ...x, done: true }); location.hash = "/" }
++  const finish = (x: Taste = t) => { saveTaste({ ...x, done: true }); markOnboarded(); location.hash = "/" }
+   const react = (a: Act | "neutral") => {
+     if (!card) return
+     const key = a === "like" ? "likes" : a === "less" ? "less" : a === "wish" ? "wish" : "neutral"

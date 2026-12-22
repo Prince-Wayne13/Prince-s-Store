@@ -1,3 +1,4 @@
+import { Oops, say } from "./errors"
 import { read, write } from "./store"
 import { saveName, saveNumber } from "./server"
 import { db } from "./supabase"
@@ -10,12 +11,8 @@ export const normalise = (raw: string): string | null => {
   if (d.startsWith("0")) d = d.slice(1)
   return d.length === 9 ? "265" + d : null
 }
-const need = () => { if (!db) throw new Error("Accounts need the database. See SETUP.md."); return db }
+const need = () => { if (!db) throw new Oops("Accounts are not ready yet. You can continue as guest."); return db }
 const home = () => location.origin + location.pathname
-const say = (e: { code?: string; status?: number }) => new Error(
-  e.code === "invalid_credentials" ? "Wrong email or password." : e.code === "user_already_exists" ? "That email already has an account. Log in instead."
-  : e.code === "weak_password" || e.code === "same_password" ? "Choose a different, longer password." : e.code === "email_not_confirmed" ? "Open the link we emailed you, then log in."
-  : e.status === 429 ? "Too many tries. Wait a bit and try again." : "That did not work. Check your internet and try again.")
 export const currentUser = (): Me | null => (db ? read<Me | null>("liveUser", null) : null)
 export async function logOut() {
   await db?.auth.signOut({ scope: "local" })
@@ -40,30 +37,30 @@ export async function refreshUser() {
   if (p?.phone) { const local = "0" + p.phone.slice(3); saveNumber(local); write("verify", { code: p.verify_code, number: local, status: p.verified ? "verified" : "none" }) }
 }
 export async function signUp(name: string, email: string, password: string) {
-  if (name.trim().length < 2) throw new Error("Enter your name.")
-  if (password.length < 8) throw new Error("Use a password of at least 8 characters.")
+  if (name.trim().length < 2) throw new Oops("Enter your name.")
+  if (password.length < 8) throw new Oops("Use a password of at least 8 characters.")
   const { data, error } = await need().auth.signUp({ email: email.trim(), password, options: { data: { name: name.trim() }, emailRedirectTo: home() } })
-  if (error) throw say(error)
-  if (!data.session) return "Check your email and open the link to finish."
+  if (error) throw new Oops(say(error))
+  if (!data.session) return "Check your email and open the link to finish. No email? You may already have an account, so try logging in."
   await refreshUser()
 }
 export async function logIn(email: string, password: string) {
   const { error } = await need().auth.signInWithPassword({ email: email.trim(), password })
-  if (error) throw say(error)
+  if (error) throw new Oops(say(error))
   await refreshUser()
 }
 export async function google() {
   const { error } = await need().auth.signInWithOAuth({ provider: "google", options: { redirectTo: home() } })
-  if (error) throw say(error)
+  if (error) throw new Oops(say(error))
 }
 export async function forgot(email: string) {
   const { error } = await need().auth.resetPasswordForEmail(email.trim(), { redirectTo: home() + "?reset=1" })
-  if (error) throw say(error)
+  if (error) throw new Oops(say(error))
   return "If that email has an account, a reset link is on its way."
 }
 export async function newPassword(password: string) {
-  if (password.length < 8) throw new Error("Use a password of at least 8 characters.")
+  if (password.length < 8) throw new Oops("Use a password of at least 8 characters.")
   const { error } = await need().auth.updateUser({ password })
-  if (error) throw say(error)
+  if (error) throw new Oops(say(error))
   history.replaceState(null, "", home() + "#/account")
 }

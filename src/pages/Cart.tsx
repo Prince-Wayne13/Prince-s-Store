@@ -1,3 +1,5 @@
+import { PayRow } from "../components/PayIcon"
+import { say } from "../lib/errors"
 import { useState } from "react"
 import { Btn, Page } from "../app/ui"
 import { mk, sizeOf } from "../data/sizes"
@@ -17,6 +19,7 @@ export default function Cart() {
   const pl = PLACES.find((p) => p.id === place)!, short = pl.cts && total < MIN_DELIVERY
   const empty = !packs.length && !singles.length, hasCustom = packs.some((p) => p.ids.some((id) => !findSticker(id)))
   const ok = !empty && agree && name.trim().length > 1 && !!normalise(num) && !short && (!pl.cts || branch.trim().length > 1)
+  const missing = name.trim().length < 2 ? "Add your name." : !normalise(num) ? "Add a WhatsApp number like 0991 234 567." : pl.cts && branch.trim().length < 2 ? "Add your nearest CTS branch." : !agree ? "Tick the box to agree to the total." : ""
   const send = async () => {
     // Opened before the wait, or phones block it as a pop-up.
     const chat = window.open("", "_blank")
@@ -29,7 +32,7 @@ export default function Cart() {
         rewards: rewards.map((r) => r.id), custom: hasCustom ? { size: "4 x 6", text: "", in_pack: true } : undefined } })
       if (chat) chat.location.href = waLink(orderMessage(o))
       location.hash = "/order/" + o.id
-    } catch (x) { chat?.close(); setErr((x as Error).message) }
+    } catch (x) { chat?.close(); setErr(say(x)) }
     setBusy(false)
   }
   return (<Page title="Cart" lead="Check your stickers, say where they go, then send the order to us on WhatsApp. You pay after that.">{empty ? <p>Your cart is empty. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> : <div className="grid gap-8 md:grid-cols-[1fr_340px]">
@@ -48,5 +51,5 @@ export default function Cart() {
       {hasCustom && <p className="text-[13px]">Your Legendary is a custom sticker. You send the picture on the order page after you order.</p>}
       <p className="t-section">Total {mk(total)}</p>
       <label className="flex gap-2"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />I agree to pay {mk(total)}, plus any delivery fee.</label>
-      {err && <p role="alert" className="text-destructive">{err}</p>}<Btn className="w-full" disabled={!ok || busy} onClick={send}>{busy ? "Saving your order..." : "Send order on WhatsApp"}</Btn></div></div>}</Page>)
+      {err && <p role="alert" className="text-destructive">{err}</p>}<Btn className="w-full" disabled={!ok || busy} onClick={send}>{busy ? "Saving your order..." : "Send order on WhatsApp"}</Btn>{missing && <p className="text-[13px] text-muted-foreground">{missing}</p>}<PayRow /></div></div>}</Page>)
 }

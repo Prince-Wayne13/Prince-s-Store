@@ -1,3 +1,4 @@
+import { say } from "../lib/errors"
 import { useState, type FormEvent } from "react"
 import { Btn } from "../app/ui"
 import { mk } from "../data/sizes"
@@ -35,7 +36,7 @@ function Row({ o, reload }: { o: AdminOrder; reload: () => Promise<void> }) {
   const due = o.total + (o.fee ?? 0) - paidIn(o)
   const [amount, setAmount] = useState(""), [method, setMethod] = useState("TNM Mpamba"), [ref, setRef] = useState(""), [fee, setFee] = useState(String(o.fee ?? 0)), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
   const [files, setFiles] = useState<Awaited<ReturnType<typeof orderFiles>> | null>(null)
-  const run = async (f: () => Promise<unknown>) => { setMsg(""); setBusy(true); try { await f(); await reload() } catch (x) { setMsg((x as Error).message) } setBusy(false) }
+  const run = async (f: () => Promise<unknown>) => { setMsg(""); setBusy(true); try { await f(); await reload() } catch (x) { setMsg(say(x)) } setBusy(false) }
   const status = (s: Status) => run(() => editOrder(o.id, { status: s }))
   const pay = (e: FormEvent) => {
     e.preventDefault(); const n = Math.round(Number(amount))

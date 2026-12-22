@@ -1,3 +1,4 @@
+import { say } from "../lib/errors"
 import { useEffect, useRef, useState } from "react"
 import { useRoute } from "../app/router"
 import { Btn, Page } from "../app/ui"
@@ -38,7 +39,7 @@ export default function Shop() {
   const found = all.filter((s) => !taste.less.includes(s.id) && (!wish || taste.wish.includes(s.id)) && (!topic || s.topic === topic) && (!anime || s.anime === anime) && (!gen || !s.gender || s.gender === gen) && (!hand || !!s.stock) && hit(s))
   // One ranking for every view. Surprises only when they are just browsing, not when they searched or filtered.
   const list = rank(found, { surprise: !(q || topic || anime || gen || wish || hand) })
-  const act = (f: Promise<void>, ok = "") => { setMsg(""); f.then(() => ok && toast(ok)).catch((x) => setMsg((x as Error).message)) }
+  const act = (f: Promise<void>, ok = "") => { setMsg(""); f.then(() => ok && toast(ok)).catch((x) => setMsg(say(x))) }
   const shared = rt.query.get("s")
   // A shared link opens that sticker once the list has it.
   useEffect(() => { const s = all.find((x) => x.id === shared); if (s) open(s) }, [shared, all.length])

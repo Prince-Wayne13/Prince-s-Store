@@ -1,11 +1,12 @@
+import { Oops, say } from "./errors"
 import { adminDb } from "./supabase"
 
 // Admin only. The database refuses all of this without the authenticator code.
-const need = () => { if (!adminDb) throw new Error("This needs the database. See SETUP.md."); return adminDb }
+const need = () => { if (!adminDb) throw new Oops("This is not ready yet. Please message us on WhatsApp."); return adminDb }
 type Res = { data: any; error: { message: string; code?: string } | null }
 async function ok(q: PromiseLike<Res>) {
   const { data, error } = await q
-  if (error) throw new Error(error.code === "P0001" ? error.message : "That did not work. Check your internet, or log in to admin again.")
+  if (error) throw new Oops(say(error))
   return data
 }
 // Reads every row, 1000 at a time.

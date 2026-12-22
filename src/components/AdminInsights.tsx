@@ -1,3 +1,4 @@
+import { say } from "../lib/errors"
 import { useEffect, useMemo, useState } from "react"
 import { live } from "../lib/supabase"
 import { loadInsights, loadTasteBoard, loadWall, type Count, type Insights, type Ranked, type TasteBoard, type WallRow } from "../lib/insights"
@@ -29,7 +30,7 @@ type Sort = "likes" | "orders" | "adds"
 const SORTS: [Sort, string][] = [["likes", "Most liked"], ["orders", "Most ordered"], ["adds", "Most added to cart"]]
 function Wall() {
   const [rows, setRows] = useState<WallRow[] | null>(null), [err, setErr] = useState(""), [all, setAll] = useState(false), [sort, setSort] = useState<Sort>("likes")
-  useEffect(() => { loadWall().then(setRows, (x) => setErr((x as Error).message)) }, [])
+  useEffect(() => { loadWall().then(setRows, (x) => setErr(say(x))) }, [])
   const sorted = useMemo(() => [...(rows ?? [])].sort((a, b) => b[sort] - a[sort] || b.likes - a.likes || b.orders - a.orders || b.adds - a.adds), [rows, sort])
   if (err) return <p role="alert" className="text-destructive">{err}</p>
   if (!rows) return <p role="status">Loading pictures...</p>
@@ -59,7 +60,7 @@ function Rows<T extends { name: string }>({ title, note, rows, head, cells, file
 }
 function Onboarding() {
   const [d, setD] = useState<TasteBoard | null>(null), [err, setErr] = useState("")
-  useEffect(() => { loadTasteBoard().then(setD, (x) => setErr((x as Error).message)) }, [])
+  useEffect(() => { loadTasteBoard().then(setD, (x) => setErr(say(x))) }, [])
   if (err) return <p role="alert" className="text-destructive">{err}</p>
   if (!d) return <p role="status">Loading...</p>
   if (!d.people) return <p className="border border-dashed border-border p-4">Nobody has finished Pick your style since this was switched on. People appear here, without names, once they finish it or change their interests.</p>
@@ -75,7 +76,7 @@ function Onboarding() {
 // ---- Shop activity: the earlier rankings (likes by anime, adds, views).
 function Activity() {
   const [d, setD] = useState<Insights | null>(null), [err, setErr] = useState(""), [all, setAll] = useState(false)
-  useEffect(() => { loadInsights().then(setD, (x) => setErr((x as Error).message)) }, [])
+  useEffect(() => { loadInsights().then(setD, (x) => setErr(say(x))) }, [])
   if (err) return <p role="alert" className="text-destructive">{err}</p>
   if (!d) return <p role="status">Loading...</p>
   return (<div className="space-y-6"><div className="grid gap-3 sm:grid-cols-3"><Card label="Most liked anime" top={d.anime_liked[0]} unit="likes" /><Card label="Most added sticker" top={d.stickers_added[0]} unit="adds to cart" /><Card label="Most viewed collection" top={d.collections_viewed[0]} unit="opens" /></div>
@@ -87,7 +88,7 @@ function Activity() {
 const VIEWS = [["stickers", "Stickers"], ["onboarding", "Onboarding"], ["activity", "Shop activity"]] as const
 export function InsightsTab() {
   const [view, setView] = useState<(typeof VIEWS)[number][0]>("stickers")
-  if (!live) return <p>Insights need the database. See SETUP.md.</p>
+  if (!live) return <p>Insights are not ready yet.</p>
   return (<div className="space-y-6"><div className="flex flex-wrap gap-2">{VIEWS.map(([k, l]) => <button key={k} aria-pressed={view === k} onClick={() => setView(k)} className={cx("h-11 border px-4 font-semibold", view === k ? "border-transparent bg-accent text-accent-foreground" : "border-border bg-card")}>{l}</button>)}</div>
     {view === "stickers" ? <Wall /> : view === "onboarding" ? <Onboarding /> : <Activity />}</div>)
 }

@@ -1,3 +1,4 @@
+import { say } from "../lib/errors"
 import { useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { Btn } from "../app/ui"
 import { mk } from "../data/sizes"
@@ -18,9 +19,9 @@ const Del = ({ on }: { on: () => void }) => <button className="text-[13px] under
 export function AdminMoney() {
   const [view, setView] = useState<(typeof VIEWS)[number]>("Overview"), [period, setPeriod] = useState<Period>("month")
   const [d, setD] = useState<Data | null>(null), [msg, setMsg] = useState("")
-  const refresh = () => load(period).then((x) => { setD(x); setMsg("") }, (x) => setMsg((x as Error).message))
+  const refresh = () => load(period).then((x) => { setD(x); setMsg("") }, (x) => setMsg(say(x)))
   useEffect(() => { setD(null); refresh() }, [period])
-  const act: Act = async (f) => { try { await f(); await refresh(); return true } catch (x) { setMsg((x as Error).message); return false } }
+  const act: Act = async (f) => { try { await f(); await refresh(); return true } catch (x) { setMsg(say(x)); return false } }
   const download = () => act(async () => {
     const url = URL.createObjectURL(new Blob([await cashBook()], { type: "text/csv" })), a = document.createElement("a")
     a.href = url; a.download = "cash-book.csv"; a.click(); URL.revokeObjectURL(url)

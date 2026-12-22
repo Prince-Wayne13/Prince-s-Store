@@ -1,3 +1,4 @@
+import { Oops, say } from "./errors"
 import { db } from "./supabase"
 import { read, write } from "./store"
 import { learn } from "./feed"
@@ -5,8 +6,8 @@ import { findSticker, loadStickers } from "./catalog"
 import { afterOrder, type Order } from "./server"
 import { refreshPlay } from "./play"
 
-const need = () => { if (!db) throw new Error("Orders need the database. See SETUP.md."); return db }
-const fail = (e: { message: string; code?: string }) => new Error(e.code === "P0001" ? e.message : "That did not work. Check your internet and try again.")
+const need = () => { if (!db) throw new Oops("This is not ready yet. Please message us on WhatsApp."); return db }
+const fail = (e: { message: string; code?: string }) => new Oops(say(e))
 const guestKeys = () => read<string[]>("orderKeys", [])
 
 export async function loadOrders() {
@@ -43,9 +44,9 @@ export async function placeOrder(o: NewOrder, keepCart = false): Promise<Order> 
 export const MAX_UPLOAD = 5 * 1024 * 1024
 export async function uploadFile(o: Order, file: Blob) {
   const type = file.type.split(";")[0]
-  if (file.size > MAX_UPLOAD) throw new Error("That file is over 5 MB. Send it on WhatsApp instead.")
+  if (file.size > MAX_UPLOAD) throw new Oops("That file is over 5 MB. Send it on WhatsApp instead.")
   const { error } = await need().storage.from("custom").upload(`${o.id}/${o.token}/${crypto.randomUUID()}.${type.split("/")[1]}`, file, { contentType: type })
-  if (error) throw new Error("The file did not upload. Try again, or send it on WhatsApp.")
+  if (error) throw new Oops("The file did not upload. Try again, or send it on WhatsApp.")
   write("uploads." + o.id, read("uploads." + o.id, 0) + 1)
 }
 export const uploadCount = (id: string) => read("uploads." + id, 0)
@@ -84,7 +85,7 @@ export async function editOrder(id: string, fields: Record<string, unknown>) {
 }
 export async function addPayment(order_id: string, amount: number, method: string, reference: string) {
   const { error } = await need().from("payments").insert({ order_id, amount, method, reference: reference || null })
-  if (error) throw error.code === "23505" ? new Error("That reference is already recorded.") : fail(error)
+  if (error) throw error.code === "23505" ? new Oops("That reference is already recorded.") : fail(error)
 }
 export async function orderFiles(o: Order) {
   const store = need().storage.from("custom"), folder = `${o.id}/${o.token}`

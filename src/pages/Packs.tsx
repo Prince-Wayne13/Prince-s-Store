@@ -1,3 +1,4 @@
+import { say } from "../lib/errors"
 import { useEffect, useRef, useState } from "react"
 import FlipCardJs from "../vendor/FlipCard"
 import "../vendor/FlipCard.css"
@@ -32,7 +33,7 @@ export default function Packs() {
   const open = async () => {
     if (!ok || left <= 0 || busy || paused) return
     setWait(true); setErr("")
-    try { show(await spinPack(size, fav ? mode : "random")) } catch (x) { setErr((x as Error).message) }
+    try { show(await spinPack(size, fav ? mode : "random")) } catch (x) { setErr(say(x)) }
     setWait(false)
   }
   // A spin that was cut off (page closed, phone died) comes back for 24 hours.
@@ -48,7 +49,7 @@ export default function Packs() {
           <Btn variant={mode === "random" || !fav ? "primary" : "secondary"} aria-pressed={mode === "random" || !fav} onClick={() => !busy && setMode("random")}>Pure random</Btn>
           <Btn variant={mode === "favourites" && fav ? "primary" : "secondary"} aria-pressed={mode === "favourites" && fav} disabled={!fav} onClick={() => !busy && setMode("favourites")}>My favourites</Btn></div>
           <p className="mt-2 text-[12px] text-muted-foreground">{fav ? (mode === "favourites" ? `Weighted to your top ${top3.length}: ${top3.map((a, i) => `${a} ${["50", "30", "20"][i]}%`).join(", ")}.` : "Any topic. Your interests are ignored.") : <>Pick what you like in <a href="#/interests" className="underline">My interests</a> to unlock this.</>}</p></fieldset>
-        {!ok && <p className="border border-border p-3">{live ? <>Spins are saved to your account. <a href="#/login" className="font-semibold underline">Log in</a> or <a href="#/signup" className="font-semibold underline">create an account</a> to spin.</> : "Spins need the database. See SETUP.md."}</p>}
+        {!ok && <p className="border border-border p-3">{live ? <>Spins are saved to your account. <a href="#/login" className="font-semibold underline">Log in</a> or <a href="#/signup" className="font-semibold underline">create an account</a> to spin.</> : "Spins are not ready yet. Please check back soon."}</p>}
         <div><span className="eyebrow">Spins left</span><div className="mt-2 flex items-center gap-2" aria-label={`${left} spins left`}>{Array.from({ length: Math.max(MAX_SPINS, left) }, (_, i) => <span key={i} className={`size-4 rounded-full border-2 border-foreground ${i < left ? "bg-[var(--flame)]" : ""}`} />)}
           {bonusSpins() > 0 && <span className="text-[12px] font-semibold">{bonusSpins()} bonus</span>}</div>
           {((rest > 0 && left === 0) || paused) && <p className="mt-1 text-[12px] text-muted-foreground">{rest > 0 && left === 0 ? `Next spins on ${dateOf(rest)}.` : ""}{paused ? ` Spinning is paused until ${dateOf(paused)}: three spin days without an order.` : ""}</p>}</div>
@@ -61,7 +62,7 @@ export default function Packs() {
           front={<div className="cover" data-hint={c.tier === "common" ? "" : c.tier}>P</div>} back={<div className="pcard">{c.src ? <img src={c.src} alt={c.name} /> : <b className="p-2 text-center">Custom sticker</b>}<span className="badge">{c.tier}<br />{PACK_SIZE[c.tier]} cm</span></div>} /></li>))}</ul>
         {done && <div className="mt-6 border border-border bg-muted p-4"><p className="t-card">{legend ? "Legendary! That is a rare find." : "Pack opened."}{pityHit ? " This pack had your guaranteed Legendary." : ""}</p>
           <PackReceipt cards={cards} price={PACK_PRICE[size]} />
-          <div className="mt-3 flex flex-wrap gap-2"><Btn disabled={added || !draw} onClick={async () => { try { await keepPack(draw!); setAdded(true) } catch (x) { setErr((x as Error).message) } }}>{added ? "Added to cart" : "Add to cart"}</Btn><Btn variant="secondary" onClick={() => { sharePack(cards); location.hash = "/board" }}>Share to board</Btn>{added && <a href="#/cart" className="inline-flex h-11 items-center px-3 font-semibold text-accent underline">Go to cart</a>}</div>
+          <div className="mt-3 flex flex-wrap gap-2"><Btn disabled={added || !draw} onClick={async () => { try { await keepPack(draw!); setAdded(true) } catch (x) { setErr(say(x)) } }}>{added ? "Added to cart" : "Add to cart"}</Btn><Btn variant="secondary" onClick={() => { sharePack(cards); location.hash = "/board" }}>Share to board</Btn>{added && <a href="#/cart" className="inline-flex h-11 items-center px-3 font-semibold text-accent underline">Go to cart</a>}</div>
           {legend && <p className="mt-3 text-[13px]">Your Legendary is a custom sticker (up to 4 x 6 cm). After you order, send your picture on the order page.</p>}</div>}</>}
         <section aria-label="Chances" className="mt-10"><h2 className="t-section">Your chances</h2>
           <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[420px] text-left"><thead className="border-b border-border text-muted-foreground"><tr><th className="py-2 pr-4 font-semibold">Tier</th><th className="pr-4 font-semibold">Size</th><th className="pr-4 font-semibold">List price</th><th className="font-semibold">Chance per card</th></tr></thead>

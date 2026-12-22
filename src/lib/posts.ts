@@ -1,3 +1,4 @@
+import { Oops, say } from "./errors"
 import { db } from "./supabase"
 import { read, write } from "./store"
 import { visitor } from "./catalog"
@@ -8,9 +9,9 @@ export const getPublicReviews = () => read<PublicReview[]>("publicReviews", [])
 export async function loadBoard() { const r = await db?.rpc("board", { who: visitor() }); if (r?.data) write("boardIdeas", r.data) }
 export async function loadReviews() { const r = await db?.rpc("reviews"); if (r?.data) write("publicReviews", r.data) }
 async function call(name: string, args: Record<string, unknown>) {
-  if (!db) throw new Error("This needs the database. See SETUP.md.")
+  if (!db) throw new Oops("This is not ready yet. Please message us on WhatsApp.")
   const { error } = await db.rpc(name, args)
-  if (error) throw new Error(error.code === "P0001" ? error.message : "That did not work. Check your internet.")
+  if (error) throw new Oops(say(error))
   await loadBoard()
 }
 export const postIdea = (body: string) => call("post_idea", { who: visitor(), body })

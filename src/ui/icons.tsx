@@ -1,5 +1,6 @@
 import type { SVGProps } from "react"
 const P: Record<string, string> = {
+  bank: "M3 9l9-5 9 5zM5 11v7M10 11v7M14 11v7M19 11v7M3 20h18",
   flame: "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 3-5 0 2 1 3 2 3 1-3-1-6 1-9z", sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19", moon: "M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z",
   cart: "M3 4h3l2 11h10l2-8H7M9 20v.5M17 20v.5", gift: "M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7C9 7 7 3 9.5 3S12 7 12 7s0-4 2.5-4S15 7 12 7", heart: "M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z", trophy: "M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 14v5M8 20h8",
   arrowRight: "M5 12h14M13 6l6 6-6 6", arrowLeft: "M19 12H5M11 6l-6 6 6 6", arrowUpRight: "M7 17L17 7M8 7h9v9",

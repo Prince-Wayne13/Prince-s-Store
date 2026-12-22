@@ -1,3 +1,4 @@
+import { say } from "../lib/errors"
 import { useState } from "react"
 import { Btn } from "../app/ui"
 import { logOut } from "../lib/auth"
@@ -9,7 +10,7 @@ export function DeleteAccount() {
     setBusy(true); setMsg("")
     const { error } = await db!.rpc("delete_me")
     if (!error) return logOut()
-    setMsg(error.code === "P0001" ? error.message : "That did not work. Try again."); setBusy(false)
+    setMsg(say(error)); setBusy(false)
   }
   if (!db) return null
   return (<div className="space-y-2 border border-destructive p-4"><p className="font-semibold">Delete my account</p>

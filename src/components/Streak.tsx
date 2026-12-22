@@ -1,3 +1,5 @@
+import { toast } from "./Toast"
+import { say } from "../lib/errors"
 import { claimKey, claims, orderStreak, pity, PITY_AT, playDay, REWARD_STEPS, streakInfo } from "../lib/server"
 import { claimReward } from "../lib/play"
 import { Btn } from "../app/ui"
@@ -6,7 +8,7 @@ export function Rewards() {
   const os = orderStreak()
   return (<ul className="space-y-2">{REWARD_STEPS.map((r) => { const got = os.n > 0 && claims().includes(claimKey(r.at, os.start)), can = os.n >= r.at && !got
     return <li key={r.at} className="border border-border p-3"><div className="flex items-center gap-3"><span className="flex-1"><b>{r.label}</b><br /><span className="text-[12px] text-muted-foreground">at {r.at} paid orders</span></span>
-      {got ? <b>Claimed</b> : can ? <Btn variant="flame" onClick={() => claimReward(r.at).catch((x) => alert((x as Error).message))}>Claim</Btn> : <span className="mono text-[12px]">{r.at - os.n} to go</span>}</div>
+      {got ? <b>Claimed</b> : can ? <Btn variant="flame" onClick={() => claimReward(r.at).catch((x) => toast(say(x), "info"))}>Claim</Btn> : <span className="mono text-[12px]">{r.at - os.n} to go</span>}</div>
       <div className="mt-2 h-1.5 bg-muted"><div className="h-1.5 bg-[var(--flame)]" style={{ width: `${Math.min(100, (os.n / r.at) * 100)}%` }} /></div></li> })}</ul>)
 }
 export function Week() {

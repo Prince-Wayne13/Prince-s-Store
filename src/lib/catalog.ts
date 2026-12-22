@@ -1,3 +1,4 @@
+import { Oops, say } from "./errors"
 import { STICKERS, type Sticker, type Tier } from "../data/stickers"
 import { ANIME_LIST, type Anime } from "../data/anime"
 import { read, write } from "./store"
@@ -24,15 +25,15 @@ export const stockLabel = (s: Sticker) => (s.stock ? `Available, ${s.stock} left
 export async function editSticker(id: string, fields: Record<string, unknown>) {
   if (!db) return
   const { error } = await db.from("stickers").update(fields).eq("id", id)
-  if (error) throw new Error("Not saved. Check your internet, or log in to admin again.")
+  if (error) throw new Oops("Not saved. Check your internet, or log in to admin again.")
   await loadStickers()
 }
 export async function newSticker(picture: Blob, fields: { name: string; topic: string; anime: string; tier: string }) {
   const id = "x" + Date.now().toString(36), store = db!.storage.from("stickers")
   const { error } = await store.upload(id + ".jpg", picture, { contentType: "image/jpeg", cacheControl: "31536000" })
-  if (error) throw new Error("The picture did not upload.")
+  if (error) throw new Oops("The picture did not upload.")
   const { error: e } = await db!.from("stickers").insert({ id, image: store.getPublicUrl(id + ".jpg").data.publicUrl, ...fields })
-  if (e) throw new Error("Not saved. Try again.")
+  if (e) throw new Oops("Not saved. Try again.")
   await loadStickers()
 }
 export const visitor = () => { let v = read<string>("visitor", ""); if (!v) write("visitor", (v = crypto.randomUUID())); return v }
@@ -40,7 +41,7 @@ export const reacted = (id: string, kind: "like" | "notify") => read<string[]>(k
 export async function react(id: string, kind: "like" | "notify", on: boolean, number?: string) {
   if (!db) return
   const { error } = await db.rpc("react", { sticker: id, who: visitor(), what: kind, is_on: on, number })
-  if (error) throw new Error(error.code === "P0001" ? error.message : "That did not work. Check your internet.")
+  if (error) throw new Oops(say(error))
   write(kind, on ? [...read<string[]>(kind, []), id] : read<string[]>(kind, []).filter((x) => x !== id))
   await loadStickers()
 }

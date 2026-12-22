@@ -1,3 +1,4 @@
+import { say } from "../lib/errors"
 import { useEffect, useState } from "react"
 import { Btn, Page } from "../app/ui"
 import { isVerified, useTick } from "../lib/server"
@@ -6,7 +7,7 @@ const field = "h-11 w-full border border-border bg-card px-3"
 export default function Ideas() {
   useTick(); const [text, setText] = useState(""), [msg, setMsg] = useState("")
   useEffect(() => { loadBoard() }, [])
-  const act = (f: Promise<void>, ok: () => void = () => {}) => { setMsg(""); f.then(ok).catch((x) => setMsg((x as Error).message)) }
+  const act = (f: Promise<void>, ok: () => void = () => {}) => { setMsg(""); f.then(ok).catch((x) => setMsg(say(x))) }
   return (<Page title="Suggestions" lead="Tell us which stickers, topics or features you want. Like other people's ideas; we mark them Planned or Added."><div className="max-w-[640px]">
     {!isVerified() && <p className="mb-3 text-muted-foreground">Verified numbers post straight away. Others wait for approval. <a href="#/account" className="underline">Verify your number</a></p>}
     <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim().length > 2) act(postIdea(text.trim()), () => setText("")) }}><input aria-label="Your suggestion" placeholder="Your suggestion" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} className={field} /><Btn type="submit">Post</Btn></form>

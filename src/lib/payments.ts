@@ -1,3 +1,4 @@
+import { Oops } from "./errors"
 import { read, write } from "./store"
 import { adminDb, db } from "./supabase"
 // TEST MODE: edits made in Admin are saved on this phone. They move to the database with Supabase.
@@ -13,8 +14,8 @@ export async function loadPayMethods() {
   if (data) write("payMethods", data)
 }
 export async function savePayMethods(l: PayMethod[]) {
-  if (!adminDb) { if (!write("payMethods", l)) throw new Error("This browser would not save it."); return }
+  if (!adminDb) { if (!write("payMethods", l)) throw new Oops("This browser would not save it."); return }
   const { error } = await adminDb.rpc("set_payment_methods", { items: l })
-  if (error) throw new Error("Not saved. Check your internet, or log out of admin and in again.")
+  if (error) throw new Oops("Not saved. Check your internet, or log out of admin and in again.")
   await loadPayMethods()
 }

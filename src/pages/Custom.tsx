@@ -1,3 +1,5 @@
+import { toast } from "../components/Toast"
+import { say } from "../lib/errors"
 import { useState } from "react"
 import { Page } from "../app/ui"
 import { VoiceNote } from "../components/VoiceNote"
@@ -11,6 +13,7 @@ const field = "block w-full border border-border bg-card p-3"
 export default function Custom() {
   const [size, setSize] = useState("4 x 6"), [text, setText] = useState(""), [pic, setPic] = useState(""), [file, setFile] = useState<File | null>(null), [voice, setVoice] = useState<Blob | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState("")
   const z = SIZES.find((x) => x.label === size)!, pl = PLACES.find((p) => p.id === place)!, short = pl.cts && z.custom! < MIN_DELIVERY, ok = !short && (!pl.cts || branch.trim().length > 1) && name.trim().length > 1 && !!normalise(num) && (!!file || !!voice || text.trim().length > 4)
+  const missing = !file && !voice && text.trim().length < 5 ? "Add a picture, a voice note or a short description." : name.trim().length < 2 ? "Add your name." : !normalise(num) ? "Add a WhatsApp number like 0991 234 567." : pl.cts && branch.trim().length < 2 ? "Add your nearest CTS branch." : ""
   const send = async () => {
     const chat = window.open("", "_blank")
     setBusy(true); setErr("")
@@ -22,10 +25,10 @@ export default function Custom() {
       try {
         if (file) { await uploadFile(o, file.size > MAX_UPLOAD ? await (await fetch(await shrink(file, 2400))).blob() : file); sent++ }
         if (voice) { await uploadFile(o, voice); sent++ }
-      } catch (x) { alert((x as Error).message) }
+      } catch (x) { toast(say(x), "info") }
       if (chat) chat.location.href = waLink(orderMessage(o) + (sent ? "\nFiles uploaded on the website: " + sent : ""))
       location.hash = "/order/" + o.id
-    } catch (x) { chat?.close(); setErr((x as Error).message) }
+    } catch (x) { chat?.close(); setErr(say(x)) }
     setBusy(false)
   }
   return (<Page title="Custom sticker" lead="Your own picture or idea, printed as a sticker. Nothing is printed until you have seen it and said yes." steps={["Send a picture, a description or a voice note.", "We show a preview on your order page.", "Approve it, pay, and we print it."]}><div className="max-w-[520px] space-y-4">
@@ -41,6 +44,6 @@ export default function Custom() {
     {short && <p role="alert" className="text-destructive">CTS delivery starts at {mk(MIN_DELIVERY)}. Choose a hand over or a bigger size.</p>}
     <p className="t-section">{mk(z.custom!)}</p>
     {err && <p role="alert" className="text-destructive">{err}</p>}
-    <button disabled={!ok || busy} onClick={send} className="inline-flex h-11 items-center bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-40">{busy ? "Sending..." : "Send on WhatsApp"}</button>
+    <button disabled={!ok || busy} onClick={send} className="inline-flex h-11 items-center bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-40">{busy ? "Sending..." : "Send on WhatsApp"}</button>{missing && <p className="text-[13px] text-muted-foreground">{missing}</p>}
     <p className="text-[12px] text-muted-foreground">Your picture and voice note are uploaded privately to us. WhatsApp then opens with your order.</p></div></Page>)
 }

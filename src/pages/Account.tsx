@@ -1,3 +1,5 @@
+import { toast } from "../components/Toast"
+import { say } from "../lib/errors"
 import { DeleteAccount } from "../components/DeleteAccount"
 import { useState, type ReactNode } from "react"
 import { Btn, Page } from "../app/ui"
@@ -52,7 +54,7 @@ export default function Account() {
               // The code comes from the account, so it matches what Admin sees.
               const chat = window.open("", "_blank")
               try { await setPhone(num); await refreshUser(); startVerify(num); const code = getVerify().code; if (chat) chat.location.href = waLink(`Verify my number: ${code}`) }
-              catch (x) { chat?.close(); alert((x as Error).message) }
+              catch (x) { chat?.close(); toast(say(x), "info") }
             }}>Verify on WhatsApp</Btn>}</Card>
         <Card title="Preferences"><Btn variant="secondary" onClick={toggleTheme}>Switch to {isDark() ? "light" : "dark"} theme</Btn>
           <p className="mt-3"><a href="#/interests" className="font-semibold text-accent underline">Change what you are into</a></p>

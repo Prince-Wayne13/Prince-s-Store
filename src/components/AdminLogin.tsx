@@ -1,3 +1,4 @@
+import { say } from "../lib/errors"
 import { useEffect, useState, type FormEvent } from "react"
 import { Btn, Page } from "../app/ui"
 import { adminDb } from "../lib/supabase"
@@ -16,11 +17,11 @@ export function AdminLogin({ onIn }: { onIn: () => void }) {
     const { data: aal } = await auth.mfa.getAuthenticatorAssuranceLevel()
     if (aal?.currentLevel === "aal2") return onIn()
     const { data: f, error: fe } = await auth.mfa.listFactors()
-    if (fe) { setErr(fe.message); return setStep({ at: "password" }) }
+    if (fe) { setErr(say(fe)); return setStep({ at: "password" }) }
     if (f.totp[0]) return setStep({ at: "code", factorId: f.totp[0].id })
     for (const old of f.all.filter((x) => x.status === "unverified")) await auth.mfa.unenroll({ factorId: old.id })
     const { data: e, error: ee } = await auth.mfa.enroll({ factorType: "totp" })
-    if (ee) { setErr(ee.message); return setStep({ at: "password" }) }
+    if (ee) { setErr(say(ee)); return setStep({ at: "password" }) }
     setStep({ at: "code", factorId: e.id, qr: e.totp.qr_code, secret: e.totp.secret })
   }
   useEffect(() => { next() }, [])

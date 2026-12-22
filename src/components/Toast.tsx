@@ -11,7 +11,7 @@ export function Toasts() {
     const f = (e: Event) => {
       const t = (e as CustomEvent<T>).detail
       set((l) => [...l.slice(-1), t])
-      setTimeout(() => set((l) => l.filter((x) => x.id !== t.id)), 2200)
+      setTimeout(() => set((l) => l.filter((x) => x.id !== t.id)), t.text.length > 40 ? 7000 : 2200)
     }
     addEventListener("ps-toast", f); return () => removeEventListener("ps-toast", f)
   }, [])

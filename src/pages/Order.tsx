@@ -1,8 +1,11 @@
+import { PayIcon } from "../components/PayIcon"
+import { shrink } from "../lib/img"
+import { say } from "../lib/errors"
 import { useEffect, useState } from "react"
 import { Btn, Page } from "../app/ui"
 import { mk } from "../data/sizes"
 import { getOrder, useTick, type Order, type Status } from "../lib/server"
-import { answerPreview, leaveReview, loadOrders, uploadCount, uploadFile } from "../lib/orders"
+import { answerPreview, leaveReview, loadOrders, uploadCount, uploadFile, MAX_UPLOAD } from "../lib/orders"
 import { VoiceNote } from "../components/VoiceNote"
 import { fmtDate } from "../lib/cx"
 import { STATUS_STYLE } from "./Orders"
@@ -12,7 +15,7 @@ import { getPayMethods } from "../lib/payments"
 export default function OrderPage({ id }: { id: string }) {
   useTick(); const [copied, setCopied] = useState(""), o = getOrder(id), [note, setNote] = useState(""), [stars, setStars] = useState(5), [text, setText] = useState(""), [loading, setLoading] = useState(true), [err, setErr] = useState("")
   useEffect(() => { loadOrders().finally(() => setLoading(false)) }, [id])
-  const act = (f: () => Promise<void>) => { setErr(""); f().catch((x) => setErr((x as Error).message)) }
+  const act = (f: () => Promise<void>) => { setErr(""); f().catch((x) => setErr(say(x))) }
   if (!o && loading) return <Page title="Order" lead="One moment..."><></></Page>
   if (!o) return <Page title="Order not found" lead="Check the link, or open your orders on the phone you ordered with."><a className="font-semibold text-accent underline" href="#/orders">Your orders</a></Page>
   const at = FLOW.indexOf(o.status), c = o.custom
@@ -22,7 +25,7 @@ export default function OrderPage({ id }: { id: string }) {
     {o.status === "Sent" && <section aria-label="Resend order" className="border border-[var(--flame)] p-4"><h2 className="t-section">Didn't send the message?</h2><p className="mt-2 text-muted-foreground">We only get your order once you press send in WhatsApp. If you left before that, send it again. It keeps the same order number.</p>
       <div className="mt-3 flex flex-wrap gap-2"><a className="inline-flex h-11 items-center bg-primary px-5 text-[14px] font-semibold text-primary-foreground" target="_blank" rel="noreferrer" href={wa(orderMessage(o))}>Resend on WhatsApp</a>
         <Btn variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(orderMessage(o)); setCopied("Copied.") } catch { setCopied("Could not copy on this phone.") } }}>Copy message</Btn></div>{copied && <p role="status" className="mt-2">{copied}</p>}</section>}
-    {o.status === "Sent" && getPayMethods().length > 0 && <section aria-label="How to pay"><h2 className="t-section">How to pay</h2><ul className="mt-2 space-y-2">{getPayMethods().map((m) => <li key={m.id} className="border border-border p-3"><span className="eyebrow">{m.label}</span><p className="mono text-[18px] font-semibold">{m.number}</p>{m.name && <p className="text-muted-foreground">{m.name}</p>}</li>)}</ul><p className="mt-2 text-[13px] text-muted-foreground">Use {o.id} as the reference.</p></section>}
+    {o.status === "Sent" && getPayMethods().length > 0 && <section aria-label="How to pay"><h2 className="t-section">How to pay</h2><ul className="mt-2 space-y-2">{getPayMethods().map((m) => <li key={m.id} className="border border-border p-3"><span className="flex items-center gap-2"><PayIcon label={m.label} /><span className="eyebrow">{m.label}</span></span><p className="mono text-[18px] font-semibold">{m.number}</p>{m.name && <p className="text-muted-foreground">{m.name}</p>}</li>)}</ul><p className="mt-2 text-[13px] text-muted-foreground">Use {o.id} as the reference.</p></section>}
     <section aria-label="Items"><h2 className="t-section">Items</h2><ul className="mt-2 list-disc pl-5">{o.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
       <p className="mt-3 t-card">Total {mk(o.total)}{o.fee ? `, plus delivery ${mk(o.fee)}` : ""}</p><p className="text-muted-foreground">{o.place}{o.branch ? `, nearest CTS branch: ${o.branch}` : ""}</p></section>
     {c && <section aria-label="Custom sticker"><h2 className="t-section">Your custom sticker ({c.size} cm)</h2>
@@ -44,7 +47,7 @@ export default function OrderPage({ id }: { id: string }) {
 }
 function Files({ o }: { o: Order }) {
   const [msg, setMsg] = useState(""), [voice, setVoice] = useState<Blob | null>(null)
-  const send = async (f: Blob) => { setMsg("Uploading..."); try { await uploadFile(o, f); setMsg("Received.") } catch (x) { setMsg((x as Error).message) } }
+  const send = async (f: Blob) => { setMsg("Uploading..."); try { await uploadFile(o, f.type.startsWith("image/") && f.size > MAX_UPLOAD ? await (await fetch(await shrink(f as File, 2400))).blob() : f); setMsg("Received.") } catch (x) { setMsg(say(x)) } }
   return (<div className="mt-3 space-y-3">{uploadCount(o.id) > 0 && <p className="font-semibold">Files received: {uploadCount(o.id)}</p>}
     <label className="block">Picture<input type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block" onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f) }} /></label>
     <VoiceNote onChange={setVoice} />{voice && <Btn variant="secondary" onClick={() => send(voice)}>Upload voice note</Btn>}
