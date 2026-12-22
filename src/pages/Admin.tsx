@@ -1,3 +1,4 @@
+import { PayIcon, PAY_CHOICES } from "../components/PayIcon"
 import { toast } from "../components/Toast"
 import { say } from "../lib/errors"
 import { useEffect, useState } from "react"
@@ -45,11 +46,12 @@ function Payments() {
   const input = "mt-1 block h-11 w-full border border-border bg-card px-3"
   return (<div className="max-w-[560px] space-y-4"><p className="text-muted-foreground">Customers see these on their order page while the order is unpaid.{!live && " Test mode: changes show on this phone only until the database is connected."}</p>
     {list.map((m) => <fieldset key={m.id} className="space-y-3 border border-border p-4">
-      <label className="block"><span className="eyebrow">Type</span><input value={m.label} placeholder="e.g. Airtel Money" onChange={(e) => edit(m.id, { label: e.target.value })} className={input} /></label>
+      <label className="block"><span className="flex items-center gap-2"><PayIcon label={m.label} /><span className="eyebrow">Type</span></span><input value={m.label} placeholder="e.g. Airtel Money" onChange={(e) => edit(m.id, { label: e.target.value })} className={input} /></label>
       <label className="block"><span className="eyebrow">Number or account</span><input value={m.number} onChange={(e) => edit(m.id, { number: e.target.value })} className={input} /></label>
       <label className="block"><span className="eyebrow">Name on the account (optional)</span><input value={m.name} onChange={(e) => edit(m.id, { name: e.target.value })} className={input} /></label>
       <Btn variant="secondary" onClick={() => { setMsg(""); setList(list.filter((x) => x.id !== m.id)) }}>Remove</Btn></fieldset>)}
-    <div className="flex flex-wrap gap-2"><Btn variant="secondary" onClick={() => { setMsg(""); setList([...list, { id: Date.now().toString(36), label: "", number: "", name: "" }]) }}>Add payment method</Btn><Btn onClick={save}>Save</Btn></div>
+    <div><p className="eyebrow">Quick add</p><div className="mt-2 flex flex-wrap gap-2">{PAY_CHOICES.map((c) => <Btn key={c} variant="secondary" onClick={() => { setMsg(""); setList([...list, { id: Date.now().toString(36), label: c, number: "", name: "" }]) }}><PayIcon label={c} />{c}</Btn>)}</div></div>
+    <div className="flex flex-wrap gap-2"><Btn variant="secondary" onClick={() => { setMsg(""); setList([...list, { id: Date.now().toString(36), label: "", number: "", name: "" }]) }}>Add another</Btn><Btn onClick={save}>Save</Btn></div>
     {msg && <p role="status">{msg}</p>}</div>)
 }
 function Stickers() {
