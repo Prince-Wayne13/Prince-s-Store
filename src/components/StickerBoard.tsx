@@ -1,6 +1,7 @@
 import { useMemo } from "react"
 import type { Sticker } from "../data/stickers"
 import { collectionOf, shopStickers } from "../lib/catalog"
+import { rank } from "../lib/feed"
 import { Icon } from "../ui/icons"
 
 // Overview first, details on demand: many stickers at a glance, grouped by anime or collection.
@@ -11,8 +12,8 @@ const seeAll = (name: string, list: Sticker[]) => `#/shop?topic=${list[0].topic}
 export function StickerBoard({ first = SHOW }: { first?: number }) {
   const groups = useMemo(() => {
     const m = new Map<string, Sticker[]>()
-    for (const s of shopStickers()) { const k = collectionOf(s); m.set(k, [...(m.get(k) ?? []), s]) }
-    return [...m.entries()].sort((a, b) => (a[0] === "More anime" ? 1 : b[0] === "More anime" ? -1 : b[1].length - a[1].length))
+    for (const s of rank(shopStickers())) { const k = collectionOf(s); m.set(k, [...(m.get(k) ?? []), s]) }
+    return [...m.entries()] // collections follow the ranked order, so they change from visit to visit
   }, [shopStickers().length])
   if (!groups.length) return null
   const row = ([name, list]: [string, Sticker[]]) => (<li key={name} className="border border-border p-3">

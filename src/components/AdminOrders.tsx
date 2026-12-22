@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { Btn } from "../app/ui"
 import { mk } from "../data/sizes"
 import { fmtDate } from "../lib/cx"
+import { allStickers } from "../lib/catalog"
 import { shrink } from "../lib/img"
 import { addPayment, deleteFiles, editOrder, orderFiles, type AdminOrder } from "../lib/orders"
 import type { Status } from "../lib/server"
@@ -21,6 +22,15 @@ export function AdminOrders({ orders, reload }: { orders: AdminOrder[]; reload: 
     {!list.length ? <p>No orders here.</p> : <ul className="space-y-4">{list.map((o) => <Row key={o.id} o={o} reload={reload} />)}</ul>}</div>)
 }
 
+// Pictures for an order line, matched by name against the sticker list. Nothing new is stored: it shows the shop's own images.
+function Pics({ line }: { line: string }) {
+  const one = line.match(/^\d+ x (.*), [^,]+$/), pack = line.match(/^Pack of \d+: (.*)$/), gift = line.match(/^(.*) \(reward,/)
+  const names = pack ? pack[1].split(", ") : [(one ?? gift)?.[1] ?? ""], all = allStickers()
+  const found = names.flatMap((n) => all.find((s) => s.name === n) ?? [])
+  if (!found.length) return null
+  return <div className="mt-1 flex flex-wrap gap-2">{found.map((s, i) => <a key={i} href={s.src} target="_blank" rel="noreferrer" title={s.name}><img src={s.src} alt={s.name} loading="lazy" className="size-16 border border-border bg-card object-contain" /></a>)}</div>
+}
+
 function Row({ o, reload }: { o: AdminOrder; reload: () => Promise<void> }) {
   const due = o.total + (o.fee ?? 0) - paidIn(o)
   const [amount, setAmount] = useState(""), [method, setMethod] = useState("TNM Mpamba"), [ref, setRef] = useState(""), [fee, setFee] = useState(String(o.fee ?? 0)), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
@@ -35,7 +45,7 @@ function Row({ o, reload }: { o: AdminOrder; reload: () => Promise<void> }) {
   return (<li className="border border-border p-4">
     <div className="flex flex-wrap items-center gap-3"><b className="mono">{o.id}</b><span>{o.name}{o.guest ? " (guest)" : ""}</span><a className="underline" target="_blank" rel="noreferrer" href={`https://wa.me/265${o.number.slice(1)}`}>{o.number}</a><span className="ml-auto font-semibold">{o.status}</span></div>
     <p className="mt-1 text-muted-foreground">{fmtDate(o.date)}, {o.place}{o.branch ? `, ${o.branch}` : ""}</p>
-    <ul className="mt-1 list-disc pl-5">{o.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+    <ul className="mt-2 space-y-2">{o.lines.map((l, i) => <li key={i}><p>{l}</p><Pics line={l} /></li>)}</ul>
     <p className="mt-2 font-semibold">Items {mk(o.total)}, delivery {mk(o.fee ?? 0)}, paid {mk(paidIn(o))}{due > 0 ? `, owing ${mk(due)}` : ""}</p>
     {o.payments.length > 0 && <ul className="text-[13px] text-muted-foreground">{o.payments.map((p) => <li key={p.id}>{new Date(p.created_at).toLocaleDateString("en-GB")}: {mk(p.amount)}, {p.method}{p.reference ? `, ref ${p.reference}` : ""}</li>)}</ul>}
     <form onSubmit={pay} className="mt-3 flex flex-wrap gap-2"><input aria-label="Amount received" inputMode="numeric" placeholder="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${box} w-28`} />

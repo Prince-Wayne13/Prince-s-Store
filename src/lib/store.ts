@@ -7,7 +7,7 @@ const parsed = new Map<string, { raw: string; value: unknown }>()
 export const read = <T,>(k: string, d: T): T => {
   try {
     const v = localStorage.getItem("ps." + k)
-    if (!v) return d
+    if (!v || v === "null") return d
     if (k !== "stickers") return JSON.parse(v)
     let hit = parsed.get(k)
     if (hit?.raw !== v) parsed.set(k, (hit = { raw: v, value: JSON.parse(v) }))

@@ -31,6 +31,11 @@ export const profile = (t: Taste = getTaste()) => { const w = weights(t), l = le
 const day = () => Math.floor(Date.now() / 86400000)
 const daily = (id: string, seed = 0) => [...(id + day() + ":" + seed)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7)
 
+// Changes on every screen change, so the boards are arranged differently each time you come back, but never move while you look.
+let visit = Math.floor(Math.random() * 1e9)
+if (typeof window !== "undefined") window.addEventListener("hashchange", () => visit++)
+const jitter = (id: string) => { let h = visit; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 2654435761); h ^= h >>> 15; return (Math.imul(h, 2246822519) >>> 0) / 2 ** 32 }
+
 // No more than two in a row from the same topic or anime, so the top of the list is never one wall of the same thing.
 function spread(list: Sticker[]): Sticker[] {
   const out: Sticker[] = [], rest = [...list]
@@ -47,7 +52,7 @@ function spread(list: Sticker[]): Sticker[] {
 //   seed            pull-to-refresh bumps it: same taste, fresh order among equals, new surprises.
 export function rank(list: Sticker[], { surprise = true, seed = 0 }: { surprise?: boolean; seed?: number } = {}): Sticker[] {
   const t = getTaste(), w = profile(t), pop = (s: Sticker) => (s.hot ?? 0) * 2 + (s.likes ?? 0)
-  const pool = list.filter((s) => !t.less.includes(s.id)).map((s) => ({ s, v: score(w, s) })).sort((a, b) => b.v - a.v || pop(b.s) - pop(a.s) || daily(a.s.id, seed) - daily(b.s.id, seed)).map((x) => x.s)
+  const pool = list.filter((s) => !t.less.includes(s.id)).map((s) => ({ s, v: surprise ? Math.min(score(w, s), 6) + jitter(s.id) * 4 : score(w, s) })).sort((a, b) => b.v - a.v || pop(b.s) - pop(a.s) || daily(a.s.id, seed) - daily(b.s.id, seed)).map((x) => x.s)
   const mine = pool.filter((s) => score(w, s) > 0)
   if (!surprise || !mine.length) return spread(pool)
   const other = pool.filter((s) => score(w, s) <= 0).sort((a, b) => daily(a.id, seed) - daily(b.id, seed)), out = spread(mine)

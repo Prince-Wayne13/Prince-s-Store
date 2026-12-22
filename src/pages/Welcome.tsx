@@ -3,7 +3,7 @@ import { Btn, Page } from "../app/ui"
 import { AnimeSearch } from "../components/AnimeSearch"
 import { SwipeCard, type Act } from "../components/SwipeCard"
 import { nextCard, saveTaste, getTaste, type Taste } from "../lib/taste"
-import { currentUser } from "../lib/auth"
+import { currentUser, markOnboarded } from "../lib/auth"
 import { GenderPick, TopicPicker } from "../components/TopicPicker"
 import type { Sticker } from "../data/stickers"
 const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
@@ -22,7 +22,7 @@ export default function Welcome() {
   const member = !!currentUser(), LIMIT = member ? 8 : 5
   const steps: Step[] = member && t.topics.includes("Anime") ? ["topics", "rank", "swipe"] : ["topics", "swipe"]
   const step = steps[at], last = at === steps.length - 1
-  const finish = (x: Taste = t) => { saveTaste({ ...x, done: true }); location.hash = "/" }
+  const finish = (x: Taste = t) => { saveTaste({ ...x, done: true }); markOnboarded(); location.hash = "/" }
   const react = (a: Act | "neutral") => {
     if (!card) return
     const key = a === "like" ? "likes" : a === "less" ? "less" : a === "wish" ? "wish" : "neutral"

@@ -22,11 +22,20 @@ export async function logOut() {
   write("liveUser", null); write("play", null); write("guest", false); write("orders", []); write("pending", null); write("verify", { code: "", status: "none", number: "" }); saveName(""); saveNumber("")
   location.hash = "/start"
 }
+// Answers are saved on the phone, so a brand new account on a used phone would skip the questions. Clear them once for it.
+function startFresh(u: { id: string; created_at: string; user_metadata?: { onboarded?: boolean } }) {
+  if (read("tasteOwner", "") === u.id) return
+  write("tasteOwner", u.id)
+  if (u.user_metadata?.onboarded || Date.now() - Date.parse(u.created_at) > 7 * 86400000) return
+  for (const k of ["taste", "events", "tasteSig", "tasteCheck", "toured", "tourAt"]) write(k, null)
+}
+export const markOnboarded = () => { if (currentUser()) db?.auth.updateUser({ data: { onboarded: true } }).catch(() => {}) }
 export async function refreshUser() {
   if (!db) return
   const { data: { session } } = await db.auth.getSession()
   if (!session) { if (read("liveUser", null)) write("liveUser", null); return }
   const [{ data: p }, { data: admin }] = await Promise.all([db.from("profiles").select("name,phone,verified,verify_code").eq("id", session.user.id).maybeSingle(), db.rpc("is_admin_account")])
+  startFresh(session.user)
   write("liveUser", { name: p?.name ?? "Customer", admin: !!admin }); if (p) saveName(p.name)
   if (p?.phone) { const local = "0" + p.phone.slice(3); saveNumber(local); write("verify", { code: p.verify_code, number: local, status: p.verified ? "verified" : "none" }) }
 }
