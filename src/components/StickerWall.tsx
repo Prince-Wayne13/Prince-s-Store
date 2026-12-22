@@ -1,3 +1,4 @@
+import { thumb } from "../lib/img"
 import { useMemo, useState, type CSSProperties } from "react"
 import { badgeOf, collectionOf, lovedIds, shopStickers } from "../lib/catalog"
 import { norm } from "../data/anime"
@@ -22,7 +23,7 @@ export function StickerWall() {
     {!list.length ? <p role="status" className="mt-3 border border-dashed border-border p-4 text-muted-foreground">No sticker matches that. Clear the search to see the whole sheet.</p> :
       <div className="sheet mt-3"><ul className="sheet-grid">{shown.map((s) => { const b = badgeOf(s, loved), likes = s.likes ?? 0
         return (<li key={s.id} className="relative"><a href={`#/shop?s=${s.id}`} title={s.name} aria-label={`${s.name}. Open details`} className="sticker" style={{ "--tilt": tilt(s.id) + "deg" } as CSSProperties}>
-          <img src={s.src} alt="" loading="lazy" />{likes >= 3 && !b && <span className="sticker-likes" aria-hidden="true">♥ {likes}</span>}</a><Tag b={b} /></li>) })}</ul></div>}
+          <img src={thumb(s.src)} alt="" loading="lazy" decoding="async" />{likes >= 3 && !b && <span className="sticker-likes" aria-hidden="true">♥ {likes}</span>}</a><Tag b={b} /></li>) })}</ul></div>}
     {!q && !col && list.length > FIRST && <button className="mt-3 inline-flex min-h-11 items-center font-semibold text-accent underline" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Show fewer" : `Show all ${list.length} stickers`}</button>}
   </div>)
 }

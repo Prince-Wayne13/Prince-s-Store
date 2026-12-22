@@ -56,7 +56,7 @@ export function StickerFeed({ list, tagOf, onOpen, view, onView }: { list: Stick
           <div className="feed-info">
             <div className="flex items-end justify-between gap-3"><div className="min-w-0"><p className="truncate text-[20px] font-bold leading-tight">{s.name}</p>
               <p className="text-[13px] opacity-80">{collectionOf(s)}{genderLabel(s) ? ` · ${genderLabel(s)}` : ""}{likes >= 3 ? ` · ♥ ${likes}` : ""}{b ? ` · ${b.text}` : ""}</p>
-              {out && <p className="text-[14px]">{restockShort(s)}</p>}</div><div className="flex shrink-0 items-center gap-2"><Share s={s} className="feed-share" /><Heart s={s} /></div></div>
+              {out && <p className="text-[14px]">{restockShort(s)}</p>}</div><div className="flex shrink-0 items-center gap-2"><Share s={s} className="feed-share grid place-items-center" /><Heart s={s} /></div></div>
             {out ? <Btn variant="flame" className="mt-3 w-full" onClick={() => onOpen(s)}>Tell me when back</Btn> : <div className="mt-3 flex gap-2">
               <select aria-label={`Size for ${s.name}`} value={z.label} onChange={(e) => setSizes({ ...sizes, [s.id]: e.target.value })} className="h-11 rounded-full bg-white px-3 text-[16px] font-semibold text-neutral-900 [text-shadow:none]">{SIZES.map((x) => <option key={x.label} value={x.label}>{x.label}</option>)}</select>
               <Btn variant="flame" className="flex-1" onClick={() => { addSingle(s.id, z.label); logSticker(s.id, "add"); learn(s, "cart"); toast(`${s.name} added to cart`) }}>Add to cart, {mk(z.price)}</Btn></div>}</div>

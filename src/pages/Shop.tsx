@@ -1,3 +1,5 @@
+import { thumb } from "../lib/img"
+import { Icon } from "../ui/icons"
 import { say } from "../lib/errors"
 import { useEffect, useRef, useState } from "react"
 import { useRoute } from "../app/router"
@@ -69,12 +71,12 @@ export default function Shop() {
     {feedOn && <StickerFeed list={list} tagOf={tagOf} onOpen={open} view={view} onView={setView} />}
     {view === "walls" && <Walls list={list} onOpen={open} />}
     {!feedOn && view !== "walls" && <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{list.map((s) => <li key={s.id} className="relative"><button data-tour="choose" className="scard w-full text-left" data-selected={pick?.id === s.id} onClick={() => open(s)}>
-      <span className="scard-img"><img src={s.src} alt="" loading="lazy" /></span>
+      <span className="scard-img"><img src={thumb(s.src)} alt="" loading="lazy" decoding="async" /></span>
       <span className="mt-2 block font-semibold leading-tight">{s.name}</span><span className="block text-[13px] text-muted-foreground">{soldOut(s) ? restockShort(s) : `From ${mk(SIZES[0].price)}`}</span></button>
       <Tag b={tagOf(s)} /><Heart s={s} className="absolute right-2 top-2" /></li>)}</ul>}
     {fopen && <div className="modal fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={() => setFopen(false)}>
       <div role="dialog" aria-modal="true" aria-label="Filters" className="flex max-h-[88dvh] w-full max-w-[460px] flex-col rounded-t-3xl bg-background md:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-5 pt-4"><b className="t-section">Filters</b><button aria-label="Close filters" className="size-11 text-[24px]" onClick={() => setFopen(false)}>×</button></div>
+        <div className="flex items-center justify-between px-5 pt-4"><b className="t-section">Filters</b><button aria-label="Close filters" className="grid size-11 place-items-center" onClick={() => setFopen(false)}><Icon name="x" size={18} /></button></div>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 pb-4">
           <section aria-label="Category"><h3 className="t-card">Category</h3><div className="mt-2 flex flex-wrap gap-2">{["", ...[...TOPICS].filter((t) => all.some((s) => s.topic === t)).sort((a, b) => (hits[b] ?? 0) - (hits[a] ?? 0))].map((t) => <Btn key={t} variant={topic === t ? "primary" : "secondary"} aria-pressed={topic === t} className="!h-10 !px-3" onClick={() => { setTopic(t); setAnime(""); if (t) { const h = { ...hits, [t]: (hits[t] ?? 0) + 1 }; setHits(h); write("topicHits", h) } }}>{t || "Everything"}{t ? <span className="ml-1 font-normal opacity-70">{all.filter((s) => s.topic === t).length}</span> : null}</Btn>)}</div></section>
           {topic === "Anime" && <section aria-label="Anime"><h3 className="t-card">Anime</h3><select aria-label="Anime" value={anime} onChange={(e) => setAnime(e.target.value)} className={`${sel} mt-2 w-full`}><option value="">All anime</option>{animes.map((a) => <option key={a}>{a}</option>)}</select></section>}
@@ -84,10 +86,10 @@ export default function Shop() {
         <div className="flex gap-2 border-t border-border px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"><Btn variant="secondary" disabled={!active} onClick={clear}>Reset</Btn><Btn variant="flame" className="flex-1" onClick={() => setFopen(false)}>Show {found.length} stickers</Btn></div></div></div>}
     {pick && <div className="modal fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={() => setPick(null)}>
       <div ref={dlg} role="dialog" aria-modal="true" aria-label={pick.name} className="max-h-[90dvh] w-full max-w-[460px] overflow-y-auto overscroll-contain rounded-t-3xl bg-background p-5 md:rounded-3xl pb-[calc(2rem+env(safe-area-inset-bottom))]" onClick={(e) => e.stopPropagation()}>
-        <div className="flex justify-between"><div><b className="t-section">{pick.name}</b><p className="text-[13px] text-muted-foreground">{collectionOf(pick)}{genderLabel(pick) ? ` · ${genderLabel(pick)}` : ""} · {soldOut(pick) ? "Sold out" : stockLabel(pick)}</p></div><button data-tour="close" aria-label="Close" className="size-11 text-[24px]" onClick={() => setPick(null)}>×</button></div>
-        {(pick.likes ?? 0) >= 3 && <p className="text-[13px] font-semibold">♥ {pick.likes} people like this</p>}<div className="my-2 flex items-center gap-4"><Heart key={pick.id} s={pick} /><Share key={"s" + pick.id} s={pick} /><button className="h-11 underline text-muted-foreground" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); learn(pick, "less"); toast("We'll show fewer like this", "info"); setPick(null) }}>See less</button></div>
+        <div className="flex justify-between"><div><b className="t-section">{pick.name}</b><p className="text-[13px] text-muted-foreground">{collectionOf(pick)}{genderLabel(pick) ? ` · ${genderLabel(pick)}` : ""} · {soldOut(pick) ? "Sold out" : stockLabel(pick)}</p></div><button data-tour="close" aria-label="Close" className="grid size-11 place-items-center" onClick={() => setPick(null)}><Icon name="x" size={18} /></button></div>
+        {(pick.likes ?? 0) >= 3 && <p className="text-[13px] font-semibold">♥ {pick.likes} people like this</p>}<div className="my-2 flex items-center gap-4"><Heart key={pick.id} s={pick} /><Share key={"s" + pick.id} s={pick} /><button className="inline-flex h-11 items-center gap-2 text-muted-foreground" onClick={() => { saveTaste({ ...taste, less: [...taste.less, pick.id] }); learn(pick, "less"); toast("We'll show fewer like this", "info"); setPick(null) }}><Icon name="eyeOff" size={18} />See less</button></div>
         {soldOut(pick) ? (reacted(pick.id, "notify") ? <p className="font-semibold">{restockText(pick)} We will message you when it is back.</p> : <div className="space-y-2"><p>{restockText(pick)}</p><label className="block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => setNum(e.target.value.replace(/[^\d+]/g, ""))} className={`${sel} mt-1 block w-full`} /></label><Btn className="w-full" onClick={() => act(react(pick.id, "notify", true, num), "You're on the restock list")}>Tell me when it's back</Btn></div>) : <>
-        <Hint id="size">Pick a size. The picture shows it next to a bank card.</Hint>
+        <Hint id="size">Pick a size. The line below says how big it is.</Hint>
         <SizeRef z={z} />
         <div data-tour="sizes" className="mt-3 grid grid-cols-3 gap-2">{SIZES.map((x) => <Btn key={x.label} variant={x === z ? "primary" : "secondary"} aria-pressed={x === z} className="!px-2" onClick={() => setZ(x)}>{x.label}</Btn>)}</div>
         <Btn variant="flame" className="mt-4 w-full" onClick={() => { addSingle(pick.id, z.label); logSticker(pick.id, "add"); learn(pick, "cart"); toast(`${pick.name} added to cart`); setPick(null) }}>Add to cart, {mk(z.price)}</Btn></>}

@@ -12,7 +12,7 @@ export function HeroSlides({ children }: { children: ReactNode }) {
     </div>
     <div className="relative px-5 pb-16 pt-2 sm:px-10 md:flex md:min-h-[540px] md:flex-col md:justify-center md:pt-10">{children}
       <div className="mt-6 flex items-center gap-2">{SLIDES.map((n, j) => <button key={n} aria-label={`Picture ${j + 1}`} aria-pressed={i === j} onClick={() => set(j)} className="grid h-8 w-8 place-items-center"><span className={`h-1 w-8 ${i === j ? "bg-[var(--flame)]" : "bg-white/40"}`} /></button>)}
-        <button onClick={() => pause(!paused)} className="ml-2 text-[12px] underline">{paused ? "Play" : "Pause"}</button></div></div>
+        <button onClick={() => pause(!paused)} aria-label={paused ? "Play the pictures" : "Pause the pictures"} title={paused ? "Play" : "Pause"} className="ml-2 grid size-11 place-items-center"><Icon name={paused ? "play" : "pause"} size={18} /></button></div></div>
     {corners.map((c) => <span key={c} aria-hidden="true" className={`absolute size-4 text-white/50 ${c}`} />)}
   </section>)
 }

@@ -70,7 +70,14 @@ export function Nav() {
       <button data-tour="more" aria-expanded={open === "more"} aria-haspopup="true" onClick={(e) => toggle("more", e)} className="flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted-foreground"><Icon name="menu" size={18} />More</button></nav></>)
 }
 const COLS: [string, L[]][] = [["Buy", [...MAIN.slice(1, 4), MORE[0]]], ["Yours", [["Profile", "/account", "user"], MAIN[4], MORE[1], ["Cart", "/cart", "cart"], MORE[6]]], ["Community", MORE.slice(2, 6)]]
-export const Footer = () => (<footer className="mt-16 bg-footer text-[var(--palladian)]"><div className="wrap pb-8 pt-10">
-  <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">{COLS.map(([h, ls]) => <div key={h}><p className="eyebrow !text-[var(--flame)]">{h}</p><ul className="mt-2">{ls.filter(([l]) => l !== "Log in" || !currentUser()).map(([l, p]) => <li key={p}><a href={"#" + p} className="inline-block py-1.5 hover:underline">{l}</a></li>)}</ul></div>)}</div>
-  <p aria-hidden="true" className="display mt-6 select-none !text-[clamp(40px,11vw,150px)] !leading-[0.8]">Prince Wayne</p>
-  <p className="mt-6 text-[12px] text-footer-muted">© {new Date().getFullYear()} Prince Wayne · <a href="#/privacy" className="underline">Privacy</a></p></div></footer>)
+export const Footer = () => (<footer className="relative mt-16 overflow-hidden border-t-4 border-[var(--flame)] bg-footer text-[var(--palladian)]">
+  <img src="/hero/levi.webp" alt="" loading="lazy" className="absolute inset-y-0 right-0 hidden h-full w-1/2 object-cover opacity-25 [mask-image:linear-gradient(to_right,transparent,black)] md:block" />
+  <div className="wrap relative pb-8 pt-10">
+  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-8"><p className="display !text-[clamp(28px,5vw,44px)] !leading-none">Stick what you love.</p>
+    <div className="flex flex-wrap gap-3"><a href="#/shop" className="inline-flex h-11 items-center gap-2 rounded-ctl bg-[var(--flame)] px-5 font-semibold text-[var(--deep)]"><Icon name="box" />Shop stickers</a>
+      <a href="#/packs" className="inline-flex h-11 items-center gap-2 rounded-ctl border border-white/50 px-5 font-semibold"><Icon name="gift" />Open a pack</a></div></div>
+  <div className="mt-8 grid grid-cols-2 gap-8 sm:grid-cols-3">{COLS.map(([h, ls]) => <div key={h}><p className="eyebrow !text-[var(--flame)]">{h}</p><ul className="mt-2">{ls.filter(([l]) => l !== "Log in" || !currentUser()).map(([l, p, i]) => <li key={p}><a href={"#" + p} className="inline-flex items-center gap-2 py-2 hover:text-[var(--flame)]"><Icon name={i} />{l}</a></li>)}</ul></div>)}</div>
+  <p aria-hidden="true" className="display mt-6 select-none !text-[clamp(40px,11vw,150px)] !leading-[0.8] text-[var(--flame)]">Prince Wayne</p>
+  <p className="mt-6 text-[12px] text-footer-muted">© {new Date().getFullYear()} Prince Wayne · <a href="#/privacy" className="underline">Privacy</a></p></div>
+  {["left-3 top-3 border-l border-t", "right-3 top-3 border-r border-t", "bottom-3 left-3 border-b border-l", "bottom-3 right-3 border-b border-r"].map((c) => <span key={c} aria-hidden="true" className={`absolute size-4 text-white/50 ${c}`} />)}
+</footer>)

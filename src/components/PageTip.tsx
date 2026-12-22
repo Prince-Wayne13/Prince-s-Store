@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icons"
 import { useEffect, useState } from "react"
 import { useRoute } from "../app/router"
 import { Btn } from "../app/ui"
@@ -33,7 +34,7 @@ export function PageTip() {
   if (!show) return null
   // Every tip on one small card and one button: nothing to page through.
   return (<div role="dialog" aria-label={tip.title} className="page-tip soft soft-card fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[35] mx-auto max-w-[420px] p-4 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:mx-0 lg:w-[380px]">
-    <div className="flex items-start justify-between gap-2"><p className="eyebrow">{tip.title}</p><button aria-label="Close tip" className="-m-2 grid size-11 shrink-0 place-items-center text-[18px]" onClick={() => setGone(true)}>×</button></div>
+    <div className="flex items-start justify-between gap-2"><p className="eyebrow">{tip.title}</p><button aria-label="Close tip" className="-m-2 grid size-11 shrink-0 place-items-center text-[18px]" onClick={() => setGone(true)}><Icon name="x" size={18} /></button></div>
     <ul className="mt-1 space-y-1.5">{tip.tips.map(([lead, text]) => <li key={lead}><b>{lead}.</b> {text}</li>)}</ul>
     <div className="mt-3 flex justify-end"><Btn variant="flame" onClick={() => setGone(true)}>Got it</Btn></div></div>)
 }

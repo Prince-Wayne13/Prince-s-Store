@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icons"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useRoute } from "../app/router"
 import { Btn } from "../app/ui"
@@ -100,7 +101,7 @@ export function Tour({ ready }: { ready: boolean }) {
   // Resume entry point: a small button above the bottom bar, never a full-screen block.
   if (s && paused) return (<div className="fixed right-3 z-[60] flex items-center gap-1 bg-primary text-primary-foreground shadow-xl bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-6">
     <button className="h-11 px-4 font-semibold" onClick={() => { setPaused(false); lastStep.current = Date.now(); location.hash = s.on }}>Resume guide ({i + 1}/{STEPS.length})</button>
-    <button aria-label="Dismiss guide" className="grid size-11 place-items-center border-l border-primary-foreground/30" onClick={done}>×</button></div>)
+    <button aria-label="Dismiss guide" className="grid size-11 place-items-center border-l border-primary-foreground/30" onClick={done}><Icon name="x" size={18} /></button></div>)
   if (!live) return null
 
   const W = document.documentElement.clientWidth, H = innerHeight, cw = Math.min(320, W - 24)

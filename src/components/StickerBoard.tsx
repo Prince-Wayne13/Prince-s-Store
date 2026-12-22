@@ -1,3 +1,4 @@
+import { thumb } from "../lib/img"
 import { useMemo } from "react"
 import type { Sticker } from "../data/stickers"
 import { collectionOf, shopStickers } from "../lib/catalog"
@@ -19,7 +20,7 @@ export function StickerBoard({ first = SHOW }: { first?: number }) {
   const row = ([name, list]: [string, Sticker[]]) => (<li key={name} className="border border-border p-3">
     <div className="flex items-center justify-between"><h3 className="t-card">{name} <span className="font-normal text-muted-foreground">· {list.length}</span></h3>
       <a href={seeAll(name, list)} className="inline-flex min-h-11 items-center gap-1 font-semibold text-accent underline">See all<Icon name="arrowRight" size={16} /></a></div>
-    <ul className="mt-1 grid grid-cols-4 gap-2">{list.slice(0, THUMBS).map((s) => <li key={s.id}><a href={link(s)} aria-label={`${s.name}. Open details`} className="scard !p-1"><span className="scard-img"><img src={s.src} alt="" loading="lazy" /></span></a></li>)}</ul></li>)
+    <ul className="mt-1 grid grid-cols-4 gap-2">{list.slice(0, THUMBS).map((s) => <li key={s.id}><a href={link(s)} aria-label={`${s.name}. Open details`} className="scard !p-1"><span className="scard-img"><img src={thumb(s.src)} alt="" loading="lazy" decoding="async" /></span></a></li>)}</ul></li>)
   return (<>
     <ul className="grid gap-3 md:grid-cols-2">{groups.slice(0, first).map(row)}</ul>
     {groups.length > first && <details className="mt-3"><summary className="hit inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent underline">More collections ({groups.length - first})</summary>

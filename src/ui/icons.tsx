@@ -5,6 +5,7 @@ const P: Record<string, string> = {
   cart: "M3 4h3l2 11h10l2-8H7M9 20v.5M17 20v.5", gift: "M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7C9 7 7 3 9.5 3S12 7 12 7s0-4 2.5-4S15 7 12 7", heart: "M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z", trophy: "M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 14v5M8 20h8",
   arrowRight: "M5 12h14M13 6l6 6-6 6", arrowLeft: "M19 12H5M11 6l-6 6 6 6", arrowUpRight: "M7 17L17 7M8 7h9v9",
   check: "M5 12.5l4.5 4.5L19 7.5", x: "M6 6l12 12M18 6L6 18", plus: "M12 5v14M5 12h14", minus: "M5 12h14",
+  share: "M12 15V4M8 8l4-4 4 4M5 12v8h14v-8", eyeOff: "M3 3l18 18M10 6h2c6 0 9 6 9 6a15 15 0 0 1-3 3.500M6 7.500A15 15 0 0 0 3 12s3 6 9 6c1.500 0 2.800-.4 4-1",
   mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4", stop: "M7 7h10v10H7z",
   play: "M8 5l11 7-11 7z", pause: "M8 5v14M16 5v14", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", upload: "M12 16V4M7 9l5-5 5 5M4 20h16",
   file: "M7 3h7l5 5v13H7zM14 3v5h5", phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z",

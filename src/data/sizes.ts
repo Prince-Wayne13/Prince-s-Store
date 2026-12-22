@@ -7,6 +7,13 @@ export const SIZES: Size[] = [
   s("12 x 16", 12, 16, 3450, 5175, 3, 2, 1, true), s("A5", 15, 21, 4650, 6975, 3, 0, 14, true),
   s("A4", 20, 28, 6550, 9825, 4, 0.5, 0.85),
 ]
+// Each size in everyday words, so no drawing is needed
+export const LIKE: Record<string, string> = {
+  "3 x 5": "Smaller than a bank card.", "4 x 4": "A small square, narrower than a bank card.", "4 x 6": "A little smaller than a bank card.",
+  "4.8 x 6": "A little smaller than a bank card.", "6 x 8": "About the size of a bank card.", "A7": "A little smaller than a passport.",
+  "10 x 12": "About the size of a passport.", "A6": "About the size of a postcard.", "12 x 16": "A bit bigger than a postcard.",
+  "A5": "Half a sheet of printing paper.", "A4": "Almost a full sheet of printing paper.",
+}
 export const sizeOf = (label: string) => SIZES.find((x) => x.label === label)
 export const mk = (n: number) => "MK " + n.toLocaleString("en-US")
 // Label the stickers you have printed: sticker id -> size, for example { s03: "4 x 6" }
