@@ -20,7 +20,7 @@ export function DeleteAccount() {
     setMsg(say(error)); setBusy(false)
   }
   if (!db) return null
-  return (<div className="space-y-2 border border-destructive p-4"><p className="font-semibold">Delete my account</p>
+  return (<div className="soft-card space-y-2 border border-destructive p-5"><p className="font-semibold">Delete my account</p>
     <p className="text-muted-foreground">This cannot be undone. Rewards and streaks are lost. Type DELETE to confirm.</p>
     <input aria-label="Type DELETE to confirm" value={word} onChange={(e) => setWord(e.target.value)} className="h-11 w-full border border-border bg-card px-3" />
     <Btn variant="secondary" disabled={busy || word !== "DELETE"} onClick={go}>Delete account</Btn>

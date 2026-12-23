@@ -1,0 +1,289 @@
+diff --git a/.gitignore b/.gitignore
+index d74401a..1096883 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -3,4 +3,3 @@ dist
+ .env
+ .env.local
+ 
+-supabase databse password = sKVs8XhaDF0oZ5qo
+diff --git a/SETUP.md b/SETUP.md
+index 5b95517..157b700 100644
+--- a/SETUP.md
++++ b/SETUP.md
+@@ -15,6 +15,7 @@ Until you do this the site stays in test mode (everything saved on one phone). A
+    Then run `supabase/migrations/0010_insights.sql` (restock dates and the admin Insights tab).
+    Then run `supabase/migrations/0016_sizes_and_safety.sql` (new sizes and safety fixes). Run any earlier files you have not run yet first.
+    Then run `supabase/migrations/0017_packs.sql` (round prices and the new packs).
++   Then run `supabase/migrations/0018_limits.sql` (limits on fake activity and the Problems list in Admin).
+ 4. **Make yourself admin.** *Authentication → Users → Add user*: your real email, a strong password, auto-confirm on. Then in *SQL Editor* run this with your email:
+    ```sql
+    insert into public.admins select id from auth.users where email = 'you@example.com';
+diff --git a/src/app/Shell.tsx b/src/app/Shell.tsx
+index df0195b..7117b49 100644
+--- a/src/app/Shell.tsx
++++ b/src/app/Shell.tsx
+@@ -44,7 +44,7 @@ export function Nav() {
+     e.preventDefault(); setOpen("")
+     requestAnimationFrame(() => requestAnimationFrame(() => { if (location.hash.replace(/^#/, "") === p || (p === "/" && !location.hash)) window.scrollTo(0, 0); else location.hash = p }))
+   }
+-  const item = ([l, p, i]: L) => <a key={p} href={"#" + p} onClick={(e) => to(e, p)} aria-current={on(p) ? "page" : undefined} className={cx("flex min-h-12 items-center gap-3 px-3 py-1 font-semibold hover:bg-muted active:bg-muted lg:min-h-11", on(p) && "bg-muted")}><Icon name={i} /><span className="leading-tight">{l}{SUB[p] && <span className="block text-[12px] font-normal text-muted-foreground">{SUB[p]}</span>}</span></a>
++  const item = ([l, p, i]: L) => <a key={p} href={"#" + p} onClick={(e) => to(e, p)} aria-current={on(p) ? "page" : undefined} className={cx("flex min-h-12 items-center gap-3 rounded-ctl px-3 py-1 font-semibold hover:bg-muted active:bg-muted lg:min-h-11", on(p) && "bg-muted")}><Icon name={i} /><span className="leading-tight">{l}{SUB[p] && <span className="block text-[12px] font-normal text-muted-foreground">{SUB[p]}</span>}</span></a>
+   const nav = (p: string) => (e: MouseEvent<HTMLAnchorElement>) => to(e, p)
+   return (<>
+     {open && <div className="modal fixed inset-0 z-30 bg-black/20" onClick={() => setOpen("")} />}
+@@ -61,10 +61,10 @@ export function Nav() {
+       <a href="#/cart" onClick={nav("/cart")} aria-label={`Cart, ${n} items`} className={cx(icon, "relative hidden lg:grid", on("/cart") && "text-accent")}><Icon name="cart" size={20} />{n > 0 && <b className="round absolute right-0 top-1 min-w-4 bg-[var(--flame)] px-1 text-center text-[10px] text-[var(--deep)]">{n}</b>}</a>
+       {open === "streak" && <div role="dialog" aria-label="Your streaks" className="absolute right-3 top-[66px] max-h-[75dvh] w-[min(360px,calc(100vw-24px))] overflow-y-auto overscroll-contain border border-border p-4 shadow-xl"><StreakPanel /><a href="#/account" className="mt-3 inline-block font-semibold text-accent underline">Open your profile</a></div>}
+     </div></header>
+-    {open === "more" && <div ref={menu} data-tour="menu" role="dialog" aria-modal="true" aria-label="More" onKeyDown={trap} className="more-menu fixed inset-x-0 z-40 flex flex-col border border-border shadow-xl lg:inset-x-auto lg:right-[max(24px,calc((100vw-1200px)/2))] lg:top-16 lg:w-60">
+-      <div className="flex shrink-0 items-center justify-between border-b border-border pl-5 pr-2 lg:hidden"><p className="t-section">More</p><button aria-label="Close menu" onClick={() => setOpen("")} className={cx(icon, "text-[24px]")}>×</button></div>
+-      <div className="grid min-h-0 flex-1 grid-cols-2 overflow-y-auto overscroll-contain p-2 lg:block"><div className="contents lg:hidden">{[MAIN[3], MAIN[4], ["Profile", "/account", "user"] as L].map(item)}<button onClick={toggleTheme} className="flex min-h-12 items-center gap-3 px-3 py-1 text-left font-semibold hover:bg-muted active:bg-muted"><Icon name={theme() === "dark" ? "sun" : "moon"} />{theme() === "dark" ? "Light mode" : "Dark mode"}</button></div>{MORE.filter(([l]) => !me || l !== "Log in").map(item)}</div>
+-      <button className="flex min-h-12 w-full items-center gap-3 border-t border-border px-5 font-semibold hover:bg-muted active:bg-muted lg:min-h-11 lg:px-5" onClick={() => { setOpen(""); dispatchEvent(new Event("ps-tour")) }}><Icon name="help" />{guideLabel()}</button></div>}
++    {open === "more" && <div ref={menu} data-tour="menu" role="dialog" aria-modal="true" aria-label="More" onKeyDown={trap} className="more-menu soft soft-card fixed inset-x-0 z-40 flex flex-col overflow-hidden lg:inset-x-auto lg:right-[max(24px,calc((100vw-1200px)/2))] lg:top-16 lg:w-60">
++      <div className="flex shrink-0 items-center justify-between !rounded-none border-b border-border pl-5 pr-2 lg:hidden"><p className="t-section">More</p><button aria-label="Close menu" onClick={() => setOpen("")} className={cx(icon, "text-[24px]")}>×</button></div>
++      <div className="grid min-h-0 flex-1 grid-cols-2 overflow-y-auto overscroll-contain p-2 lg:block"><div className="contents lg:hidden">{[MAIN[3], MAIN[4], ["Profile", "/account", "user"] as L].map(item)}<button onClick={toggleTheme} className="flex min-h-12 items-center gap-3 rounded-ctl px-3 py-1 text-left font-semibold hover:bg-muted active:bg-muted"><Icon name={theme() === "dark" ? "sun" : "moon"} />{theme() === "dark" ? "Light mode" : "Dark mode"}</button></div>{MORE.filter(([l]) => !me || l !== "Log in").map(item)}</div>
++      <button className="flex min-h-12 w-full items-center gap-3 !rounded-none border-t border-border px-5 font-semibold hover:bg-muted active:bg-muted lg:min-h-11 lg:px-5" onClick={() => { setOpen(""); dispatchEvent(new Event("ps-tour")) }}><Icon name="help" />{guideLabel()}</button></div>}
+     {/* Phone: the cart floats at the top right, always one tap away, and never takes a slot from the bottom bar. */}
+     {!open && r.path !== "/cart" && r.path !== "/welcome" && <nav aria-label="Cart" className={cx("cart-fab fixed right-3 z-40 lg:hidden", bare ? "top-3" : "top-[4.75rem]")}>
+       <a href="#/cart" onClick={nav("/cart")} aria-label={`Cart, ${n} items`} className="relative grid size-12 place-items-center rounded-full border border-border bg-card shadow-lg active:scale-95"><Icon name="cart" size={22} />
+diff --git a/src/components/AdminProblems.tsx b/src/components/AdminProblems.tsx
+new file mode 100644
+index 0000000..5bf78cf
+--- /dev/null
++++ b/src/components/AdminProblems.tsx
+@@ -0,0 +1,11 @@
++import { useEffect, useState } from "react"
++import { adminDb } from "../lib/supabase"
++type Row = { id: string; message: string; page: string; created_at: string }
++export function AdminProblems() {
++  const [rows, setRows] = useState<Row[] | null>(null), [bad, setBad] = useState(false)
++  useEffect(() => { adminDb?.from("site_errors").select("*").order("created_at", { ascending: false }).limit(50).then(({ data, error }) => { setBad(!!error); setRows(data ?? []) }) }, [])
++  if (!rows) return <p>One moment...</p>
++  if (bad) return <p role="alert">Could not load the list. Try again.</p>
++  if (!rows.length) return <p>No problems recorded.</p>
++  return <ul className="space-y-2">{rows.map((r) => <li key={r.id} className="border border-border p-3"><p className="break-words font-semibold">{r.message}</p><p className="text-[13px] text-muted-foreground">{new Date(r.created_at).toLocaleString("en-GB")} · {r.page || "home"}</p></li>)}</ul>
++}
+diff --git a/src/components/DeleteAccount.tsx b/src/components/DeleteAccount.tsx
+index d36d99a..6e926fa 100644
+--- a/src/components/DeleteAccount.tsx
++++ b/src/components/DeleteAccount.tsx
+@@ -20,7 +20,7 @@ export function DeleteAccount() {
+     setMsg(say(error)); setBusy(false)
+   }
+   if (!db) return null
+-  return (<div className="space-y-2 border border-destructive p-4"><p className="font-semibold">Delete my account</p>
++  return (<div className="soft-card space-y-2 border border-destructive p-5"><p className="font-semibold">Delete my account</p>
+     <p className="text-muted-foreground">This cannot be undone. Rewards and streaks are lost. Type DELETE to confirm.</p>
+     <input aria-label="Type DELETE to confirm" value={word} onChange={(e) => setWord(e.target.value)} className="h-11 w-full border border-border bg-card px-3" />
+     <Btn variant="secondary" disabled={busy || word !== "DELETE"} onClick={go}>Delete account</Btn>
+diff --git a/src/components/Safety.tsx b/src/components/Safety.tsx
+index 9423a37..6f7f4ab 100644
+--- a/src/components/Safety.tsx
++++ b/src/components/Safety.tsx
+@@ -1,8 +1,10 @@
+ import { Component, type ReactNode } from "react"
++import { report } from "../lib/report"
+ // If a screen breaks, show a way back instead of a blank page.
+ export class Safety extends Component<{ children: ReactNode }, { broken: boolean }> {
+   state = { broken: false }
+   static getDerivedStateFromError() { return { broken: true } }
++  componentDidCatch(x: unknown) { report(x) }
+   render() {
+     if (!this.state.broken) return this.props.children
+     return (<main className="grid min-h-dvh place-items-center p-6 text-center"><div><h1 className="text-[24px] font-semibold">Something went wrong</h1><p className="mt-2">Reload the page to carry on.</p>
+diff --git a/src/lib/report.ts b/src/lib/report.ts
+new file mode 100644
+index 0000000..aac35bc
+--- /dev/null
++++ b/src/lib/report.ts
+@@ -0,0 +1,10 @@
++import { db } from "./supabase"
++import { Oops } from "./errors"
++// Saves a note when something breaks on a visitor's phone, so Admin can see it.
++let sent = 0
++export function report(x: unknown) {
++  const e = x as { message?: string }
++  if (!db || sent >= 3 || x instanceof Oops) return
++  sent++
++  db.rpc("report_error", { message: String(e?.message ?? x), page: location.hash.split("?")[0] }).then(() => {}, () => {})
++}
+diff --git a/src/main.tsx b/src/main.tsx
+index 81c2cef..e3c5d7a 100644
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -6,10 +6,13 @@ import "@fontsource/source-sans-3/600.css"
+ import "@fontsource/ibm-plex-mono/400.css"
+ import "./styles/index.css"
+ import App from "./app/App"
++import { report } from "./lib/report"
+ import { read, write } from "./lib/store"
+ // A failed Google or email link comes back with the error in the address. Send it to the login page.
+ const back = [location.search, location.hash].map((x) => new URLSearchParams(x.slice(1))).find((p) => p.has("error_description"))
+ if (back) history.replaceState(null, "", location.pathname + "#/login?problem=" + encodeURIComponent(back.get("error_code") ?? back.get("error") ?? "unknown"))
++addEventListener("error", (e) => e.message && report(e.error ?? e.message))
++addEventListener("unhandledrejection", (e) => report(e.reason))
+ createRoot(document.getElementById("root")!).render(<Safety><App /></Safety>)
+ // Follow the phone or computer theme until the person picks one with the sun/moon button. Then their pick wins.
+ const sys = matchMedia("(prefers-color-scheme: dark)")
+diff --git a/src/pages/Account.tsx b/src/pages/Account.tsx
+index 0adb5d7..c455a61 100644
+--- a/src/pages/Account.tsx
++++ b/src/pages/Account.tsx
+@@ -19,7 +19,7 @@ import { waLink } from "../lib/wa"
+ import { live } from "../lib/supabase"
+ const TABS = ["Overview", "Orders", "Wishlist", "Settings"] as const
+ const field = "mt-1 block h-11 w-full border border-border bg-card px-3"
+-const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="border border-border p-4"><h2 className="t-section">{title}</h2><div className="mt-3">{children}</div></section>
++const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="soft-card p-5"><h2 className="t-section">{title}</h2><div className="mt-3">{children}</div></section>
+ export default function Account() {
+   useTick(); const q = useRoute().query.get("tab"), [busy, setBusy] = useState(false)
+   const tab = TABS.find((t) => t.toLowerCase() === q) ?? "Overview"
+@@ -29,14 +29,15 @@ export default function Account() {
+   const hasNum = digits(num).length >= 9, waiting = v.status === "sent" && v.number === digits(num), ranked = getPlay().month.ranked
+   const stats: [string, ReactNode][] = [["Orders", orders.length], ["Paid so far", mk(paid.reduce((n, o) => n + o.total, 0))], ...(currentUser() ? [["Day streak", s.n] as [string, ReactNode]] : []), ["Wishlist", taste.wish.length]]
+   return (<Page title="Profile" lead="Your streaks, rewards, orders, wishlist and details in one place. You can order as a guest, or log in with email or Google.">
+-    <header className="flex flex-wrap items-center gap-4 border border-border p-4">
++    <div className="soft">
++    <header className="soft-card flex flex-wrap items-center gap-4 p-5">
+       <span aria-hidden="true" className="round display grid size-16 place-items-center bg-[var(--flame)] !text-[26px] text-[var(--deep)]">{(name.trim()[0] ?? "?").toUpperCase()}</span>
+       <div className="mr-auto"><p className="t-section">{name || "Add your name"}</p><p className="text-muted-foreground">{hasNum ? `Number ending ${digits(num).slice(-3)}` : "No number yet"} · {ok ? "Verified" : waiting ? "Waiting for confirmation" : "Not verified"}</p>
+         {taste.topics.length > 0 && <p className="mt-1 text-[12px]">Into {taste.topics.join(", ")}</p>}</div>
+-      <div className="flex flex-wrap gap-2">{currentUser() ? <Btn variant="secondary" onClick={logOut}>Log out</Btn> : <><a href="#/login" className="inline-flex h-11 items-center bg-primary px-5 text-[14px] font-semibold text-primary-foreground">Log in</a><a href="#/signup" className="inline-flex h-11 items-center border border-foreground/60 px-5 text-[14px] font-semibold">Create account</a></>}
++      <div className="flex flex-wrap gap-2">{currentUser() ? <Btn variant="secondary" onClick={logOut}>Log out</Btn> : <><a href="#/login" className="inline-flex h-11 items-center rounded-ctl bg-primary px-5 text-[14px] font-semibold text-primary-foreground">Log in</a><a href="#/signup" className="inline-flex h-11 items-center rounded-ctl border border-foreground/60 px-5 text-[14px] font-semibold">Create account</a></>}
+       {!ok && <Btn variant={currentUser() ? "flame" : "secondary"} onClick={() => setTab("Settings")}>{hasNum ? "Verify number" : "Set up profile"}</Btn>}</div>
+     </header>
+-    <dl className={`mt-3 grid gap-3 ${stats.length === 3 ? "grid-cols-3" : "grid-cols-2 md:grid-cols-4"}`}>{stats.map(([k, x]) => <div key={k} className="border border-border p-4"><dt className="eyebrow">{k}</dt><dd className="mt-1 text-[24px] font-semibold">{x}</dd></div>)}</dl>
++    <dl className={`mt-3 grid gap-3 ${stats.length === 3 ? "grid-cols-3" : "grid-cols-2 md:grid-cols-4"}`}>{stats.map(([k, x]) => <div key={k} className="soft-card p-4"><dt className="eyebrow">{k}</dt><dd className="mt-1 text-[24px] font-semibold">{x}</dd></div>)}</dl>
+     <div role="tablist" aria-label="Profile sections" onKeyDown={(e) => {
+       const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return
+       const n = TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length]; setTab(n); document.getElementById(`tab-${n}`)?.focus() }} className="mt-6 grid grid-cols-4 gap-2 sm:flex">{TABS.map((t) => <Btn key={t} id={`tab-${t}`} role="tab" aria-selected={tab === t} aria-controls="tab-panel" tabIndex={tab === t ? 0 : -1} className="!px-1 sm:!px-5" variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}</div>
+@@ -48,7 +49,7 @@ export default function Account() {
+           <Card title="Customer of the Month"><p>{mk(month)} paid this month.</p><div className="mt-2 h-2 bg-muted"><div className="h-2 bg-[var(--flame)]" style={{ width: `${Math.min(100, (month / WINNER_MIN) * 100)}%` }} /></div>
+             <p className="mt-2 text-muted-foreground">{ranked ? "You are in the top two right now." : month > WINNER_MIN ? "You qualify. The top two totals win." : `Go above ${mk(WINNER_MIN)} to qualify.`}</p></Card></div></div>}
+       {tab === "Orders" && (!orders.length ? <p>No orders yet. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> :
+-        <ul className="space-y-3">{orders.map((o) => <li key={o.id}><a href={`#/order/${o.id}`} className="lift flex flex-wrap items-center gap-3 border border-border p-4"><b className="mono mr-auto">{o.id}</b><span>{mk(o.total)}</span><span className={`px-3 py-1 text-[12px] font-semibold ${STATUS_STYLE[o.status]}`}>{o.status}</span></a></li>)}</ul>)}
++        <ul className="space-y-3">{orders.map((o) => <li key={o.id}><a href={`#/order/${o.id}`} className="soft-card lift flex flex-wrap items-center gap-3 p-4"><b className="mono mr-auto">{o.id}</b><span>{mk(o.total)}</span><span className={`px-3 py-1 text-[12px] font-semibold ${STATUS_STYLE[o.status]}`}>{o.status}</span></a></li>)}</ul>)}
+       {tab === "Wishlist" && (!taste.wish.length ? <p>Nothing saved yet. Tap a sticker in the <a href="#/shop" className="font-semibold text-accent underline">Shop</a> and tap the heart.</p> :
+         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">{taste.wish.map((id) => { const st = findSticker(id); return st && <li key={id}><div className={`r-${st.tier} pcard !h-auto aspect-[3/4]`}><img src={st.src} alt={st.name} /></div><button className="mt-1 h-11 underline" onClick={() => saveTaste({ ...taste, wish: taste.wish.filter((x) => x !== id) })}>Remove</button></li> })}</ul>)}
+       {tab === "Settings" && <div className="grid gap-4 md:grid-cols-2">
+@@ -71,5 +72,5 @@ export default function Account() {
+         <Card title="Your data"><p className="text-muted-foreground">We keep your name, number, orders and choices to run your orders.</p>
+           <Btn variant="secondary" className="mt-3" onClick={() => { if (confirm("Delete everything saved on this phone?")) { wipeDevice(); location.hash = "/"; location.reload() } }}>Delete everything on this phone</Btn></Card>
+         {currentUser() && <DeleteAccount />}</div>}
+-    </div></Page>)
++    </div></div></Page>)
+ }
+diff --git a/src/pages/Admin.tsx b/src/pages/Admin.tsx
+index 4caedb4..bbfbeca 100644
+--- a/src/pages/Admin.tsx
++++ b/src/pages/Admin.tsx
+@@ -12,12 +12,13 @@ import { adminRanking, adminWinners, liftPauses, pickWinner, removeWinner, type
+ import { shrink } from "../lib/img"
+ import { AdminOrders } from "../components/AdminOrders"
+ import { AdminMoney } from "../components/AdminMoney"
++import { AdminProblems } from "../components/AdminProblems"
+ import { InsightsTab } from "../components/AdminInsights"
+ import { adminOrders, editOrder, type AdminOrder } from "../lib/orders"
+ import { getPayMethods, savePayMethods, type PayMethod } from "../lib/payments"
+ import { cx, fmtDate } from "../lib/cx"
+ import { TOPICS, type Tier } from "../data/stickers"
+-const TABS = ["Orders", "Insights", "Payments", "Money", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
++const TABS = ["Orders", "Insights", "Payments", "Money", "Stickers", "Anime", "Numbers", "Winners", "Posts", "Problems"] as const
+ const sel = "h-11 border border-border bg-card px-2"
+ export default function Admin() {
+   useTick(); const [ok, setOk] = useState(false), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
+@@ -28,7 +29,7 @@ export default function Admin() {
+   if (!ok) return <Page title="Admin" lead="Admin is not ready yet."><p>Connect the site to Supabase first.</p></Page>
+   return (<Page title="Admin" lead={live ? "Orders, payments, payment details and number checks are live. Stickers are live too. Suggestions too. Anime requests still save on this phone." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
+     <Btn variant="secondary" className="ml-auto" onClick={() => { adminDb?.auth.signOut({ scope: "local" }); setOk(false) }}>Lock</Btn></div>
+-    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Insights" ? <InsightsTab /> : tab === "Payments" ? <Payments /> : tab === "Money" ? (live ? <AdminMoney /> : <p>Money is not ready yet.</p>) : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts orders={orders} reload={reload} />}</div></Page>)
++    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Insights" ? <InsightsTab /> : tab === "Payments" ? <Payments /> : tab === "Money" ? (live ? <AdminMoney /> : <p>Money is not ready yet.</p>) : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : tab === "Problems" ? <AdminProblems /> : <Posts orders={orders} reload={reload} />}</div></Page>)
+ }
+ function Payments() {
+   const [list, setList] = useState<PayMethod[]>(getPayMethods), [msg, setMsg] = useState("")
+diff --git a/src/styles/index.css b/src/styles/index.css
+index 5669c23..a8dae3a 100644
+--- a/src/styles/index.css
++++ b/src/styles/index.css
+@@ -263,6 +263,7 @@ html { scrollbar-gutter: stable; }
+ .app-pad { padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom)); }
+ .more-menu { bottom: calc(var(--bar) + env(safe-area-inset-bottom)); max-height: min(78dvh, calc(100dvh - 6rem - env(safe-area-inset-bottom))); }
+ @media (min-width: 1024px) { .app-pad { padding-bottom: 0; } .more-menu { bottom: auto; max-height: calc(100dvh - 5rem); } }
++@media (max-width: 1023px) { .more-menu.soft-card { border-radius: 24px 24px 0 0; } }
+ .more-menu a, .more-menu button { -webkit-tap-highlight-color: transparent; }
+ 
+ /* Sticker card: default, pressed, selected, focus. Same on every category. */
+diff --git a/supabase/migrations/0018_limits.sql b/supabase/migrations/0018_limits.sql
+new file mode 100644
+index 0000000..1e7b820
+--- /dev/null
++++ b/supabase/migrations/0018_limits.sql
+@@ -0,0 +1,67 @@
++-- Limits per internet connection, and a list of site problems. Run once, after 0017.
++
++create table public.hits (who text not null, what text not null, at timestamptz not null default now());
++create index on public.hits (who, what, at);
++alter table public.hits enable row level security;
++
++-- Who is calling, scrambled. Empty when there is no web request, such as in the SQL editor.
++create function public.caller() returns text language plpgsql stable set search_path = '' as
++$$
++declare h json := nullif(current_setting('request.headers', true), '')::json;
++begin
++  return md5(nullif(trim(coalesce(h->>'cf-connecting-ip', split_part(h->>'x-forwarded-for', ',', 1))), ''));
++end $$;
++
++-- Arguments: name, how many, in how many minutes, and 'stop' to show a message or 'drop' to ignore quietly.
++create function public.limit_caller() returns trigger language plpgsql security definer set search_path = '' as
++$$
++declare c text := public.caller();
++begin
++  if c is null or public.is_admin() then return new; end if;
++  perform pg_advisory_xact_lock(hashtext(c || tg_argv[0]));
++  if (select count(*) from public.hits where who = c and what = tg_argv[0] and at > now() - make_interval(mins => tg_argv[2]::int)) >= tg_argv[1]::int then
++    if tg_argv[3] = 'drop' then return null; end if;
++    raise exception 'Too many tries from your connection. Try again later.';
++  end if;
++  insert into public.hits (who, what) values (c, tg_argv[0]);
++  delete from public.hits where at < now() - interval '1 day';
++  return new;
++end $$;
++
++create table public.site_errors (
++  id uuid primary key default gen_random_uuid(),
++  message text not null, page text not null default '', created_at timestamptz not null default now()
++);
++alter table public.site_errors enable row level security;
++create policy "admin reads errors" on public.site_errors for select using (public.is_admin());
++grant select on public.site_errors to authenticated;
++create function public.report_error(message text, page text) returns void language plpgsql security definer set search_path = '' as
++$$
++begin
++  if (select count(*) from public.site_errors where created_at > now() - interval '1 day') >= 200 then return; end if;
++  insert into public.site_errors (message, page) values (left(report_error.message, 300), left(coalesce(report_error.page, ''), 100));
++end $$;
++grant execute on function public.report_error(text, text) to anon, authenticated;
++
++create trigger limit_it before insert on public.reactions for each row execute function public.limit_caller('like', '100', '60', 'drop');
++create trigger limit_it before insert on public.idea_likes for each row execute function public.limit_caller('idea like', '60', '60', 'drop');
++create trigger limit_it before insert on public.visits for each row execute function public.limit_caller('visit', '200', '1440', 'drop');
++create trigger limit_it before insert on public.sticker_events for each row execute function public.limit_caller('view', '600', '60', 'drop');
++create trigger limit_it before insert on public.taste_profiles for each row execute function public.limit_caller('taste', '60', '60', 'drop');
++create trigger limit_it before insert on public.site_errors for each row execute function public.limit_caller('error', '10', '60', 'drop');
++create trigger limit_it before insert on public.ideas for each row execute function public.limit_caller('idea', '5', '60', 'stop');
++create trigger limit_it before insert on public.idea_comments for each row execute function public.limit_caller('comment', '10', '60', 'stop');
++create trigger limit_it before insert on public.orders for each row execute function public.limit_caller('order', '10', '60', 'stop');
++
++-- One connection is now held to 10 orders an hour, so the limit for all guests together can be higher.
++create or replace function public.limit_guest_orders() returns trigger language plpgsql security definer set search_path = '' as
++$$
++begin
++  if new.guest then
++    perform pg_advisory_xact_lock(hashtext('guest orders'));
++    if (select count(*) from public.orders where guest and created_at > now() - interval '1 hour') >= 100 then
++      raise exception 'We are getting too many orders right now. Log in, or message us on WhatsApp.';
++    end if;
++  end if;
++  return new;
++end $$;

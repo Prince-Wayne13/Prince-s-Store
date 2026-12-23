@@ -15,6 +15,7 @@ Until you do this the site stays in test mode (everything saved on one phone). A
    Then run `supabase/migrations/0010_insights.sql` (restock dates and the admin Insights tab).
    Then run `supabase/migrations/0016_sizes_and_safety.sql` (new sizes and safety fixes). Run any earlier files you have not run yet first.
    Then run `supabase/migrations/0017_packs.sql` (round prices and the new packs).
+   Then run `supabase/migrations/0018_limits.sql` (limits on fake activity and the Problems list in Admin).
 4. **Make yourself admin.** *Authentication → Users → Add user*: your real email, a strong password, auto-confirm on. Then in *SQL Editor* run this with your email:
    ```sql
    insert into public.admins select id from auth.users where email = 'you@example.com';

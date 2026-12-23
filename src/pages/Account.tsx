@@ -19,7 +19,7 @@ import { waLink } from "../lib/wa"
 import { live } from "../lib/supabase"
 const TABS = ["Overview", "Orders", "Wishlist", "Settings"] as const
 const field = "mt-1 block h-11 w-full border border-border bg-card px-3"
-const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="border border-border p-4"><h2 className="t-section">{title}</h2><div className="mt-3">{children}</div></section>
+const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="soft-card p-5"><h2 className="t-section">{title}</h2><div className="mt-3">{children}</div></section>
 export default function Account() {
   useTick(); const q = useRoute().query.get("tab"), [busy, setBusy] = useState(false)
   const tab = TABS.find((t) => t.toLowerCase() === q) ?? "Overview"
@@ -29,14 +29,15 @@ export default function Account() {
   const hasNum = digits(num).length >= 9, waiting = v.status === "sent" && v.number === digits(num), ranked = getPlay().month.ranked
   const stats: [string, ReactNode][] = [["Orders", orders.length], ["Paid so far", mk(paid.reduce((n, o) => n + o.total, 0))], ...(currentUser() ? [["Day streak", s.n] as [string, ReactNode]] : []), ["Wishlist", taste.wish.length]]
   return (<Page title="Profile" lead="Your streaks, rewards, orders, wishlist and details in one place. You can order as a guest, or log in with email or Google.">
-    <header className="flex flex-wrap items-center gap-4 border border-border p-4">
+    <div className="soft">
+    <header className="soft-card flex flex-wrap items-center gap-4 p-5">
       <span aria-hidden="true" className="round display grid size-16 place-items-center bg-[var(--flame)] !text-[26px] text-[var(--deep)]">{(name.trim()[0] ?? "?").toUpperCase()}</span>
       <div className="mr-auto"><p className="t-section">{name || "Add your name"}</p><p className="text-muted-foreground">{hasNum ? `Number ending ${digits(num).slice(-3)}` : "No number yet"} · {ok ? "Verified" : waiting ? "Waiting for confirmation" : "Not verified"}</p>
         {taste.topics.length > 0 && <p className="mt-1 text-[12px]">Into {taste.topics.join(", ")}</p>}</div>
-      <div className="flex flex-wrap gap-2">{currentUser() ? <Btn variant="secondary" onClick={logOut}>Log out</Btn> : <><a href="#/login" className="inline-flex h-11 items-center bg-primary px-5 text-[14px] font-semibold text-primary-foreground">Log in</a><a href="#/signup" className="inline-flex h-11 items-center border border-foreground/60 px-5 text-[14px] font-semibold">Create account</a></>}
+      <div className="flex flex-wrap gap-2">{currentUser() ? <Btn variant="secondary" onClick={logOut}>Log out</Btn> : <><a href="#/login" className="inline-flex h-11 items-center rounded-ctl bg-primary px-5 text-[14px] font-semibold text-primary-foreground">Log in</a><a href="#/signup" className="inline-flex h-11 items-center rounded-ctl border border-foreground/60 px-5 text-[14px] font-semibold">Create account</a></>}
       {!ok && <Btn variant={currentUser() ? "flame" : "secondary"} onClick={() => setTab("Settings")}>{hasNum ? "Verify number" : "Set up profile"}</Btn>}</div>
     </header>
-    <dl className={`mt-3 grid gap-3 ${stats.length === 3 ? "grid-cols-3" : "grid-cols-2 md:grid-cols-4"}`}>{stats.map(([k, x]) => <div key={k} className="border border-border p-4"><dt className="eyebrow">{k}</dt><dd className="mt-1 text-[24px] font-semibold">{x}</dd></div>)}</dl>
+    <dl className={`mt-3 grid gap-3 ${stats.length === 3 ? "grid-cols-3" : "grid-cols-2 md:grid-cols-4"}`}>{stats.map(([k, x]) => <div key={k} className="soft-card p-4"><dt className="eyebrow">{k}</dt><dd className="mt-1 text-[24px] font-semibold">{x}</dd></div>)}</dl>
     <div role="tablist" aria-label="Profile sections" onKeyDown={(e) => {
       const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return
       const n = TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length]; setTab(n); document.getElementById(`tab-${n}`)?.focus() }} className="mt-6 grid grid-cols-4 gap-2 sm:flex">{TABS.map((t) => <Btn key={t} id={`tab-${t}`} role="tab" aria-selected={tab === t} aria-controls="tab-panel" tabIndex={tab === t ? 0 : -1} className="!px-1 sm:!px-5" variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}</div>
@@ -48,7 +49,7 @@ export default function Account() {
           <Card title="Customer of the Month"><p>{mk(month)} paid this month.</p><div className="mt-2 h-2 bg-muted"><div className="h-2 bg-[var(--flame)]" style={{ width: `${Math.min(100, (month / WINNER_MIN) * 100)}%` }} /></div>
             <p className="mt-2 text-muted-foreground">{ranked ? "You are in the top two right now." : month > WINNER_MIN ? "You qualify. The top two totals win." : `Go above ${mk(WINNER_MIN)} to qualify.`}</p></Card></div></div>}
       {tab === "Orders" && (!orders.length ? <p>No orders yet. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> :
-        <ul className="space-y-3">{orders.map((o) => <li key={o.id}><a href={`#/order/${o.id}`} className="lift flex flex-wrap items-center gap-3 border border-border p-4"><b className="mono mr-auto">{o.id}</b><span>{mk(o.total)}</span><span className={`px-3 py-1 text-[12px] font-semibold ${STATUS_STYLE[o.status]}`}>{o.status}</span></a></li>)}</ul>)}
+        <ul className="space-y-3">{orders.map((o) => <li key={o.id}><a href={`#/order/${o.id}`} className="soft-card lift flex flex-wrap items-center gap-3 p-4"><b className="mono mr-auto">{o.id}</b><span>{mk(o.total)}</span><span className={`px-3 py-1 text-[12px] font-semibold ${STATUS_STYLE[o.status]}`}>{o.status}</span></a></li>)}</ul>)}
       {tab === "Wishlist" && (!taste.wish.length ? <p>Nothing saved yet. Tap a sticker in the <a href="#/shop" className="font-semibold text-accent underline">Shop</a> and tap the heart.</p> :
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">{taste.wish.map((id) => { const st = findSticker(id); return st && <li key={id}><div className={`r-${st.tier} pcard !h-auto aspect-[3/4]`}><img src={st.src} alt={st.name} /></div><button className="mt-1 h-11 underline" onClick={() => saveTaste({ ...taste, wish: taste.wish.filter((x) => x !== id) })}>Remove</button></li> })}</ul>)}
       {tab === "Settings" && <div className="grid gap-4 md:grid-cols-2">
@@ -71,5 +72,5 @@ export default function Account() {
         <Card title="Your data"><p className="text-muted-foreground">We keep your name, number, orders and choices to run your orders.</p>
           <Btn variant="secondary" className="mt-3" onClick={() => { if (confirm("Delete everything saved on this phone?")) { wipeDevice(); location.hash = "/"; location.reload() } }}>Delete everything on this phone</Btn></Card>
         {currentUser() && <DeleteAccount />}</div>}
-    </div></Page>)
+    </div></div></Page>)
 }

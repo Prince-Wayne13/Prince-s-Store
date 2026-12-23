@@ -263,6 +263,7 @@ html { scrollbar-gutter: stable; }
 .app-pad { padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom)); }
 .more-menu { bottom: calc(var(--bar) + env(safe-area-inset-bottom)); max-height: min(78dvh, calc(100dvh - 6rem - env(safe-area-inset-bottom))); }
 @media (min-width: 1024px) { .app-pad { padding-bottom: 0; } .more-menu { bottom: auto; max-height: calc(100dvh - 5rem); } }
+@media (max-width: 1023px) { .more-menu.soft-card { border-radius: 24px 24px 0 0; } }
 .more-menu a, .more-menu button { -webkit-tap-highlight-color: transparent; }
 
 /* Sticker card: default, pressed, selected, focus. Same on every category. */

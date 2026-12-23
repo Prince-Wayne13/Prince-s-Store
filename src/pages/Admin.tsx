@@ -12,12 +12,13 @@ import { adminRanking, adminWinners, liftPauses, pickWinner, removeWinner, type 
 import { shrink } from "../lib/img"
 import { AdminOrders } from "../components/AdminOrders"
 import { AdminMoney } from "../components/AdminMoney"
+import { AdminProblems } from "../components/AdminProblems"
 import { InsightsTab } from "../components/AdminInsights"
 import { adminOrders, editOrder, type AdminOrder } from "../lib/orders"
 import { getPayMethods, savePayMethods, type PayMethod } from "../lib/payments"
 import { cx, fmtDate } from "../lib/cx"
 import { TOPICS, type Tier } from "../data/stickers"
-const TABS = ["Orders", "Insights", "Payments", "Money", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
+const TABS = ["Orders", "Insights", "Payments", "Money", "Stickers", "Anime", "Numbers", "Winners", "Posts", "Problems"] as const
 const sel = "h-11 border border-border bg-card px-2"
 export default function Admin() {
   useTick(); const [ok, setOk] = useState(false), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
@@ -28,7 +29,7 @@ export default function Admin() {
   if (!ok) return <Page title="Admin" lead="Admin is not ready yet."><p>Connect the site to Supabase first.</p></Page>
   return (<Page title="Admin" lead={live ? "Orders, payments, payment details and number checks are live. Stickers are live too. Suggestions too. Anime requests still save on this phone." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
     <Btn variant="secondary" className="ml-auto" onClick={() => { adminDb?.auth.signOut({ scope: "local" }); setOk(false) }}>Lock</Btn></div>
-    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Insights" ? <InsightsTab /> : tab === "Payments" ? <Payments /> : tab === "Money" ? (live ? <AdminMoney /> : <p>Money is not ready yet.</p>) : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts orders={orders} reload={reload} />}</div></Page>)
+    <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Insights" ? <InsightsTab /> : tab === "Payments" ? <Payments /> : tab === "Money" ? (live ? <AdminMoney /> : <p>Money is not ready yet.</p>) : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : tab === "Problems" ? <AdminProblems /> : <Posts orders={orders} reload={reload} />}</div></Page>)
 }
 function Payments() {
   const [list, setList] = useState<PayMethod[]>(getPayMethods), [msg, setMsg] = useState("")
