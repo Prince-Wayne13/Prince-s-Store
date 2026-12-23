@@ -16,7 +16,7 @@ Sticker shop for every interest (anime, memes, coding, money, health and more). 
 - The look, pages, pack opening and flip are real.
 - Onboarding (search, ranking, swipe deck that adapts), My anime, Account, Order page, Custom with a 2-minute voice note, and the Admin screens are built.
 - Spins, rests, pauses, streaks, the Legendary meter, rewards, orders and monthly winners are decided and saved on the server (run migrations 0001 to 0006). The cart and taste are still saved on the phone.
-- The admin passcode ("admin") sits in the page code. It is a demo gate, not security.
+- Admin needs an admin account and a sign-in code.
 - All 804 stickers are tier Common for now.
 
 ## How the shop decides what to show first

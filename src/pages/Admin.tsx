@@ -17,20 +17,17 @@ import { adminOrders, editOrder, type AdminOrder } from "../lib/orders"
 import { getPayMethods, savePayMethods, type PayMethod } from "../lib/payments"
 import { cx, fmtDate } from "../lib/cx"
 import { TOPICS, type Tier } from "../data/stickers"
-// DEMO GATE: this passcode sits in the page code, so it is not security. The backend replaces it with a real login.
-const PASS = "admin"
 const TABS = ["Orders", "Insights", "Payments", "Money", "Stickers", "Anime", "Numbers", "Winners", "Posts"] as const
 const sel = "h-11 border border-border bg-card px-2"
 export default function Admin() {
-  useTick(); const [ok, setOk] = useState(() => !live && sessionStorage.getItem("ps.admin") === "1"), [pw, setPw] = useState(""), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
+  useTick(); const [ok, setOk] = useState(false), [tab, setTab] = useState<(typeof TABS)[number]>("Orders")
   const [orders, setOrders] = useState<AdminOrder[]>([]), [err, setErr] = useState("")
   const reload = () => adminOrders().then((l) => { setOrders(l); setErr("") }).catch((x) => setErr(say(x)))
   useEffect(() => { if (ok && live) reload() }, [ok, tab])
   if (!ok && live) return <AdminLogin onIn={() => setOk(true)} />
-  if (!ok) return (<Page title="Admin" lead="Demo passcode: admin. A real login replaces this when the backend is added."><form className="flex max-w-[360px] gap-2" onSubmit={(e) => { e.preventDefault(); if (pw === PASS) { sessionStorage.setItem("ps.admin", "1"); setOk(true) } }}>
-    <input type="password" aria-label="Passcode" value={pw} onChange={(e) => setPw(e.target.value)} className="h-11 flex-1 border border-border bg-card px-3" /><Btn type="submit">Enter</Btn></form></Page>)
+  if (!ok) return <Page title="Admin" lead="Admin is not ready yet."><p>Connect the site to Supabase first.</p></Page>
   return (<Page title="Admin" lead={live ? "Orders, payments, payment details and number checks are live. Stickers are live too. Suggestions too. Anime requests still save on this phone." : "Changes apply on this phone while the site is a demo."}><div role="tablist" className="flex flex-wrap gap-2">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}
-    <Btn variant="secondary" className="ml-auto" onClick={() => { sessionStorage.removeItem("ps.admin"); adminDb?.auth.signOut({ scope: "local" }); setOk(false) }}>Lock</Btn></div>
+    <Btn variant="secondary" className="ml-auto" onClick={() => { adminDb?.auth.signOut({ scope: "local" }); setOk(false) }}>Lock</Btn></div>
     <div className="mt-6">{err && <p role="alert" className="mb-3 text-destructive">{err}</p>}{tab === "Orders" ? <AdminOrders orders={orders} reload={reload} /> : tab === "Insights" ? <InsightsTab /> : tab === "Payments" ? <Payments /> : tab === "Money" ? (live ? <AdminMoney /> : <p>Money is not ready yet.</p>) : tab === "Stickers" ? <Stickers /> : tab === "Anime" ? <AnimeTab /> : tab === "Numbers" ? <Numbers /> : tab === "Winners" ? <Winners /> : <Posts orders={orders} reload={reload} />}</div></Page>)
 }
 function Payments() {

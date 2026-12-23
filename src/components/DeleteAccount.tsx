@@ -8,6 +8,13 @@ export function DeleteAccount() {
   const [word, setWord] = useState(""), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false)
   const go = async () => {
     setBusy(true); setMsg("")
+    // Uploaded pictures and voice notes go first, then the account.
+    const files = await db!.rpc("my_upload_paths")
+    if (files.error) { setMsg(say(files.error)); return setBusy(false) }
+    if (files.data.length) {
+      const gone = await db!.storage.from("custom").remove(files.data)
+      if (gone.error) { setMsg("Your files could not be removed. Try again."); return setBusy(false) }
+    }
     const { error } = await db!.rpc("delete_me")
     if (!error) return logOut()
     setMsg(say(error)); setBusy(false)

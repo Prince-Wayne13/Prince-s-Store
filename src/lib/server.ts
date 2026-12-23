@@ -5,7 +5,7 @@ import { favTop3, getTaste } from "./taste"
 export { useTick } from "./store"
 // Spins, streaks, rewards and winners are decided on the server (see lib/play.ts and supabase/migrations/0006_rewards.sql).
 // The functions below only read the last copy the server sent, so the screens can stay simple.
-export const MAX_SPINS = 2, REST_DAYS = 2, PITY_AT = 20, ROUNDS_BEFORE_PAUSE = 3, PAUSE_DAYS = 7, MIN_DELIVERY = 5000, WINNER_CAP = 3000, WINNER_MIN = 5000
+export const MAX_SPINS = 2, REST_DAYS = 2, PITY_AT = 30, ROUNDS_BEFORE_PAUSE = 3, PAUSE_DAYS = 7, MIN_DELIVERY = 5000, WINNER_CAP = 3000, WINNER_MIN = 5000
 export const listValue = (cards: Sticker[]) => cards.reduce((n, c) => n + LIST_PRICE[c.tier], 0)
 export const digits = (s: string) => s.replace(/\D/g, "")
 
@@ -32,7 +32,6 @@ export const pity = () => getPlay().pity
 export const savedNumber = () => read<string>("number", "")
 export const saveNumber = (n: string) => write("number", n)
 export const favouritesReady = () => favTop3(getTaste()).length > 0
-export type PackMode = "random" | "favourites"
 
 // ---------- cart ----------
 export type CartPack = { key: string; size: number; ids: string[] }

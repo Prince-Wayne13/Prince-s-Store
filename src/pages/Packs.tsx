@@ -3,19 +3,24 @@ import { useEffect, useRef, useState } from "react"
 import FlipCardJs from "../vendor/FlipCard"
 import "../vendor/FlipCard.css"
 import { Btn, Page } from "../app/ui"
-import { LIST_PRICE, PACK_PRICE, PACK_SIZE, TIERS, type Sticker } from "../data/stickers"
-import { bonusSpins, favouritesReady, listValue, MAX_SPINS, pausedUntil, pity, PITY_AT, restUntil, sharePack, spinsLeft, useTick, type PackMode } from "../lib/server"
+import { LIST_PRICE, PACK_KINDS, PACK_PRICE, PACK_SIZE, packKind, type Sticker } from "../data/stickers"
+import { bonusSpins, favouritesReady, listValue, MAX_SPINS, pausedUntil, pity, PITY_AT, restUntil, sharePack, spinsLeft, useTick } from "../lib/server"
 import { heldDraw, keepPack, spinPack, type Draw } from "../lib/play"
 import { currentUser } from "../lib/auth"
 import { live } from "../lib/supabase"
 import { dateOf } from "../lib/store"
 import { favTop3, getTaste } from "../lib/taste"
 import { mk } from "../data/sizes"
+import { Icon } from "../ui/icons"
 import { PackReceipt } from "../components/PackReceipt"
 const FlipCard: any = FlipCardJs
+// What each kind of pack saves against buying its stickers one by one, worked out from the shop prices.
+const CUSTOMS = { 5: [0, 1, 2], 10: [0, 1, 3] }
+const saving = (n: 5 | 10, k: number) => (n - CUSTOMS[n][k]) * LIST_PRICE.common + CUSTOMS[n][k] * LIST_PRICE.legendary - PACK_PRICE[n]
+const INSIDE = ["At least 30% picked for you.", "1 custom sticker and at least 30% picked for you.", "2 custom stickers in 5, or 3 in 10, and 50% picked for you."]
 export default function Packs() {
   useTick()
-  const [size, setSize] = useState<5 | 10>(5), [mode, setMode] = useState<PackMode>("random"), [cards, setCards] = useState<Sticker[] | null>(null), [draw, setDraw] = useState<Draw | null>(null), [err, setErr] = useState(""), [wait, setWait] = useState(false)
+  const [size, setSize] = useState<5 | 10>(5), [cards, setCards] = useState<Sticker[] | null>(null), [draw, setDraw] = useState<Draw | null>(null), [err, setErr] = useState(""), [wait, setWait] = useState(false)
   const [flip, setFlip] = useState<boolean[]>([]), [done, setDone] = useState(false), [flash, setFlash] = useState(false), [added, setAdded] = useState(false), [pityHit, setPityHit] = useState(false)
   const timers = useRef<number[]>([]); const clear = () => { timers.current.forEach(clearTimeout); timers.current = [] }
   useEffect(() => clear, [])
@@ -33,22 +38,26 @@ export default function Packs() {
   const open = async () => {
     if (!ok || left <= 0 || busy || paused) return
     setWait(true); setErr("")
-    try { show(await spinPack(size, fav ? mode : "random")) } catch (x) { setErr(say(x)) }
+    try { show(await spinPack(size)) } catch (x) { setErr(say(x)) }
     setWait(false)
   }
   // A spin that was cut off (page closed, phone died) comes back for 24 hours.
   useEffect(() => { if (ok) heldDraw().then((r) => { if (r) { setSize(r.size as 5 | 10); show(r, true) } }) }, [ok])
-  const legend = cards?.some((c) => c.tier === "legendary"), worth = cards ? listValue(cards) : 0
+  const legend = cards?.some((c) => c.tier === "legendary"), kind = cards ? packKind(cards) : "", worth = cards ? listValue(cards) : 0
   const why = !ok ? "Log in to spin" : paused ? `Paused until ${dateOf(paused)}` : left <= 0 ? (rest > 0 ? `Next spins ${dateOf(rest)}` : "No spins left") : cards ? "Spin again" : "Open pack"
-  return (<Page title="Packs" lead={`A pack is a surprise set of 5 or 10 stickers, worth at least what you pay. ${MAX_SPINS} spins a day.`} steps={["Choose a size, a type and enter your number.", "Spin and watch the cards flip. Spin once more if you like.", "Add the pack to your cart and order on WhatsApp."]}>
+  return (<Page title="Packs" lead={`A pack is a surprise set of 5 or 10 stickers, worth at least what you pay. ${MAX_SPINS} spins a day.`} steps={["Choose a pack of 5 or 10.", "Spin and watch the cards flip. Spin once more if you like.", "Add the pack to your cart and order on WhatsApp."]}>
     {flash && <div className="legend-flash" aria-hidden="true" />}
-    <div className="grid gap-6 md:grid-cols-[320px_1fr]">
+    <section aria-label="What you save" className="deep-panel relative overflow-hidden"><div className="absolute inset-0" style={{ background: "radial-gradient(circle at 50% 0%, rgba(255,177,98,.45), transparent 60%)" }} />
+      <div className="relative px-6 py-12 text-center md:py-16"><p className="eyebrow !text-[var(--flame)]">Surprise packs</p>
+        <h2 className="display mt-4 !text-[clamp(28px,6vw,64px)]"><span className="inline-flex flex-wrap items-center justify-center gap-3 bg-[var(--truffle)] px-5 py-3 text-[var(--palladian)]"><Icon name="gift" size={40} />Save up to <span className="whitespace-nowrap">{mk(saving(10, 2))}</span></span></h2>
+        <p className="mx-auto mt-4 max-w-[46ch] text-[var(--oat)]">On a Legendary pack of 10. A pack of 5 saves up to {mk(saving(5, 2))}.</p></div></section>
+    <ul aria-label="Your chances" className="mt-8 grid gap-3 md:grid-cols-3">{PACK_KINDS.map((k, i) => <li key={k.label} className="border border-border p-4"><p className="eyebrow">{k.chance} in 100 packs</p><p className="t-section mt-1">{k.label}</p><p className="text-muted-foreground">{INSIDE[i]}</p>
+      <p className="mt-3 flex items-center gap-2 font-bold text-[var(--truffle)]"><Icon name="gift" />{saving(size, i) > 0 ? `Save ${mk(saving(size, i))}` : "No saving"} on {size}</p></li>)}</ul>
+    <p className="mt-3 text-muted-foreground">After {PITY_AT} packs without a Legendary, the next one is Legendary. A second spin replaces your first result.</p>
+    <div className="mt-8 grid gap-6 md:grid-cols-[320px_1fr]">
       <div className="space-y-4">
         <fieldset><legend className="eyebrow">Pack size</legend><div className="mt-2 flex gap-2">{([5, 10] as const).map((n) => <Btn key={n} variant={size === n ? "primary" : "secondary"} onClick={() => { if (!busy) { setSize(n); setCards(null); setDone(false) } }} aria-pressed={size === n}>{n} for {mk(PACK_PRICE[n])}</Btn>)}</div><p className="mt-2 text-[13px] text-muted-foreground">That is {mk(PACK_PRICE[size] / size)} for each sticker, and every pack is worth at least {mk(PACK_PRICE[size])}.</p></fieldset>
-        <fieldset><legend className="eyebrow">Pack type</legend><div className="mt-2 flex flex-wrap gap-2">
-          <Btn variant={mode === "random" || !fav ? "primary" : "secondary"} aria-pressed={mode === "random" || !fav} onClick={() => !busy && setMode("random")}>Pure random</Btn>
-          <Btn variant={mode === "favourites" && fav ? "primary" : "secondary"} aria-pressed={mode === "favourites" && fav} disabled={!fav} onClick={() => !busy && setMode("favourites")}>My favourites</Btn></div>
-          <p className="mt-2 text-[12px] text-muted-foreground">{fav ? (mode === "favourites" ? `Weighted to your top ${top3.length}: ${top3.map((a, i) => `${a} ${["50", "30", "20"][i]}%`).join(", ")}.` : "Any topic. Your interests are ignored.") : <>Pick what you like in <a href="#/interests" className="underline">My interests</a> to unlock this.</>}</p></fieldset>
+        <p className="text-[12px] text-muted-foreground">{fav ? `Some stickers are picked for you: ${top3.join(", ")}.` : <>Pick what you like in <a href="#/interests" className="underline">My interests</a> so some stickers are picked for you.</>}</p>
         {!ok && <p className="border border-border p-3">{live ? <>Spins are saved to your account. <a href="#/login" className="font-semibold underline">Log in</a> or <a href="#/signup" className="font-semibold underline">create an account</a> to spin.</> : "Spins are not ready yet. Please check back soon."}</p>}
         <div><span className="eyebrow">Spins left</span><div className="mt-2 flex items-center gap-2" aria-label={`${left} spins left`}>{Array.from({ length: Math.max(MAX_SPINS, left) }, (_, i) => <span key={i} className={`size-4 rounded-full border-2 border-foreground ${i < left ? "bg-[var(--flame)]" : ""}`} />)}
           {bonusSpins() > 0 && <span className="text-[12px] font-semibold">{bonusSpins()} bonus</span>}</div>
@@ -60,14 +69,10 @@ export default function Packs() {
       <div className="min-w-0">{!cards ? <div className="grid min-h-[280px] place-items-center border border-dashed border-border"><button className="pack" onClick={open} disabled={!ok || left <= 0 || !!paused} aria-label="Open pack">Open<br />me</button></div> : <>
         <ul className="flex flex-wrap justify-center gap-3 md:justify-start">{cards.map((c, i) => (<li key={c.id} className={`r-${c.tier}`}><FlipCard width={size === 10 ? 104 : 148} height={size === 10 ? 144 : 206} radius={4} background="transparent" flipped={flip[i]} onFlipChange={(v: boolean) => setFlip((f) => f.map((x, j) => (j === i ? v : x)))}
           front={<div className="cover" data-hint={c.tier === "common" ? "" : c.tier}>P</div>} back={<div className="pcard">{c.src ? <img src={c.src} alt={c.name} /> : <b className="p-2 text-center">Custom sticker</b>}<span className="badge">{c.tier}<br />{PACK_SIZE[c.tier]} cm</span></div>} /></li>))}</ul>
-        {done && <div className="mt-6 border border-border bg-muted p-4"><p className="t-card">{legend ? "Legendary! That is a rare find." : "Pack opened."}{pityHit ? " This pack had your guaranteed Legendary." : ""}</p>
+        {done && <div className="mt-6 border border-border bg-muted p-4"><p className="t-card">{kind} pack.{pityHit ? " This pack had your guaranteed Legendary pack." : ""}</p>
           <PackReceipt cards={cards} price={PACK_PRICE[size]} />
           <div className="mt-3 flex flex-wrap gap-2"><Btn disabled={added || !draw} onClick={async () => { try { await keepPack(draw!); setAdded(true) } catch (x) { setErr(say(x)) } }}>{added ? "Added to cart" : "Add to cart"}</Btn><Btn variant="secondary" onClick={() => { sharePack(cards); location.hash = "/board" }}>Share to board</Btn>{added && <a href="#/cart" className="inline-flex h-11 items-center px-3 font-semibold text-accent underline">Go to cart</a>}</div>
-          {legend && <p className="mt-3 text-[13px]">Your Legendary is a custom sticker (up to 4 x 6 cm). After you order, send your picture on the order page.</p>}</div>}</>}
-        <section aria-label="Chances" className="mt-10"><h2 className="t-section">Your chances</h2>
-          <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[420px] text-left"><thead className="border-b border-border text-muted-foreground"><tr><th className="py-2 pr-4 font-semibold">Tier</th><th className="pr-4 font-semibold">Size</th><th className="pr-4 font-semibold">List price</th><th className="font-semibold">Chance per card</th></tr></thead>
-            <tbody>{TIERS.map((t) => <tr key={t.tier} className="border-b border-border/60"><td className="py-2 pr-4 font-semibold">{t.label}</td><td className="pr-4">{PACK_SIZE[t.tier]} cm</td><td className="pr-4">{mk(LIST_PRICE[t.tier])}</td><td>{Math.round(t.chance * 100)}%</td></tr>)}</tbody></table></div>
-          <p className="mt-3 max-w-[62ch] text-muted-foreground">Every pack is worth at least what you pay at list price. At most 2 Rare, 2 Epic and 1 Legendary per pack. After {PITY_AT} packs without a Legendary, the next one has it. A second spin replaces your first result.</p></section>
+          {legend && <p className="mt-3 text-[13px]">Custom stickers are up to 4 x 6 cm. After you order, send your pictures on the order page.</p>}</div>}</>}
       </div>
     </div></Page>)
 }

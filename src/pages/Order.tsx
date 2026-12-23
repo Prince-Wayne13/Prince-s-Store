@@ -1,11 +1,11 @@
 import { PayIcon } from "../components/PayIcon"
-import { shrink } from "../lib/img"
+
 import { say } from "../lib/errors"
 import { useEffect, useState, useRef } from "react"
 import { Btn, Page } from "../app/ui"
 import { mk } from "../data/sizes"
 import { getOrder, useTick, type Order, type Status } from "../lib/server"
-import { answerPreview, leaveReview, loadOrders, uploadCount, uploadFile, MAX_UPLOAD } from "../lib/orders"
+import { answerPreview, leaveReview, loadOrders, uploadCount, uploadFile } from "../lib/orders"
 import { VoiceNote } from "../components/VoiceNote"
 import { fmtDate } from "../lib/cx"
 import { STATUS_STYLE } from "./Orders"
@@ -48,7 +48,7 @@ export default function OrderPage({ id }: { id: string }) {
 }
 function Files({ o }: { o: Order }) {
   const [msg, setMsg] = useState(""), [voice, setVoice] = useState<Blob | null>(null)
-  const send = async (f: Blob) => { setMsg("Uploading..."); try { await uploadFile(o, f.type.startsWith("image/") && f.size > MAX_UPLOAD ? await (await fetch(await shrink(f as File, 2400))).blob() : f); setMsg("Received.") } catch (x) { setMsg(say(x)) } }
+  const send = async (f: Blob) => { setMsg("Uploading..."); try { await uploadFile(o, f); setMsg("Received.") } catch (x) { setMsg(say(x)) } }
   return (<div className="mt-3 space-y-3">{uploadCount(o.id) > 0 && <p className="font-semibold">Files received: {uploadCount(o.id)}</p>}
     <label className="block">Picture<input type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block" onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f) }} /></label>
     <VoiceNote onChange={setVoice} />{voice && <Btn variant="secondary" onClick={() => send(voice)}>Upload voice note</Btn>}

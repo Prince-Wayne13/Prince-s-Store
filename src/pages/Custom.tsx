@@ -6,9 +6,9 @@ import { VoiceNote } from "../components/VoiceNote"
 import { mk, SIZES } from "../data/sizes"
 import { MIN_DELIVERY, PLACES, savedName, saveName, saveNumber, savedNumber } from "../lib/server"
 import { orderMessage, waLink } from "../lib/wa"
-import { MAX_UPLOAD, placeOrder, uploadFile } from "../lib/orders"
+import { placeOrder, uploadFile } from "../lib/orders"
 import { normalise } from "../lib/auth"
-import { shrink } from "../lib/img"
+
 const field = "block w-full border border-border bg-card p-3"
 export default function Custom() {
   const [size, setSize] = useState("4 x 6"), [text, setText] = useState(""), [pic, setPic] = useState(""), [file, setFile] = useState<File | null>(null), [voice, setVoice] = useState<Blob | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [name, setName] = useState(savedName()), [num, setNum] = useState(savedNumber()), [place, setPlace] = useState(PLACES[0].id), [branch, setBranch] = useState("")
@@ -23,7 +23,7 @@ export default function Custom() {
       // The order is saved even if a file fails; the order page lets them try again.
       let sent = 0
       try {
-        if (file) { await uploadFile(o, file.size > MAX_UPLOAD ? await (await fetch(await shrink(file, 2400))).blob() : file); sent++ }
+        if (file) { await uploadFile(o, file); sent++ }
         if (voice) { await uploadFile(o, voice); sent++ }
       } catch (x) { toast(say(x), "info") }
       if (chat) chat.location.href = waLink(orderMessage(o) + (sent ? "\nFiles uploaded on the website: " + sent : ""))

@@ -42,7 +42,20 @@ export async function placeOrder(o: NewOrder, keepCart = false): Promise<Order> 
 }
 
 export const MAX_UPLOAD = 5 * 1024 * 1024
-export async function uploadFile(o: Order, file: Blob) {
+// Pictures are redrawn before sending, which drops hidden details such as where the photo was taken.
+async function clean(file: Blob): Promise<Blob> {
+  const pic = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => { throw new Oops("That file is not a picture.") })
+  for (let max = 2400; ; max *= 0.8) {
+    const k = Math.min(1, max / Math.max(pic.width, pic.height)), c = document.createElement("canvas")
+    c.width = Math.round(pic.width * k); c.height = Math.round(pic.height * k)
+    c.getContext("2d")!.drawImage(pic, 0, 0, c.width, c.height)
+    const out = await new Promise<Blob | null>((res) => c.toBlob(res, file.type, 0.92))
+    if (!out) throw new Oops("The picture could not be prepared. Send it on WhatsApp instead.")
+    if (out.size <= MAX_UPLOAD || max < 600) return out
+  }
+}
+export async function uploadFile(o: Order, raw: Blob) {
+  const file = raw.type.startsWith("image/") ? await clean(raw) : raw
   const type = file.type.split(";")[0]
   if (file.size > MAX_UPLOAD) throw new Oops("That file is over 5 MB. Send it on WhatsApp instead.")
   const { error } = await need().storage.from("custom").upload(`${o.id}/${o.token}/${crypto.randomUUID()}.${type.split("/")[1]}`, file, { contentType: type })

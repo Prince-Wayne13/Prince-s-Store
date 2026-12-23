@@ -4,7 +4,7 @@ import { read, write } from "./store"
 import { customCard, type Sticker } from "../data/stickers"
 import { findSticker, loadStickers } from "./catalog"
 import { favTop3, getTaste } from "./taste"
-import { putInCart, type PackMode } from "./server"
+import { putInCart } from "./server"
 
 // Spins, streaks, rewards and winners. The phone only asks; the database draws, counts and checks (migration 0006).
 const need = () => { if (!db) throw new Oops("This is not ready yet. Please message us on WhatsApp."); return db }
@@ -28,9 +28,9 @@ async function toDraw(r: Raw): Promise<Draw> {
   return { draw: r.draw, cards, size: r.size, pityHit: r.pityHit }
 }
 
-export async function spinPack(size: 5 | 10, mode: PackMode): Promise<Draw> {
-  const fav = mode === "favourites" ? favTop3(getTaste()) : []
-  const { data, error } = await need().rpc("spin_pack", { size, mode, fav })
+export async function spinPack(size: 5 | 10): Promise<Draw> {
+  const fav = favTop3(getTaste())
+  const { data, error } = await need().rpc("spin_pack", { size, mode: "favourites", fav })
   if (error) throw fail(error)
   const d = await toDraw(data)
   await refreshPlay()

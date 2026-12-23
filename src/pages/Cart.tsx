@@ -48,7 +48,7 @@ export default function Cart() {
       <label className="block"><span className="eyebrow">Delivery</span><select value={place} onChange={(e) => setPlace(e.target.value)} className="mt-1 block h-11 w-full border border-border bg-card px-2">{PLACES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
       {pl.cts && <label className="block"><span className="eyebrow">Nearest CTS branch</span><input value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="e.g. Limbe" className={field} /><span className="mt-1 block text-[12px] text-muted-foreground">CTS only. We agree the fee with you on WhatsApp.</span></label>}
       {short && <p role="alert" className="text-destructive">Delivery outside MUBAS and KUHES starts at {mk(MIN_DELIVERY)}. Add {mk(MIN_DELIVERY - total)} more, or choose a hand over.</p>}
-      {hasCustom && <p className="text-[13px]">Your Legendary is a custom sticker. You send the picture on the order page after you order.</p>}
+      {hasCustom && <p className="text-[13px]">Your pack has custom stickers. You send the pictures on the order page after you order.</p>}
       <p className="t-section">Total {mk(total)}</p>
       <label className="flex gap-2"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />I agree to pay {mk(total)}, plus any delivery fee.</label>
       {err && <p role="alert" className="text-destructive">{err}</p>}<Btn className="w-full" disabled={!ok || busy} onClick={send}>{busy ? "Saving your order..." : "Send order on WhatsApp"}</Btn>{missing && <p className="text-[13px] text-muted-foreground">{missing}</p>}<PayRow /></div></div>}</Page>)
