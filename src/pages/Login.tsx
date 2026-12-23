@@ -3,9 +3,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Btn } from "../app/ui"
 import { currentUser, forgot, google, logIn, newPassword, signUp } from "../lib/auth"
 import { write } from "../lib/store"
+import { Logo } from "../ui/Logo"
 const field = "mt-1 block h-11 w-full rounded-ctl border border-neutral-300 bg-white px-3 text-[16px] text-neutral-900"
 export type Mode = "start" | "login" | "signup" | "reset"
-const TITLE: Record<Mode, string> = { start: "Welcome to Prince Wayne", login: "Log in", signup: "Create account", reset: "Choose a new password" }
+const TITLE: Record<Mode, string> = { start: "Welcome to Prince's Store", login: "Log in", signup: "Create account", reset: "Choose a new password" }
 export default function Login({ mode }: { mode: Mode }) {
   const pwRef = useRef<HTMLInputElement>(null), [shake, setShake] = useState(0), [name, setName] = useState(""), [email, setEmail] = useState(""), [pw, setPw] = useState(""), [msg, setMsg] = useState(() => { const p = new URLSearchParams(location.hash.split("?")[1]).get("problem"); return p ? say({ code: p }) : "" }), [busy, setBusy] = useState(false)
   const run = async (f: () => Promise<string | void>, done = false) => {
@@ -33,7 +34,7 @@ export default function Login({ mode }: { mode: Mode }) {
   return (<main id="main" className="fixed inset-0 z-50 overflow-y-auto bg-neutral-200">
     <div aria-hidden="true" className="fixed inset-0 grid scale-110 grid-cols-4 opacity-60 blur-xl">{["03", "11", "22", "39", "18", "15", "28", "44"].map((n) => <img key={n} src={`/stickers/s${n}.jpg`} alt="" className="h-full w-full object-cover" />)}</div>
     <div className="relative grid min-h-full place-items-center p-4"><div className="soft soft-card w-full max-w-[400px] space-y-4 p-7">
-      {/* logo goes here */}
+      <Logo className="mx-auto h-16 w-auto" />
       <h1 className="text-[24px] font-semibold">{TITLE[mode]}</h1>
       {mode === "start" ? <>
         {googleBtn}{or}

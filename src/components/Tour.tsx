@@ -10,7 +10,7 @@ import { PAGE_TIPS } from "./PageTip"
 type Step = { on: string; at?: string; press?: boolean; optional?: boolean; tap?: boolean; look?: boolean; jump?: number; title: string; text: string; why?: string }
 const nav = (p: string) => `header a[href="#${p}"], nav a[href="#${p}"]`
 const STEPS: Step[] = [
-  { on: "/", title: "Welcome to Prince Wayne", text: "A short tour. Press what I point at." },
+  { on: "/", title: "Welcome to Prince's Store", text: "A short tour. Press what I point at." },
   { on: "/", at: nav("/shop"), press: true, title: "Press Shop", text: "That's where the stickers are.", why: "Every sticker we sell is on that page." },
   { on: "/shop", at: 'input[aria-label="Search"]', title: "Find a sticker", text: "Type a name, or just scroll." },
   { on: "/shop", at: '[data-tour="choose"]', press: true, optional: true, jump: 3, title: "Tap a sticker", text: "Tap a picture to open it." },

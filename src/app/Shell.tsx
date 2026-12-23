@@ -6,6 +6,7 @@ import { cartCount, orderStreak, REWARD_STEPS, streak, useTick } from "../lib/se
 import { read } from "../lib/store"
 import { theme, toggleTheme } from "../lib/theme"
 import { Icon, type IconName } from "../ui/icons"
+import { Logo } from "../ui/Logo"
 import { StreakPanel } from "../components/Streak"
 import { useScrollLock } from "../lib/lock"
 import { guideLabel } from "../components/Tour"
@@ -49,7 +50,7 @@ export function Nav() {
   return (<>
     {open && <div className="modal fixed inset-0 z-30 bg-black/20" onClick={() => setOpen("")} />}
     <header className={cx("sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur", bare && "nav-bare max-lg:hidden")}><div className="wrap relative flex h-16 items-center gap-1 !px-3 md:!px-6">
-      <a href="#/" onClick={nav("/")} className="display mr-auto !text-[20px] !leading-none">Prince Wayne</a>
+      <a href="#/" onClick={nav("/")} className="display mr-auto flex items-center gap-2 whitespace-nowrap !text-[20px] !leading-none"><Logo className="h-8 w-auto" />Prince's Store</a>
       <nav aria-label="Main" className="mr-auto hidden items-center lg:flex">{MAIN.map(([l, p]) => <a key={p} href={"#" + p} onClick={nav(p)} aria-current={on(p) ? "page" : undefined} className={cx("relative px-3 py-2 font-semibold", !on(p) && "text-muted-foreground")}>{l}{on(p) && <span className="absolute inset-x-3 bottom-0 h-[2px] bg-accent" />}</a>)}
         <button data-tour="more" aria-expanded={open === "more"} aria-haspopup="true" onClick={(e) => toggle("more", e)} className="flex items-center gap-1 px-3 py-2 font-semibold text-muted-foreground">More <Icon name="chevDown" size={14} /></button></nav>
       {me && <button aria-expanded={open === "streak"} aria-label={`${days}-day streak, ${os.n} order streak. Show details`} onClick={(e) => toggle("streak", e)} className="flex h-11 items-center gap-2 px-2">
@@ -85,7 +86,7 @@ export const Footer = () => (<footer className="relative mt-16 overflow-hidden b
     <div className="flex flex-wrap gap-3"><a href="#/shop" className="inline-flex h-11 items-center gap-2 rounded-ctl bg-[var(--flame)] px-5 font-semibold text-[var(--deep)]"><Icon name="box" />Shop stickers</a>
       <a href="#/packs" className="inline-flex h-11 items-center gap-2 rounded-ctl border border-white/50 px-5 font-semibold"><Icon name="gift" />Open a pack</a></div></div>
   <div className="mt-8 grid grid-cols-2 gap-8 sm:grid-cols-3">{COLS.map(([h, ls]) => <div key={h}><p className="eyebrow !text-[var(--flame)]">{h}</p><ul className="mt-2">{ls.filter(([l]) => l !== "Log in" || !currentUser()).map(([l, p, i]) => <li key={p}><a href={"#" + p} className="inline-flex items-center gap-2 py-2 hover:text-[var(--flame)]"><Icon name={i} />{l}</a></li>)}</ul></div>)}</div>
-  <p aria-hidden="true" className="display mt-6 select-none !text-[clamp(40px,11vw,150px)] !leading-[0.8] text-[var(--flame)]">Prince Wayne</p>
-  <p className="mt-6 text-[12px] text-footer-muted">© {new Date().getFullYear()} Prince Wayne · <a href="#/privacy" className="underline">Privacy</a></p></div>
+  <p aria-hidden="true" className="display mt-8 flex select-none items-center gap-[0.25em] whitespace-nowrap !text-[clamp(32px,8vw,104px)] !leading-none"><Logo className="h-[1.1em] w-auto shrink-0" />Prince's Store</p>
+  <p className="mt-6 text-[12px] text-footer-muted">© {new Date().getFullYear()} Prince's Store · <a href="#/privacy" className="underline">Privacy</a></p></div>
   {["left-3 top-3 border-l border-t", "right-3 top-3 border-r border-t", "bottom-3 left-3 border-b border-l", "bottom-3 right-3 border-b border-r"].map((c) => <span key={c} aria-hidden="true" className={`absolute size-4 text-white/50 ${c}`} />)}
 </footer>)
