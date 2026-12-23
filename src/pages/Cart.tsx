@@ -21,8 +21,6 @@ export default function Cart() {
   const ok = !empty && agree && name.trim().length > 1 && !!normalise(num) && !short && (!pl.cts || branch.trim().length > 1)
   const missing = name.trim().length < 2 ? "Add your name." : !normalise(num) ? "Add a WhatsApp number like 0991 234 567." : pl.cts && branch.trim().length < 2 ? "Add your nearest CTS branch." : !agree ? "Tick the box to agree to the total." : ""
   const send = async () => {
-    // Opened before the wait, or phones block it as a pop-up.
-    const chat = window.open("", "_blank")
     setBusy(true); setErr("")
     try {
       saveNumber(num); saveName(name.trim())
@@ -30,9 +28,10 @@ export default function Cart() {
         singles: singles.map((x) => ({ id: x.id, name: findSticker(x.id)?.name ?? x.id, size: x.size, qty: x.qty })),
         packs: packs.map((p) => ({ draw: p.key })),
         rewards: rewards.map((r) => r.id), custom: hasCustom ? { size: "4 x 6", text: "", in_pack: true } : undefined } })
-      if (chat) chat.location.href = waLink(orderMessage(o))
+      // The order page goes into history first, so Back from WhatsApp lands on it.
       location.hash = "/order/" + o.id
-    } catch (x) { chat?.close(); setErr(say(x)) }
+      location.assign(waLink(orderMessage(o)))
+    } catch (x) { setErr(say(x)) }
     setBusy(false)
   }
   return (<Page title="Cart" lead="Check your stickers, say where they go, then send the order to us on WhatsApp. You pay after that.">{empty ? <p>Your cart is empty. <a href="#/shop" className="font-semibold text-accent underline">Browse stickers</a></p> : <div className="grid gap-8 md:grid-cols-[1fr_340px]">

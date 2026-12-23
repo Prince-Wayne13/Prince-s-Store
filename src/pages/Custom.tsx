@@ -15,7 +15,6 @@ export default function Custom() {
   const z = SIZES.find((x) => x.label === size)!, pl = PLACES.find((p) => p.id === place)!, short = pl.cts && z.custom! < MIN_DELIVERY, ok = !short && (!pl.cts || branch.trim().length > 1) && name.trim().length > 1 && !!normalise(num) && (!!file || !!voice || text.trim().length > 4)
   const missing = !file && !voice && text.trim().length < 5 ? "Add a picture, a voice note or a short description." : name.trim().length < 2 ? "Add your name." : !normalise(num) ? "Add a WhatsApp number like 0991 234 567." : pl.cts && branch.trim().length < 2 ? "Add your nearest CTS branch." : ""
   const send = async () => {
-    const chat = window.open("", "_blank")
     setBusy(true); setErr("")
     try {
       saveNumber(num); saveName(name.trim())
@@ -26,9 +25,10 @@ export default function Custom() {
         if (file) { await uploadFile(o, file); sent++ }
         if (voice) { await uploadFile(o, voice); sent++ }
       } catch (x) { toast(say(x), "info") }
-      if (chat) chat.location.href = waLink(orderMessage(o) + (sent ? "\nFiles uploaded on the website: " + sent : ""))
+      // The order page goes into history first, so Back from WhatsApp lands on it.
       location.hash = "/order/" + o.id
-    } catch (x) { chat?.close(); setErr(say(x)) }
+      location.assign(waLink(orderMessage(o) + (sent ? "\nFiles uploaded on the website: " + sent : "")))
+    } catch (x) { setErr(say(x)) }
     setBusy(false)
   }
   return (<Page title="Custom sticker" lead="Your own picture or idea, printed as a sticker. Nothing is printed until you have seen it and said yes." steps={["Send a picture, a description or a voice note.", "We show a preview on your order page.", "Approve it, pay, and we print it."]}><div className="max-w-[520px] space-y-4">
