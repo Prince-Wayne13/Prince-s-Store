@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKey, type MouseEvent } from "react"
 import { currentUser } from "../lib/auth"
 import { cx } from "../lib/cx"
 import { useRoute } from "./router"
 import { cartCount, orderStreak, REWARD_STEPS, streak, useTick } from "../lib/server"
-import { read, write } from "../lib/store"
+import { read } from "../lib/store"
+import { theme, toggleTheme } from "../lib/theme"
 import { Icon, type IconName } from "../ui/icons"
 import { StreakPanel } from "../components/Streak"
 import { useScrollLock } from "../lib/lock"
@@ -11,9 +12,6 @@ import { guideLabel } from "../components/Tour"
 type L = [string, string, IconName]
 const MAIN: L[] = [["Home", "/", "home"], ["Shop", "/shop", "box"], ["Packs", "/packs", "gift"], ["Custom", "/custom", "image"], ["Orders", "/orders", "receipt"]]
 const MORE: L[] = [["Sizes", "/sizes", "sliders"], ["My interests", "/interests", "heart"], ["Winners", "/winners", "trophy"], ["Pulls board", "/board", "file"], ["Suggestions", "/ideas", "chat"], ["FAQ", "/faq", "help"], ["Log in", "/login", "user"]]
-const theme = () => document.documentElement.dataset.theme ?? "light"
-export const toggleTheme = () => { const t = theme() === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#131B24" : "#FAF8F4"); write("theme", t) }
-export const isDark = () => (read("theme", theme()) === "dark")
 const icon = "grid size-11 shrink-0 place-items-center"
 // One line under the names a tester did not understand (Test 1, issue 6)
 const SUB: Record<string, string> = { "/winners": "Top 2 buyers each month win a prize", "/board": "Packs buyers showed off", "/interests": "Sorts the shop for you" }
@@ -30,6 +28,11 @@ export function Nav() {
     else if (was.current === "more" && trigger.current && (!document.activeElement || document.activeElement === document.body || menu.current?.contains(document.activeElement))) trigger.current.focus()
     was.current = open
   }, [open])
+  const trap = (e: ReactKey<HTMLDivElement>) => {
+    if (e.key !== "Tab") return
+    const all = [...e.currentTarget.querySelectorAll<HTMLElement>("a,button")].filter((x) => x.offsetParent), first = all[0], last = all[all.length - 1]
+    if (document.activeElement === (e.shiftKey ? first : last)) { e.preventDefault(); (e.shiftKey ? last : first)?.focus() }
+  }
   // On a phone only Home shows the top bar. Every other page has the bottom bar, so the top one only took space.
   const bare = r.path !== "/"
   const on = (p: string) => (p === "/" ? r.path === "/" : r.path.startsWith(p))
@@ -58,11 +61,12 @@ export function Nav() {
       <a href="#/cart" onClick={nav("/cart")} aria-label={`Cart, ${n} items`} className={cx(icon, "relative hidden lg:grid", on("/cart") && "text-accent")}><Icon name="cart" size={20} />{n > 0 && <b className="round absolute right-0 top-1 min-w-4 bg-[var(--flame)] px-1 text-center text-[10px] text-[var(--deep)]">{n}</b>}</a>
       {open === "streak" && <div role="dialog" aria-label="Your streaks" className="absolute right-3 top-[66px] max-h-[75dvh] w-[min(360px,calc(100vw-24px))] overflow-y-auto overscroll-contain border border-border p-4 shadow-xl"><StreakPanel /><a href="#/account" className="mt-3 inline-block font-semibold text-accent underline">Open your profile</a></div>}
     </div></header>
-    {open === "more" && <div ref={menu} data-tour="menu" role="dialog" aria-label="More" className="more-menu fixed inset-x-0 z-40 flex flex-col border border-border shadow-xl lg:inset-x-auto lg:right-[max(24px,calc((100vw-1200px)/2))] lg:top-16 lg:w-60">
+    {open === "more" && <div ref={menu} data-tour="menu" role="dialog" aria-modal="true" aria-label="More" onKeyDown={trap} className="more-menu fixed inset-x-0 z-40 flex flex-col border border-border shadow-xl lg:inset-x-auto lg:right-[max(24px,calc((100vw-1200px)/2))] lg:top-16 lg:w-60">
+      <div className="flex shrink-0 items-center justify-between border-b border-border pl-5 pr-2 lg:hidden"><p className="t-section">More</p><button aria-label="Close menu" onClick={() => setOpen("")} className={cx(icon, "text-[24px]")}>×</button></div>
       <div className="grid min-h-0 flex-1 grid-cols-2 overflow-y-auto overscroll-contain p-2 lg:block"><div className="contents lg:hidden">{[MAIN[3], MAIN[4], ["Profile", "/account", "user"] as L].map(item)}<button onClick={toggleTheme} className="flex min-h-12 items-center gap-3 px-3 py-1 text-left font-semibold hover:bg-muted active:bg-muted"><Icon name={theme() === "dark" ? "sun" : "moon"} />{theme() === "dark" ? "Light mode" : "Dark mode"}</button></div>{MORE.filter(([l]) => !me || l !== "Log in").map(item)}</div>
       <button className="flex min-h-12 w-full items-center gap-3 border-t border-border px-5 font-semibold hover:bg-muted active:bg-muted lg:min-h-11 lg:px-5" onClick={() => { setOpen(""); dispatchEvent(new Event("ps-tour")) }}><Icon name="help" />{guideLabel()}</button></div>}
     {/* Phone: the cart floats at the top right, always one tap away, and never takes a slot from the bottom bar. */}
-    {r.path !== "/cart" && r.path !== "/welcome" && <nav aria-label="Cart" className={cx("cart-fab fixed right-3 z-40 lg:hidden", bare ? "top-3" : "top-[4.75rem]")}>
+    {!open && r.path !== "/cart" && r.path !== "/welcome" && <nav aria-label="Cart" className={cx("cart-fab fixed right-3 z-40 lg:hidden", bare ? "top-3" : "top-[4.75rem]")}>
       <a href="#/cart" onClick={nav("/cart")} aria-label={`Cart, ${n} items`} className="relative grid size-12 place-items-center rounded-full border border-border bg-card shadow-lg active:scale-95"><Icon name="cart" size={22} />
         {n > 0 && <b className="round absolute -right-1 -top-1 min-w-5 bg-[var(--flame)] px-1 text-center text-[11px] text-[var(--deep)]">{n}</b>}</a></nav>}
     <nav aria-label="Main (phone)" className="bottom-bar fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-card lg:hidden">
@@ -72,6 +76,10 @@ export function Nav() {
 const COLS: [string, L[]][] = [["Buy", [...MAIN.slice(1, 4), MORE[0]]], ["Yours", [["Profile", "/account", "user"], MAIN[4], MORE[1], ["Cart", "/cart", "cart"], MORE[6]]], ["Community", MORE.slice(2, 6)]]
 export const Footer = () => (<footer className="relative mt-16 overflow-hidden border-t-4 border-[var(--flame)] bg-footer text-[var(--palladian)]">
   <img src="/hero/levi.webp" alt="" loading="lazy" className="absolute inset-y-0 right-0 hidden h-full w-1/2 object-cover opacity-25 [mask-image:linear-gradient(to_right,transparent,black)] md:block" />
+  <svg aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 h-full w-1/5 text-[var(--flame)] opacity-40 [mask-image:linear-gradient(to_right,transparent,black_60%)]">
+    <defs><pattern id="hex" width="42" height="72.75" patternUnits="userSpaceOnUse"><path d="M21 0 42 12.12V36.37L21 48.5 0 36.37V12.12ZM21 48.5V72.75" fill="none" stroke="currentColor" strokeWidth="1.5" /></pattern></defs>
+    <rect width="100%" height="100%" fill="url(#hex)" />
+  </svg>
   <div className="wrap relative pb-8 pt-10">
   <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-8"><p className="display !text-[clamp(28px,5vw,44px)] !leading-none">Stick what you love.</p>
     <div className="flex flex-wrap gap-3"><a href="#/shop" className="inline-flex h-11 items-center gap-2 rounded-ctl bg-[var(--flame)] px-5 font-semibold text-[var(--deep)]"><Icon name="box" />Shop stickers</a>

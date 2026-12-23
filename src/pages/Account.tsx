@@ -4,7 +4,9 @@ import { DeleteAccount } from "../components/DeleteAccount"
 import { useState, type ReactNode } from "react"
 import { Btn, Page } from "../app/ui"
 import { Rewards, Week } from "../components/Streak"
-import { toggleTheme, isDark } from "../app/Shell"
+import { toggleTheme, isDark } from "../lib/theme"
+import { wipeDevice } from "../lib/store"
+import { go, useRoute } from "../app/router"
 import { consent, digits, getPlay, getRewards, getVerify, getOrders, isVerified, savedName, saveName, savedNumber, saveNumber, startVerify, streakInfo, useTick, WINNER_MIN } from "../lib/server"
 import { getTaste, saveTaste } from "../lib/taste"
 import { findSticker } from "../lib/catalog"
@@ -19,7 +21,9 @@ const TABS = ["Overview", "Orders", "Wishlist", "Settings"] as const
 const field = "mt-1 block h-11 w-full border border-border bg-card px-3"
 const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="border border-border p-4"><h2 className="t-section">{title}</h2><div className="mt-3">{children}</div></section>
 export default function Account() {
-  useTick(); const [tab, setTab] = useState<(typeof TABS)[number]>("Overview")
+  useTick(); const q = useRoute().query.get("tab"), [busy, setBusy] = useState(false)
+  const tab = TABS.find((t) => t.toLowerCase() === q) ?? "Overview"
+  const setTab = (t: (typeof TABS)[number]) => go(`/account?tab=${t.toLowerCase()}`)
   const v = getVerify(), ok = isVerified(), num = savedNumber(), name = savedName(), s = streakInfo(), orders = getOrders(), taste = getTaste(), rewards = getRewards().filter((r) => !r.used)
   const paid = orders.filter((o) => o.status === "Paid" || o.status === "Delivered"), month = getPlay().month.total
   const hasNum = digits(num).length >= 9, waiting = v.status === "sent" && v.number === digits(num), ranked = getPlay().month.ranked
@@ -30,11 +34,13 @@ export default function Account() {
       <div className="mr-auto"><p className="t-section">{name || "Add your name"}</p><p className="text-muted-foreground">{hasNum ? `Number ending ${digits(num).slice(-3)}` : "No number yet"} · {ok ? "Verified" : waiting ? "Waiting for confirmation" : "Not verified"}</p>
         {taste.topics.length > 0 && <p className="mt-1 text-[12px]">Into {taste.topics.join(", ")}</p>}</div>
       <div className="flex flex-wrap gap-2">{currentUser() ? <Btn variant="secondary" onClick={logOut}>Log out</Btn> : <><a href="#/login" className="inline-flex h-11 items-center bg-primary px-5 text-[14px] font-semibold text-primary-foreground">Log in</a><a href="#/signup" className="inline-flex h-11 items-center border border-foreground/60 px-5 text-[14px] font-semibold">Create account</a></>}
-      {!ok && <Btn variant="flame" onClick={() => setTab("Settings")}>{hasNum ? "Verify number" : "Set up profile"}</Btn>}</div>
+      {!ok && <Btn variant={currentUser() ? "flame" : "secondary"} onClick={() => setTab("Settings")}>{hasNum ? "Verify number" : "Set up profile"}</Btn>}</div>
     </header>
-    <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">{stats.map(([k, x]) => <div key={k} className="border border-border p-4"><dt className="eyebrow">{k}</dt><dd className="mt-1 text-[24px] font-semibold">{x}</dd></div>)}</dl>
-    <div role="tablist" className="mt-6 flex gap-2 overflow-x-auto">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}</div>
-    <div className="mt-4">
+    <dl className={`mt-3 grid gap-3 ${stats.length === 3 ? "grid-cols-3" : "grid-cols-2 md:grid-cols-4"}`}>{stats.map(([k, x]) => <div key={k} className="border border-border p-4"><dt className="eyebrow">{k}</dt><dd className="mt-1 text-[24px] font-semibold">{x}</dd></div>)}</dl>
+    <div role="tablist" aria-label="Profile sections" onKeyDown={(e) => {
+      const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return
+      const n = TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length]; setTab(n); document.getElementById(`tab-${n}`)?.focus() }} className="mt-6 grid grid-cols-4 gap-2 sm:flex">{TABS.map((t) => <Btn key={t} id={`tab-${t}`} role="tab" aria-selected={tab === t} aria-controls="tab-panel" tabIndex={tab === t ? 0 : -1} className="!px-1 sm:!px-5" variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}</div>
+    <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="mt-4">
       {tab === "Overview" && !currentUser() && <p>Create an account to get streaks, rewards and the monthly prize.</p>}
       {tab === "Overview" && currentUser() && <div className="grid gap-4 md:grid-cols-2">
         <Card title="Order streak and rewards"><Rewards />{rewards.length > 0 && <p className="mt-3 font-semibold">In your next order: {rewards.map((r) => r.text).join(", ")}.</p>}</Card>
@@ -49,18 +55,21 @@ export default function Account() {
         <Card title="Your details"><label className="block">Name<input readOnly={live && !!currentUser()} value={name} onChange={(e) => saveName(e.target.value)} className={field} /></label>
           <label className="mt-3 block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => saveNumber(e.target.value)} className={field} /></label>
           {ok ? <p className="mt-3 font-semibold">Verified. Your suggestions post straight away.</p> : waiting ? <p className="mt-3">Send code <b className="mono">{v.code}</b> to us on WhatsApp. We then confirm your number.</p> :
-            <Btn className="mt-3" disabled={!hasNum} onClick={async () => {
+            <Btn className="mt-3" disabled={!hasNum || busy} onClick={async () => {
               if (!currentUser()) { startVerify(num); window.open(waLink(`Verify my number: ${getVerify().code}`), "_blank"); return }
               // The code comes from the account, so it matches what Admin sees.
               const chat = window.open("", "_blank")
+              setBusy(true)
               try { await setPhone(num); await refreshUser(); startVerify(num); const code = getVerify().code; if (chat) chat.location.href = waLink(`Verify my number: ${code}`) }
               catch (x) { chat?.close(); toast(say(x), "info") }
-            }}>Verify on WhatsApp</Btn>}</Card>
+              finally { setBusy(false) }
+            }}>{busy ? "Checking..." : "Verify on WhatsApp"}</Btn>}
+          {num && !hasNum && <p role="alert" className="mt-2 text-destructive">Enter at least 9 digits.</p>}</Card>
         <Card title="Preferences"><Btn variant="secondary" onClick={toggleTheme}>Switch to {isDark() ? "light" : "dark"} theme</Btn>
           <p className="mt-3"><a href="#/interests" className="font-semibold text-accent underline">Change what you are into</a></p>
           <label className="mt-3 flex gap-2"><input type="checkbox" checked={consent()} onChange={(e) => saveConsent(e.target.checked)} />If I win, my first name may appear on the Winners page.</label></Card>
         <Card title="Your data"><p className="text-muted-foreground">We keep your name, number, orders and choices to run your orders.</p>
-          <Btn variant="secondary" className="mt-3" onClick={() => { if (confirm("Delete everything saved on this phone?")) { Object.keys(localStorage).filter((k) => k.startsWith("ps.")).forEach((k) => localStorage.removeItem(k)); location.hash = "/"; location.reload() } }}>Delete everything on this phone</Btn></Card>
+          <Btn variant="secondary" className="mt-3" onClick={() => { if (confirm("Delete everything saved on this phone?")) { wipeDevice(); location.hash = "/"; location.reload() } }}>Delete everything on this phone</Btn></Card>
         {currentUser() && <DeleteAccount />}</div>}
     </div></Page>)
 }

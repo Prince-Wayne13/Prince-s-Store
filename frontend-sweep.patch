@@ -1,0 +1,396 @@
+diff --git a/index.html b/index.html
+index 491779d..e6a7274 100644
+--- a/index.html
++++ b/index.html
+@@ -4,6 +4,11 @@
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+     <meta name="theme-color" content="#FAF8F4" />
++    <meta name="description" content="Stickers for whatever you are into: anime, memes, coding, money, health and more." />
++    <meta property="og:type" content="website" />
++    <meta property="og:title" content="Prince Wayne stickers" />
++    <meta property="og:description" content="Stickers for whatever you are into." />
++    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+     <title>Prince Wayne: stickers for whatever you are into</title>
+     <script>try{var t=JSON.parse(localStorage.getItem("ps.theme"))}catch(e){}if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;if(t==="dark")document.querySelector('meta[name="theme-color"]').setAttribute("content","#131B24")</script>
+   </head>
+diff --git a/public/404.html b/public/404.html
+new file mode 100644
+index 0000000..93bb5ae
+--- /dev/null
++++ b/public/404.html
+@@ -0,0 +1 @@
++<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found | Prince Wayne</title><style>:root{color-scheme:light dark}body{font:18px system-ui;text-align:center;padding:20vh 24px}</style><h1>Page not found</h1><p><a href="/">Go to the shop home</a></p>
+\ No newline at end of file
+diff --git a/public/favicon.svg b/public/favicon.svg
+new file mode 100644
+index 0000000..8853510
+--- /dev/null
++++ b/public/favicon.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="#FFB162" d="M16 1 29 8.5v15L16 31 3 23.500v-15Z"/><path fill="none" stroke="#1B2632" stroke-width="3.500" d="M12 24V9h5a4 4 0 0 1 0 9h-5"/></svg>
+\ No newline at end of file
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index af65fdb..7e022ab 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -1,24 +1,13 @@
+-import { useEffect } from "react"
++import { lazy, Suspense, useEffect } from "react"
+ import { useRoute } from "./router"
+ import { Nav, Footer } from "./Shell"
+ import Home from "../pages/Home"
+ import Packs from "../pages/Packs"
+ import Cart from "../pages/Cart"
+-import Winners from "../pages/Winners"
+-import Faq from "../pages/Faq"
+ import Shop from "../pages/Shop"
+-import Sizes from "../pages/Sizes"
+ import Orders from "../pages/Orders"
+-import Custom from "../pages/Custom"
+-import Board from "../pages/Board"
+-import Ideas from "../pages/Ideas"
+ import Welcome from "../pages/Welcome"
+ import Interests from "../pages/Interests"
+-import Account from "../pages/Account"
+-import OrderPage from "../pages/Order"
+-import Admin from "../pages/Admin"
+-import Login from "../pages/Login"
+-import Privacy from "../pages/Privacy"
+ import { currentUser } from "../lib/auth"
+ import { read, write, useTick } from "../lib/store"
+ import { refreshUser } from "../lib/auth"
+@@ -33,6 +22,18 @@ import { Tour } from "../components/Tour"
+ import { track } from "../lib/track"
+ import { Toasts } from "../components/Toast"
+ import { PageTip } from "../components/PageTip"
++const Winners = lazy(() => import("../pages/Winners"))
++const Faq = lazy(() => import("../pages/Faq"))
++const Sizes = lazy(() => import("../pages/Sizes"))
++const Custom = lazy(() => import("../pages/Custom"))
++const Board = lazy(() => import("../pages/Board"))
++const Ideas = lazy(() => import("../pages/Ideas"))
++const Account = lazy(() => import("../pages/Account"))
++const OrderPage = lazy(() => import("../pages/Order"))
++const Admin = lazy(() => import("../pages/Admin"))
++const Login = lazy(() => import("../pages/Login"))
++const Privacy = lazy(() => import("../pages/Privacy"))
++const TITLES: Record<string, string> = { shop: "Shop stickers", packs: "Sticker packs", custom: "Custom stickers", orders: "Your orders", order: "Order", cart: "Cart", account: "Profile", sizes: "Sizes", faq: "FAQ", winners: "Winners", board: "Pulls board", ideas: "Suggestions", interests: "My interests", privacy: "Privacy", login: "Log in", signup: "Create account" }
+ export default function App() {
+   const r = useRoute(); useEffect(() => { refreshUser().then(() => { if (new URLSearchParams(location.search).has("reset")) location.hash = "/reset" }).then(loadOrders).then(refreshPlay); loadPayMethods(); loadStickers(); loadReviews() }, [r.path]); useEffect(() => { window.scrollTo(0, 0); }, [r.path])
+   useEffect(() => { if (r.segs[0] === "admin") return; track("visit"); if (r.segs[0] === "shop") track("view") }, [r.path])
+@@ -42,9 +43,10 @@ export default function App() {
+   // First visit asks how to come in. Then everyone who has not answered gets the questions; guests get one screen.
+   useEffect(() => { if (r.path !== "/") return; if (!me && !guest) location.hash = "/start"; else if (!getTaste().done) location.hash = "/welcome" }, [r.path, !!me, guest])
+   // Google and email links return here before the session has loaded, so move on once it has.
+-  useEffect(() => { if (me && (r.path === "/start" || r.query.has("problem"))) location.hash = "/" }, [r.path, !!me])
++  useEffect(() => { if (me && (r.path === "/start" || r.path === "/login" || r.path === "/signup" || r.query.has("problem"))) location.hash = "/" }, [r.path, !!me])
+   const k = r.segs[0] ?? ""
+-  if (k === "start" || k === "login" || k === "signup" || k === "reset") return <Login key={k} mode={k} />
+-    const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "privacy" ? <Privacy /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" || k === "my-anime" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
+-  return (<div className="app-pad min-h-dvh"><Nav /><Toasts />{k !== "admin" && <PageTip />}{k !== "admin" && <Tour ready={r.path === "/" && !!(me || guest) && getTaste().done} />}{page}<Footer /></div>)
++  useEffect(() => { document.title = k === "" ? "Prince Wayne: stickers for whatever you are into" : `${TITLES[k] ?? "Page"} | Prince Wayne` }, [k])
++  if (k === "start" || k === "login" || k === "signup" || k === "reset") return <Suspense fallback={null}><Login key={k} mode={k} /></Suspense>
++    const page = k === "" ? <Home /> : k === "board" ? <Board /> : k === "ideas" ? <Ideas /> : k === "welcome" ? <Welcome /> : k === "shop" ? <Shop /> : k === "sizes" ? <Sizes /> : k === "orders" ? <Orders /> : k === "custom" ? <Custom /> : k === "privacy" ? <Privacy /> : k === "faq" ? <Faq /> : k === "packs" ? <Packs /> : k === "cart" ? <Cart /> : k === "winners" ? <Winners /> : k === "interests" ? <Interests /> : k === "account" ? <Account /> : k === "order" ? <OrderPage id={r.segs[1] ?? ""} /> : k === "admin" ? <Admin /> : <Page title="Not found" lead="That page does not exist."><a className="font-semibold text-accent underline" href="#/">Back home</a></Page>
++  return (<div className="app-pad min-h-dvh"><button className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[80] focus:bg-card focus:p-3" onClick={() => document.querySelector<HTMLElement>("main h1, main")?.focus()}>Skip to content</button><Nav /><Toasts />{k !== "admin" && <PageTip />}{k !== "admin" && <Tour ready={r.path === "/" && !!(me || guest) && getTaste().done} />}<Suspense fallback={<main className="wrap min-h-dvh py-10" aria-busy="true">Loading...</main>}>{page}</Suspense><Footer /></div>)
+ }
+diff --git a/src/app/Shell.tsx b/src/app/Shell.tsx
+index 83c3d7d..df0195b 100644
+--- a/src/app/Shell.tsx
++++ b/src/app/Shell.tsx
+@@ -1,9 +1,10 @@
+-import { useEffect, useRef, useState, type MouseEvent } from "react"
++import { useEffect, useRef, useState, type KeyboardEvent as ReactKey, type MouseEvent } from "react"
+ import { currentUser } from "../lib/auth"
+ import { cx } from "../lib/cx"
+ import { useRoute } from "./router"
+ import { cartCount, orderStreak, REWARD_STEPS, streak, useTick } from "../lib/server"
+-import { read, write } from "../lib/store"
++import { read } from "../lib/store"
++import { theme, toggleTheme } from "../lib/theme"
+ import { Icon, type IconName } from "../ui/icons"
+ import { StreakPanel } from "../components/Streak"
+ import { useScrollLock } from "../lib/lock"
+@@ -11,9 +12,6 @@ import { guideLabel } from "../components/Tour"
+ type L = [string, string, IconName]
+ const MAIN: L[] = [["Home", "/", "home"], ["Shop", "/shop", "box"], ["Packs", "/packs", "gift"], ["Custom", "/custom", "image"], ["Orders", "/orders", "receipt"]]
+ const MORE: L[] = [["Sizes", "/sizes", "sliders"], ["My interests", "/interests", "heart"], ["Winners", "/winners", "trophy"], ["Pulls board", "/board", "file"], ["Suggestions", "/ideas", "chat"], ["FAQ", "/faq", "help"], ["Log in", "/login", "user"]]
+-const theme = () => document.documentElement.dataset.theme ?? "light"
+-export const toggleTheme = () => { const t = theme() === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#131B24" : "#FAF8F4"); write("theme", t) }
+-export const isDark = () => (read("theme", theme()) === "dark")
+ const icon = "grid size-11 shrink-0 place-items-center"
+ // One line under the names a tester did not understand (Test 1, issue 6)
+ const SUB: Record<string, string> = { "/winners": "Top 2 buyers each month win a prize", "/board": "Packs buyers showed off", "/interests": "Sorts the shop for you" }
+@@ -30,6 +28,11 @@ export function Nav() {
+     else if (was.current === "more" && trigger.current && (!document.activeElement || document.activeElement === document.body || menu.current?.contains(document.activeElement))) trigger.current.focus()
+     was.current = open
+   }, [open])
++  const trap = (e: ReactKey<HTMLDivElement>) => {
++    if (e.key !== "Tab") return
++    const all = [...e.currentTarget.querySelectorAll<HTMLElement>("a,button")].filter((x) => x.offsetParent), first = all[0], last = all[all.length - 1]
++    if (document.activeElement === (e.shiftKey ? first : last)) { e.preventDefault(); (e.shiftKey ? last : first)?.focus() }
++  }
+   // On a phone only Home shows the top bar. Every other page has the bottom bar, so the top one only took space.
+   const bare = r.path !== "/"
+   const on = (p: string) => (p === "/" ? r.path === "/" : r.path.startsWith(p))
+@@ -58,11 +61,12 @@ export function Nav() {
+       <a href="#/cart" onClick={nav("/cart")} aria-label={`Cart, ${n} items`} className={cx(icon, "relative hidden lg:grid", on("/cart") && "text-accent")}><Icon name="cart" size={20} />{n > 0 && <b className="round absolute right-0 top-1 min-w-4 bg-[var(--flame)] px-1 text-center text-[10px] text-[var(--deep)]">{n}</b>}</a>
+       {open === "streak" && <div role="dialog" aria-label="Your streaks" className="absolute right-3 top-[66px] max-h-[75dvh] w-[min(360px,calc(100vw-24px))] overflow-y-auto overscroll-contain border border-border p-4 shadow-xl"><StreakPanel /><a href="#/account" className="mt-3 inline-block font-semibold text-accent underline">Open your profile</a></div>}
+     </div></header>
+-    {open === "more" && <div ref={menu} data-tour="menu" role="dialog" aria-label="More" className="more-menu fixed inset-x-0 z-40 flex flex-col border border-border shadow-xl lg:inset-x-auto lg:right-[max(24px,calc((100vw-1200px)/2))] lg:top-16 lg:w-60">
++    {open === "more" && <div ref={menu} data-tour="menu" role="dialog" aria-modal="true" aria-label="More" onKeyDown={trap} className="more-menu fixed inset-x-0 z-40 flex flex-col border border-border shadow-xl lg:inset-x-auto lg:right-[max(24px,calc((100vw-1200px)/2))] lg:top-16 lg:w-60">
++      <div className="flex shrink-0 items-center justify-between border-b border-border pl-5 pr-2 lg:hidden"><p className="t-section">More</p><button aria-label="Close menu" onClick={() => setOpen("")} className={cx(icon, "text-[24px]")}>×</button></div>
+       <div className="grid min-h-0 flex-1 grid-cols-2 overflow-y-auto overscroll-contain p-2 lg:block"><div className="contents lg:hidden">{[MAIN[3], MAIN[4], ["Profile", "/account", "user"] as L].map(item)}<button onClick={toggleTheme} className="flex min-h-12 items-center gap-3 px-3 py-1 text-left font-semibold hover:bg-muted active:bg-muted"><Icon name={theme() === "dark" ? "sun" : "moon"} />{theme() === "dark" ? "Light mode" : "Dark mode"}</button></div>{MORE.filter(([l]) => !me || l !== "Log in").map(item)}</div>
+       <button className="flex min-h-12 w-full items-center gap-3 border-t border-border px-5 font-semibold hover:bg-muted active:bg-muted lg:min-h-11 lg:px-5" onClick={() => { setOpen(""); dispatchEvent(new Event("ps-tour")) }}><Icon name="help" />{guideLabel()}</button></div>}
+     {/* Phone: the cart floats at the top right, always one tap away, and never takes a slot from the bottom bar. */}
+-    {r.path !== "/cart" && r.path !== "/welcome" && <nav aria-label="Cart" className={cx("cart-fab fixed right-3 z-40 lg:hidden", bare ? "top-3" : "top-[4.75rem]")}>
++    {!open && r.path !== "/cart" && r.path !== "/welcome" && <nav aria-label="Cart" className={cx("cart-fab fixed right-3 z-40 lg:hidden", bare ? "top-3" : "top-[4.75rem]")}>
+       <a href="#/cart" onClick={nav("/cart")} aria-label={`Cart, ${n} items`} className="relative grid size-12 place-items-center rounded-full border border-border bg-card shadow-lg active:scale-95"><Icon name="cart" size={22} />
+         {n > 0 && <b className="round absolute -right-1 -top-1 min-w-5 bg-[var(--flame)] px-1 text-center text-[11px] text-[var(--deep)]">{n}</b>}</a></nav>}
+     <nav aria-label="Main (phone)" className="bottom-bar fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-card lg:hidden">
+@@ -72,6 +76,10 @@ export function Nav() {
+ const COLS: [string, L[]][] = [["Buy", [...MAIN.slice(1, 4), MORE[0]]], ["Yours", [["Profile", "/account", "user"], MAIN[4], MORE[1], ["Cart", "/cart", "cart"], MORE[6]]], ["Community", MORE.slice(2, 6)]]
+ export const Footer = () => (<footer className="relative mt-16 overflow-hidden border-t-4 border-[var(--flame)] bg-footer text-[var(--palladian)]">
+   <img src="/hero/levi.webp" alt="" loading="lazy" className="absolute inset-y-0 right-0 hidden h-full w-1/2 object-cover opacity-25 [mask-image:linear-gradient(to_right,transparent,black)] md:block" />
++  <svg aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 h-full w-1/5 text-[var(--flame)] opacity-40 [mask-image:linear-gradient(to_right,transparent,black_60%)]">
++    <defs><pattern id="hex" width="42" height="72.75" patternUnits="userSpaceOnUse"><path d="M21 0 42 12.12V36.37L21 48.5 0 36.37V12.12ZM21 48.5V72.75" fill="none" stroke="currentColor" strokeWidth="1.5" /></pattern></defs>
++    <rect width="100%" height="100%" fill="url(#hex)" />
++  </svg>
+   <div className="wrap relative pb-8 pt-10">
+   <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-8"><p className="display !text-[clamp(28px,5vw,44px)] !leading-none">Stick what you love.</p>
+     <div className="flex flex-wrap gap-3"><a href="#/shop" className="inline-flex h-11 items-center gap-2 rounded-ctl bg-[var(--flame)] px-5 font-semibold text-[var(--deep)]"><Icon name="box" />Shop stickers</a>
+diff --git a/src/components/Band.tsx b/src/components/Band.tsx
+deleted file mode 100644
+index 9a20187..0000000
+--- a/src/components/Band.tsx
++++ /dev/null
+@@ -1,29 +0,0 @@
+-import { useEffect, useRef, type ReactNode } from "react"
+-import { cx } from "../lib/cx"
+-
+-/**
+- * Section band (PROPOSED). A patterned strip behind one section so sections read as separate areas.
+- * It never fills the whole width: `cover` is 80 to 100 (percent) and is different on each section,
+- * anchored to one side so the page colour shows on the other. Pattern is a grid or a plain colour wash, and a
+- * brighter copy of the pattern follows the pointer (mouse only, off for touch and reduced motion).
+- */
+-export function Band({ kind = "grid", tone = "paper", cover = 88, side = "left", tint = true, className, children, as: Tag = "div", ...rest }: { kind?: "grid" | "wash"; tone?: "sky" | "stone" | "sage" | "paper"; cover?: number; side?: "left" | "right"; tint?: boolean; className?: string; children: ReactNode; as?: any; [k: string]: any }) {
+-  const box = useRef<HTMLElement>(null), hi = useRef<HTMLDivElement>(null)
+-  useEffect(() => {
+-    if (!matchMedia("(hover: hover)").matches || matchMedia("(prefers-reduced-motion: reduce)").matches) return
+-    const el = box.current, h = hi.current; if (!el || !h) return
+-    let tx = -999, ty = -999, x = -999, y = -999, raf = 0
+-    const tick = () => { x += (tx - x) * 0.14; y += (ty - y) * 0.14; el.style.setProperty("--mx", x + "px"); el.style.setProperty("--my", y + "px"); raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.5 ? requestAnimationFrame(tick) : 0 }
+-    const mv = (e: PointerEvent) => { const r = h.getBoundingClientRect(); tx = e.clientX - r.left; ty = e.clientY - r.top; if (x === -999) { x = tx; y = ty } if (!raf) raf = requestAnimationFrame(tick) }
+-    el.addEventListener("pointermove", mv); return () => { el.removeEventListener("pointermove", mv); cancelAnimationFrame(raf) }
+-  }, [])
+-  const c = Math.max(80, Math.min(100, cover))
+-  return (
+-    <Tag ref={box} className={cx("band relative isolate", className)} {...rest}>
+-      <div aria-hidden="true" data-kind={kind} data-tone={tone} data-side={side} data-tint={tint ? "1" : "0"} className="band-bg" style={{ width: c + "%" }} />
+-      <div aria-hidden="true" data-side={side} className="band-glow" style={{ width: c + "%" }} />
+-      <div ref={hi} aria-hidden="true" data-kind={kind} data-side={side} className="band-hi" style={{ width: c + "%" }} />
+-      <div className="relative z-10">{children}</div>
+-    </Tag>
+-  )
+-}
+diff --git a/src/components/StickerBoard.tsx b/src/components/StickerBoard.tsx
+deleted file mode 100644
+index bc3b548..0000000
+--- a/src/components/StickerBoard.tsx
++++ /dev/null
+@@ -1,29 +0,0 @@
+-import { thumb } from "../lib/img"
+-import { useMemo } from "react"
+-import type { Sticker } from "../data/stickers"
+-import { collectionOf, shopStickers } from "../lib/catalog"
+-import { rank } from "../lib/feed"
+-import { Icon } from "../ui/icons"
+-
+-// Overview first, details on demand: many stickers at a glance, grouped by anime or collection.
+-// A thumbnail opens that sticker's detail (price, sizes, add to cart) in the shop.
+-const SHOW = 4, THUMBS = 4
+-const link = (s: Sticker) => `#/shop?s=${s.id}`
+-const seeAll = (name: string, list: Sticker[]) => `#/shop?topic=${list[0].topic}${list[0].topic === "Anime" && name !== "More anime" ? "&anime=" + encodeURIComponent(name) : ""}`
+-export function StickerBoard({ first = SHOW }: { first?: number }) {
+-  const groups = useMemo(() => {
+-    const m = new Map<string, Sticker[]>()
+-    for (const s of rank(shopStickers())) { const k = collectionOf(s); m.set(k, [...(m.get(k) ?? []), s]) }
+-    return [...m.entries()] // collections follow the ranked order, so they change from visit to visit
+-  }, [shopStickers().length])
+-  if (!groups.length) return null
+-  const row = ([name, list]: [string, Sticker[]]) => (<li key={name} className="border border-border p-3">
+-    <div className="flex items-center justify-between"><h3 className="t-card">{name} <span className="font-normal text-muted-foreground">· {list.length}</span></h3>
+-      <a href={seeAll(name, list)} className="inline-flex min-h-11 items-center gap-1 font-semibold text-accent underline">See all<Icon name="arrowRight" size={16} /></a></div>
+-    <ul className="mt-1 grid grid-cols-4 gap-2">{list.slice(0, THUMBS).map((s) => <li key={s.id}><a href={link(s)} aria-label={`${s.name}. Open details`} className="scard !p-1"><span className="scard-img"><img src={thumb(s.src)} alt="" loading="lazy" decoding="async" /></span></a></li>)}</ul></li>)
+-  return (<>
+-    <ul className="grid gap-3 md:grid-cols-2">{groups.slice(0, first).map(row)}</ul>
+-    {groups.length > first && <details className="mt-3"><summary className="hit inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent underline">More collections ({groups.length - first})</summary>
+-      <ul className="mt-3 grid gap-3 md:grid-cols-2">{groups.slice(first).map(row)}</ul></details>}
+-  </>)
+-}
+diff --git a/src/lib/store.ts b/src/lib/store.ts
+index f1fff34..5a9bc28 100644
+--- a/src/lib/store.ts
++++ b/src/lib/store.ts
+@@ -25,3 +25,4 @@ export const day = () => { const d = new Date(); return `${d.getFullYear()}-${pa
+ export const dayNo = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000)
+ export const dateOf = (n: number) => new Date(n * 86400000 + new Date().getTimezoneOffset() * 60000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+ export const useTick = () => useSyncExternalStore((cb) => { window.addEventListener("ps", cb); return () => window.removeEventListener("ps", cb) }, () => ver + ":" + day())
++export const wipeDevice = () => Object.keys(localStorage).filter((k) => k.startsWith("ps.")).forEach((k) => localStorage.removeItem(k))
+diff --git a/src/lib/theme.ts b/src/lib/theme.ts
+new file mode 100644
+index 0000000..fa662dd
+--- /dev/null
++++ b/src/lib/theme.ts
+@@ -0,0 +1,4 @@
++import { read, write } from "./store"
++export const theme = () => document.documentElement.dataset.theme ?? "light"
++export const toggleTheme = () => { const t = theme() === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? "#131B24" : "#FAF8F4"); write("theme", t) }
++export const isDark = () => theme() === "dark"
+diff --git a/src/pages/Account.tsx b/src/pages/Account.tsx
+index 5df6c12..0adb5d7 100644
+--- a/src/pages/Account.tsx
++++ b/src/pages/Account.tsx
+@@ -4,7 +4,9 @@ import { DeleteAccount } from "../components/DeleteAccount"
+ import { useState, type ReactNode } from "react"
+ import { Btn, Page } from "../app/ui"
+ import { Rewards, Week } from "../components/Streak"
+-import { toggleTheme, isDark } from "../app/Shell"
++import { toggleTheme, isDark } from "../lib/theme"
++import { wipeDevice } from "../lib/store"
++import { go, useRoute } from "../app/router"
+ import { consent, digits, getPlay, getRewards, getVerify, getOrders, isVerified, savedName, saveName, savedNumber, saveNumber, startVerify, streakInfo, useTick, WINNER_MIN } from "../lib/server"
+ import { getTaste, saveTaste } from "../lib/taste"
+ import { findSticker } from "../lib/catalog"
+@@ -19,7 +21,9 @@ const TABS = ["Overview", "Orders", "Wishlist", "Settings"] as const
+ const field = "mt-1 block h-11 w-full border border-border bg-card px-3"
+ const Card = ({ title, children }: { title: string; children: ReactNode }) => <section className="border border-border p-4"><h2 className="t-section">{title}</h2><div className="mt-3">{children}</div></section>
+ export default function Account() {
+-  useTick(); const [tab, setTab] = useState<(typeof TABS)[number]>("Overview")
++  useTick(); const q = useRoute().query.get("tab"), [busy, setBusy] = useState(false)
++  const tab = TABS.find((t) => t.toLowerCase() === q) ?? "Overview"
++  const setTab = (t: (typeof TABS)[number]) => go(`/account?tab=${t.toLowerCase()}`)
+   const v = getVerify(), ok = isVerified(), num = savedNumber(), name = savedName(), s = streakInfo(), orders = getOrders(), taste = getTaste(), rewards = getRewards().filter((r) => !r.used)
+   const paid = orders.filter((o) => o.status === "Paid" || o.status === "Delivered"), month = getPlay().month.total
+   const hasNum = digits(num).length >= 9, waiting = v.status === "sent" && v.number === digits(num), ranked = getPlay().month.ranked
+@@ -30,11 +34,13 @@ export default function Account() {
+       <div className="mr-auto"><p className="t-section">{name || "Add your name"}</p><p className="text-muted-foreground">{hasNum ? `Number ending ${digits(num).slice(-3)}` : "No number yet"} · {ok ? "Verified" : waiting ? "Waiting for confirmation" : "Not verified"}</p>
+         {taste.topics.length > 0 && <p className="mt-1 text-[12px]">Into {taste.topics.join(", ")}</p>}</div>
+       <div className="flex flex-wrap gap-2">{currentUser() ? <Btn variant="secondary" onClick={logOut}>Log out</Btn> : <><a href="#/login" className="inline-flex h-11 items-center bg-primary px-5 text-[14px] font-semibold text-primary-foreground">Log in</a><a href="#/signup" className="inline-flex h-11 items-center border border-foreground/60 px-5 text-[14px] font-semibold">Create account</a></>}
+-      {!ok && <Btn variant="flame" onClick={() => setTab("Settings")}>{hasNum ? "Verify number" : "Set up profile"}</Btn>}</div>
++      {!ok && <Btn variant={currentUser() ? "flame" : "secondary"} onClick={() => setTab("Settings")}>{hasNum ? "Verify number" : "Set up profile"}</Btn>}</div>
+     </header>
+-    <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">{stats.map(([k, x]) => <div key={k} className="border border-border p-4"><dt className="eyebrow">{k}</dt><dd className="mt-1 text-[24px] font-semibold">{x}</dd></div>)}</dl>
+-    <div role="tablist" className="mt-6 flex gap-2 overflow-x-auto">{TABS.map((t) => <Btn key={t} role="tab" aria-selected={tab === t} variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}</div>
+-    <div className="mt-4">
++    <dl className={`mt-3 grid gap-3 ${stats.length === 3 ? "grid-cols-3" : "grid-cols-2 md:grid-cols-4"}`}>{stats.map(([k, x]) => <div key={k} className="border border-border p-4"><dt className="eyebrow">{k}</dt><dd className="mt-1 text-[24px] font-semibold">{x}</dd></div>)}</dl>
++    <div role="tablist" aria-label="Profile sections" onKeyDown={(e) => {
++      const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return
++      const n = TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length]; setTab(n); document.getElementById(`tab-${n}`)?.focus() }} className="mt-6 grid grid-cols-4 gap-2 sm:flex">{TABS.map((t) => <Btn key={t} id={`tab-${t}`} role="tab" aria-selected={tab === t} aria-controls="tab-panel" tabIndex={tab === t ? 0 : -1} className="!px-1 sm:!px-5" variant={tab === t ? "primary" : "secondary"} onClick={() => setTab(t)}>{t}</Btn>)}</div>
++    <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="mt-4">
+       {tab === "Overview" && !currentUser() && <p>Create an account to get streaks, rewards and the monthly prize.</p>}
+       {tab === "Overview" && currentUser() && <div className="grid gap-4 md:grid-cols-2">
+         <Card title="Order streak and rewards"><Rewards />{rewards.length > 0 && <p className="mt-3 font-semibold">In your next order: {rewards.map((r) => r.text).join(", ")}.</p>}</Card>
+@@ -49,18 +55,21 @@ export default function Account() {
+         <Card title="Your details"><label className="block">Name<input readOnly={live && !!currentUser()} value={name} onChange={(e) => saveName(e.target.value)} className={field} /></label>
+           <label className="mt-3 block">WhatsApp number<input inputMode="tel" value={num} onChange={(e) => saveNumber(e.target.value)} className={field} /></label>
+           {ok ? <p className="mt-3 font-semibold">Verified. Your suggestions post straight away.</p> : waiting ? <p className="mt-3">Send code <b className="mono">{v.code}</b> to us on WhatsApp. We then confirm your number.</p> :
+-            <Btn className="mt-3" disabled={!hasNum} onClick={async () => {
++            <Btn className="mt-3" disabled={!hasNum || busy} onClick={async () => {
+               if (!currentUser()) { startVerify(num); window.open(waLink(`Verify my number: ${getVerify().code}`), "_blank"); return }
+               // The code comes from the account, so it matches what Admin sees.
+               const chat = window.open("", "_blank")
++              setBusy(true)
+               try { await setPhone(num); await refreshUser(); startVerify(num); const code = getVerify().code; if (chat) chat.location.href = waLink(`Verify my number: ${code}`) }
+               catch (x) { chat?.close(); toast(say(x), "info") }
+-            }}>Verify on WhatsApp</Btn>}</Card>
++              finally { setBusy(false) }
++            }}>{busy ? "Checking..." : "Verify on WhatsApp"}</Btn>}
++          {num && !hasNum && <p role="alert" className="mt-2 text-destructive">Enter at least 9 digits.</p>}</Card>
+         <Card title="Preferences"><Btn variant="secondary" onClick={toggleTheme}>Switch to {isDark() ? "light" : "dark"} theme</Btn>
+           <p className="mt-3"><a href="#/interests" className="font-semibold text-accent underline">Change what you are into</a></p>
+           <label className="mt-3 flex gap-2"><input type="checkbox" checked={consent()} onChange={(e) => saveConsent(e.target.checked)} />If I win, my first name may appear on the Winners page.</label></Card>
+         <Card title="Your data"><p className="text-muted-foreground">We keep your name, number, orders and choices to run your orders.</p>
+-          <Btn variant="secondary" className="mt-3" onClick={() => { if (confirm("Delete everything saved on this phone?")) { Object.keys(localStorage).filter((k) => k.startsWith("ps.")).forEach((k) => localStorage.removeItem(k)); location.hash = "/"; location.reload() } }}>Delete everything on this phone</Btn></Card>
++          <Btn variant="secondary" className="mt-3" onClick={() => { if (confirm("Delete everything saved on this phone?")) { wipeDevice(); location.hash = "/"; location.reload() } }}>Delete everything on this phone</Btn></Card>
+         {currentUser() && <DeleteAccount />}</div>}
+     </div></Page>)
+ }
+diff --git a/src/pages/Ideas.tsx b/src/pages/Ideas.tsx
+index 473c1e4..bb2a574 100644
+--- a/src/pages/Ideas.tsx
++++ b/src/pages/Ideas.tsx
+@@ -7,14 +7,15 @@ const field = "h-11 w-full border border-border bg-card px-3"
+ export default function Ideas() {
+   useTick(); const [text, setText] = useState(""), [msg, setMsg] = useState("")
+   useEffect(() => { loadBoard() }, [])
+-  const act = (f: Promise<void>, ok: () => void = () => {}) => { setMsg(""); f.then(ok).catch((x) => setMsg(say(x))) }
++  const [busy, setBusy] = useState(false)
++  const act = (f: () => Promise<void>, ok: () => void = () => {}) => { if (busy) return; setBusy(true); setMsg(""); f().then(ok).catch((x) => setMsg(say(x))).finally(() => setBusy(false)) }
+   return (<Page title="Suggestions" lead="Tell us which stickers, topics or features you want. Like other people's ideas; we mark them Planned or Added."><div className="max-w-[640px]">
+     {!isVerified() && <p className="mb-3 text-muted-foreground">Verified numbers post straight away. Others wait for approval. <a href="#/account" className="underline">Verify your number</a></p>}
+-    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim().length > 2) act(postIdea(text.trim()), () => setText("")) }}><input aria-label="Your suggestion" placeholder="Your suggestion" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} className={field} /><Btn type="submit">Post</Btn></form>
++    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim().length > 2) act(() => postIdea(text.trim()), () => setText("")) }}><input aria-label="Your suggestion" placeholder="Your suggestion" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} className={field} /><Btn type="submit" disabled={busy || text.trim().length < 3}>{busy ? "Posting..." : "Post"}</Btn></form>
+     {msg && <p role="alert" className="mt-2 text-destructive">{msg}</p>}
+     <ul className="mt-6 space-y-4">{getBoard().map((i) => <li key={i.id} className="border border-border p-4"><p className="t-card">{i.text}</p>
+       {i.state === "pending" ? <span className="text-[12px] text-muted-foreground">Waiting for approval</span> : <>{i.mark && <span className="mr-4 bg-[var(--flame)] px-2 py-0.5 text-[12px] font-semibold text-[var(--deep)]">{i.mark}</span>}
+-        <button aria-pressed={i.liked} onClick={() => act(likeIdea(i.id, !i.liked))} className="h-11 font-semibold">{i.liked ? "♥" : "♡"} {i.likes}</button>
++        <button aria-pressed={i.liked} onClick={() => act(() => likeIdea(i.id, !i.liked))} className="h-11 font-semibold">{i.liked ? "♥" : "♡"} {i.likes}</button>
+         {i.comments.map((c, n) => <p key={n} className="border-l-2 border-border pl-3">{c}</p>)}
+-        <form className="mt-2" onSubmit={(e) => { e.preventDefault(); const el = e.currentTarget.elements.namedItem("c") as HTMLInputElement; if (el.value.trim()) act(commentIdea(i.id, el.value.trim()), () => { el.value = "" }) }}><input name="c" aria-label="Your thoughts" placeholder="Add your thoughts" maxLength={300} className={field} /></form></>}</li>)}</ul></div></Page>)
++        <form className="mt-2" onSubmit={(e) => { e.preventDefault(); const el = e.currentTarget.elements.namedItem("c") as HTMLInputElement; if (el.value.trim()) act(() => commentIdea(i.id, el.value.trim()), () => { el.value = "" }) }}><input name="c" aria-label="Your thoughts" placeholder="Add your thoughts" maxLength={300} className={field} /></form></>}</li>)}</ul></div></Page>)
+ }
+diff --git a/src/pages/MyAnime.tsx b/src/pages/MyAnime.tsx
+deleted file mode 100644
+index bc3c2f0..0000000
+--- a/src/pages/MyAnime.tsx
++++ /dev/null
+@@ -1,24 +0,0 @@
+-import { Btn, Page } from "../app/ui"
+-import { AnimeSearch } from "../components/AnimeSearch"
+-import { getTaste, saveTaste, topAnime } from "../lib/taste"
+-import { useTick } from "../lib/store"
+-import { Icon } from "../ui/icons"
+-const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
+-export default function MyAnime() {
+-  useTick(); const t = getTaste()
+-  const move = (i: number, by: number) => { const r = [...t.rank], j = i + by; if (j < 0 || j >= r.length) return; [r[i], r[j]] = [r[j], r[i]]; saveTaste({ ...t, rank: r }) }
+-  return (<Page title="My anime" lead="Your ranking and what you have watched. My favourites packs use your top 3.">
+-    <div className="grid gap-10 md:grid-cols-2">
+-      <section aria-label="Favourites"><h2 className="t-section">Favourites, best first</h2>
+-        {!t.rank.length ? <p className="mt-2 text-muted-foreground">Nothing ranked yet. Search below and tap to add.</p> :
+-          <ol className="mt-3 space-y-2">{t.rank.map((a, i) => <li key={a} className="flex items-center gap-2 border border-border p-2"><b className="mono w-6 text-center">{i + 1}</b><span className="flex-1 font-semibold">{a}{i < 3 ? <span className="ml-2 text-[12px] font-normal text-muted-foreground">{["50%", "30%", "20%"][i]} of a favourites pack</span> : null}</span>
+-            <Btn variant="secondary" className="!h-11 !w-11 !px-0" aria-label={`Move ${a} up`} disabled={i === 0} onClick={() => move(i, -1)}><Icon name="chevDown" className="rotate-180" /></Btn>
+-            <Btn variant="secondary" className="!h-11 !w-11 !px-0" aria-label={`Move ${a} down`} disabled={i === t.rank.length - 1} onClick={() => move(i, 1)}><Icon name="chevDown" /></Btn>
+-            <Btn variant="secondary" className="!h-11 !w-11 !px-0" aria-label={`Remove ${a}`} onClick={() => saveTaste({ ...t, rank: flip(t.rank, a) })}><Icon name="x" /></Btn></li>)}</ol>}
+-        <h3 className="t-card mt-6">Add favourites</h3><div className="mt-2"><AnimeSearch ordered selected={t.rank} onToggle={(n) => saveTaste({ ...t, rank: flip(t.rank, n) })} /></div></section>
+-      <section aria-label="Watched"><h2 className="t-section">Watched ({t.watched.length})</h2><p className="mt-1 text-muted-foreground">Tap to tick or untick.</p>
+-        <div className="mt-3"><AnimeSearch selected={t.watched} onToggle={(n) => saveTaste({ ...t, watched: flip(t.watched, n) })} /></div>
+-        {topAnime(t).length > 0 && <p className="mt-6 text-muted-foreground">Your shop leans towards: {topAnime(t).map(([a]) => a).join(", ")}.</p>}
+-        <a href="#/welcome" className="mt-4 inline-block font-semibold text-accent underline">Redo Pick your style</a></section>
+-    </div></Page>)
+-}
+diff --git a/src/pages/Order.tsx b/src/pages/Order.tsx
+index bafd729..b3078ef 100644
+--- a/src/pages/Order.tsx
++++ b/src/pages/Order.tsx
+@@ -1,7 +1,7 @@
+ import { PayIcon } from "../components/PayIcon"
+ import { shrink } from "../lib/img"
+ import { say } from "../lib/errors"
+-import { useEffect, useState } from "react"
++import { useEffect, useState, useRef } from "react"
+ import { Btn, Page } from "../app/ui"
+ import { mk } from "../data/sizes"
+ import { getOrder, useTick, type Order, type Status } from "../lib/server"
+@@ -15,7 +15,8 @@ import { getPayMethods } from "../lib/payments"
+ export default function OrderPage({ id }: { id: string }) {
+   useTick(); const [copied, setCopied] = useState(""), o = getOrder(id), [note, setNote] = useState(""), [stars, setStars] = useState(5), [text, setText] = useState(""), [loading, setLoading] = useState(true), [err, setErr] = useState("")
+   useEffect(() => { loadOrders().finally(() => setLoading(false)) }, [id])
+-  const act = (f: () => Promise<void>) => { setErr(""); f().catch((x) => setErr(say(x))) }
++  const running = useRef(false)
++  const act = (f: () => Promise<void>) => { if (running.current) return; running.current = true; setErr(""); f().catch((x) => setErr(say(x))).finally(() => { running.current = false }) }
+   if (!o && loading) return <Page title="Order" lead="One moment..."><></></Page>
+   if (!o) return <Page title="Order not found" lead="Check the link, or open your orders on the phone you ordered with."><a className="font-semibold text-accent underline" href="#/orders">Your orders</a></Page>
+   const at = FLOW.indexOf(o.status), c = o.custom

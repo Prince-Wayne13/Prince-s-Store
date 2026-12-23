@@ -1,7 +1,7 @@
 import { PayIcon } from "../components/PayIcon"
 import { shrink } from "../lib/img"
 import { say } from "../lib/errors"
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef } from "react"
 import { Btn, Page } from "../app/ui"
 import { mk } from "../data/sizes"
 import { getOrder, useTick, type Order, type Status } from "../lib/server"
@@ -15,7 +15,8 @@ import { getPayMethods } from "../lib/payments"
 export default function OrderPage({ id }: { id: string }) {
   useTick(); const [copied, setCopied] = useState(""), o = getOrder(id), [note, setNote] = useState(""), [stars, setStars] = useState(5), [text, setText] = useState(""), [loading, setLoading] = useState(true), [err, setErr] = useState("")
   useEffect(() => { loadOrders().finally(() => setLoading(false)) }, [id])
-  const act = (f: () => Promise<void>) => { setErr(""); f().catch((x) => setErr(say(x))) }
+  const running = useRef(false)
+  const act = (f: () => Promise<void>) => { if (running.current) return; running.current = true; setErr(""); f().catch((x) => setErr(say(x))).finally(() => { running.current = false }) }
   if (!o && loading) return <Page title="Order" lead="One moment..."><></></Page>
   if (!o) return <Page title="Order not found" lead="Check the link, or open your orders on the phone you ordered with."><a className="font-semibold text-accent underline" href="#/orders">Your orders</a></Page>
   const at = FLOW.indexOf(o.status), c = o.custom

@@ -25,3 +25,4 @@ export const day = () => { const d = new Date(); return `${d.getFullYear()}-${pa
 export const dayNo = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000)
 export const dateOf = (n: number) => new Date(n * 86400000 + new Date().getTimezoneOffset() * 60000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
 export const useTick = () => useSyncExternalStore((cb) => { window.addEventListener("ps", cb); return () => window.removeEventListener("ps", cb) }, () => ver + ":" + day())
+export const wipeDevice = () => Object.keys(localStorage).filter((k) => k.startsWith("ps.")).forEach((k) => localStorage.removeItem(k))
