@@ -6,6 +6,7 @@ import { Btn, Page } from "../app/ui"
 import { mk } from "../data/sizes"
 import { getOrder, useTick, type Order, type Status } from "../lib/server"
 import { answerPreview, leaveReview, loadOrders, uploadCount, uploadFile } from "../lib/orders"
+import { OrderedPacks } from "../components/OrderedPacks"
 import { VoiceNote } from "../components/VoiceNote"
 import { fmtDate } from "../lib/cx"
 import { STATUS_STYLE } from "./Orders"
@@ -28,6 +29,7 @@ export default function OrderPage({ id }: { id: string }) {
         <Btn variant="secondary" onClick={async () => { try { await navigator.clipboard.writeText(orderMessage(o)); setCopied("Copied.") } catch { setCopied("Could not copy on this phone.") } }}>Copy message</Btn></div>{copied && <p role="status" className="mt-2">{copied}</p>}</section>}
     {o.status === "Sent" && getPayMethods().length > 0 && <section aria-label="How to pay"><h2 className="t-section">How to pay</h2><ul className="mt-2 space-y-2">{getPayMethods().map((m) => <li key={m.id} className="border border-border p-3"><span className="flex items-center gap-2"><PayIcon label={m.label} /><span className="eyebrow">{m.label}</span></span><p className="mono text-[18px] font-semibold">{m.number}</p>{m.name && <p className="text-muted-foreground">{m.name}</p>}</li>)}</ul><p className="mt-2 text-[13px] text-muted-foreground">Use {o.id} as the reference.</p></section>}
     <section aria-label="Items"><h2 className="t-section">Items</h2><ul className="mt-2 list-disc pl-5">{o.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+      <OrderedPacks lines={o.lines} preview={c?.preview} />
       <p className="mt-3 t-card">Total {mk(o.total)}{o.fee ? `, plus delivery ${mk(o.fee)}` : ""}</p><p className="text-muted-foreground">{o.place}{o.branch ? `, nearest CTS branch: ${o.branch}` : ""}</p></section>
     {c && <section aria-label="Custom sticker"><h2 className="t-section">Your custom sticker ({c.size} cm)</h2>
       {c.approval === "waiting" && <><p className="mt-2">Add a picture or a voice note. We make a preview and show it here. Printing starts after you approve it and pay.</p>{o.status === "Sent" && <Files o={o} />}

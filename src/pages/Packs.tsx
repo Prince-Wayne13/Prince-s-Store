@@ -4,7 +4,7 @@ import FlipCardJs from "../vendor/FlipCard"
 import "../vendor/FlipCard.css"
 import { Btn, Page } from "../app/ui"
 import { LIST_PRICE, PACK_KINDS, PACK_PRICE, PACK_SIZE, packKind, type Sticker } from "../data/stickers"
-import { bonusSpins, favouritesReady, listValue, MAX_SPINS, pausedUntil, pity, PITY_AT, restUntil, sharePack, spinsLeft, useTick } from "../lib/server"
+import { bonusSpins, favouritesReady, getOrders, listValue, MAX_SPINS, pausedUntil, pity, PITY_AT, restUntil, sharePack, spinsLeft, useTick } from "../lib/server"
 import { heldDraw, keepPack, spinPack, type Draw } from "../lib/play"
 import { currentUser } from "../lib/auth"
 import { live } from "../lib/supabase"
@@ -13,6 +13,9 @@ import { favTop3, getTaste } from "../lib/taste"
 import { mk } from "../data/sizes"
 import { Icon } from "../ui/icons"
 import { PackReceipt } from "../components/PackReceipt"
+import { OrderedPacks } from "../components/OrderedPacks"
+import { packsOf } from "../lib/pack"
+import { fmtDate } from "../lib/cx"
 const FlipCard: any = FlipCardJs
 // What each kind of pack saves against buying its stickers one by one, worked out from the shop prices.
 const CUSTOMS = { 5: [0, 1, 2], 10: [0, 1, 3] }
@@ -44,6 +47,7 @@ export default function Packs() {
   // A spin that was cut off (page closed, phone died) comes back for 24 hours.
   useEffect(() => { if (ok) heldDraw().then((r) => { if (r) { setSize(r.size as 5 | 10); show(r, true) } }) }, [ok])
   const legend = cards?.some((c) => c.tier === "legendary"), kind = cards ? packKind(cards) : "", worth = cards ? listValue(cards) : 0
+  const past = me ? getOrders().filter((o) => packsOf(o.lines).length > 0) : []
   const why = !ok ? "Log in to spin" : paused ? `Paused until ${dateOf(paused)}` : left <= 0 ? (rest > 0 ? `Next spins ${dateOf(rest)}` : "No spins left") : cards ? "Spin again" : "Open pack"
   return (<Page title="Packs" lead={`A pack is a surprise set of 5 or 10 stickers, worth at least what you pay. ${MAX_SPINS} spins a day.`} steps={["Choose a pack of 5 or 10.", "Spin and watch the cards flip. Spin once more if you like.", "Add the pack to your cart and order on WhatsApp."]}>
     {flash && <div className="legend-flash" aria-hidden="true" />}
@@ -74,5 +78,9 @@ export default function Packs() {
           <div className="mt-3 flex flex-wrap gap-2"><Btn disabled={added || !draw} onClick={async () => { try { await keepPack(draw!); setAdded(true) } catch (x) { setErr(say(x)) } }}>{added ? "Added to cart" : "Add to cart"}</Btn><Btn variant="secondary" onClick={() => { sharePack(cards); location.hash = "/board" }}>Share to board</Btn>{added && <a href="#/cart" className="inline-flex h-11 items-center px-3 font-semibold text-accent underline">Go to cart</a>}</div>
           {legend && <p className="mt-3 text-[13px]">Custom stickers are up to 4 x 6 cm. After you order, send your pictures on the order page.</p>}</div>}</>}
       </div>
-    </div></Page>)
+    </div>
+    {past.length > 0 && <section aria-label="Your previous packs" className="mt-10"><h2 className="t-section">Your previous packs</h2>
+      <ul className="mt-3 space-y-4">{past.map((o) => <li key={o.id}>
+        <a href={`#/order/${o.id}`} className="font-semibold underline">{o.id}</a> <span className="text-muted-foreground">{fmtDate(o.date)}, {o.status}</span>
+        <OrderedPacks lines={o.lines} preview={o.custom?.preview} /></li>)}</ul></section>}</Page>)
 }
